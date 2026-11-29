@@ -27,3 +27,12 @@ extension DoubleFormatExtension on double {
     return _wholeRupees.format(paise.value ~/ Paise.perRupee);
   }
 }
+
+extension IntFormatExtension on int {
+  static final _indianCount = NumberFormat.decimalPattern(
+    AppConstants.defaultLocale,
+  );
+
+  /// Formats integer counts using Indian grouping (`1,234`, `1,00,000`).
+  String toIndianCount() => _indianCount.format(this);
+}

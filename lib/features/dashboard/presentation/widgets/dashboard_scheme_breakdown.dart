@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
@@ -138,13 +139,13 @@ class _SchemePill extends StatelessWidget {
   static TextSpan figureSpan(BuildContext context, int active, int total) {
     final theme = Theme.of(context);
     return TextSpan(
-      text: '$active',
+      text: active.toIndianCount(),
       style: AppTypography.emphasizedOf(
         context,
       ).titleLarge?.copyWith(color: theme.colorScheme.onSurface),
       children: [
         TextSpan(
-          text: '${t.format.fractionSeparator}$total',
+          text: '${t.format.fractionSeparator}${total.toIndianCount()}',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

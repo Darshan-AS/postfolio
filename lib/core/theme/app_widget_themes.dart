@@ -299,6 +299,13 @@ class AppWidgetThemes {
         }),
       );
 
+  static TextSelectionThemeData textSelectionTheme(ColorScheme colorScheme) =>
+      TextSelectionThemeData(
+        cursorColor: colorScheme.primary,
+        selectionColor: colorScheme.primary.withValues(alpha: 0.25),
+        selectionHandleColor: colorScheme.primary,
+      );
+
   static CheckboxThemeData checkboxTheme(ColorScheme colorScheme) =>
       CheckboxThemeData(
         shape: AppShapes.rounded(AppShapes.extraSmall),

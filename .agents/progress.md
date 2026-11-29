@@ -3,6 +3,11 @@
 *Entries from before the v2.4 work (release 2.3.1+22 and earlier) are in `.agents/historical_progress_archive.md`. It is not part of the session handshake.*
 
 ## Current State
+**FlutterPro.Design & BunPod Craftsmanship Polish — Phase 1 Completed & Verified (2026-11-29).** Branch: `feat/flutterpro-design-polish`; log: `.agents/session_logs/2026-11-29_session_1.md`.
+- **Startup Resilience & Lifecycle (`bootstrap.dart`, `launch_failure_app.dart`, `app_friendly_error_view.dart`, `app_resume_listener.dart`, `storage_service.dart`, `auth_controller.dart`, `main.dart`)**: Wrapped pre-`runApp` startup in `Bootstrap.run` with zero-dependency `LaunchFailureApp`, installed `AppFriendlyErrorView` as `ErrorWidget.builder`, mounted `AppResumeListener` for quiet 5-minute background refresh, added selective `StorageService.clearUserData()` on logout, and precached `app_logo_mark.png`.
+- **Display Guards & Theme (`string_extension.dart`, `detail_components.dart`, `date_time_extension.dart`, `double_extension.dart`, `app_widget_themes.dart`, `app_theme.dart`)**: Added `NullableStringDisplayX`, `toRelativeOrAppFormat(now)`, `toIndianCount()`, and brand-matched `textSelectionTheme`.
+- **Verification**: `dart format` clean; `dart analyze --fatal-infos` (0 issues); **599/599** fast tests pass; **86.1%** hand-written coverage (`89.0 / 85.5 / 78.9 / 86.3`). Next: **Phase 2** (forms & keyboard craftsmanship).
+
 **Production Release `v3.0.0+24` — Hosted Migration Applied & Release Prep Active (2026-11-28).** Log: `.agents/session_logs/2026-11-28_session_10.md`.
 - **Hosted Production DB Migrated**: Captured git-ignored schema (`full_backup_2026_11_28_pre_v2_5_0.sql`, `72K`) and data (`full_backup_2026_11_28_pre_v3_0_0_data.sql`, `1.5M`) dumps from linked hosted Supabase, applied `20261128000000_agent_profile_fields.sql` via `supabase db push`, and confirmed all `10/10` migrations synced in `supabase migration list`.
 - **Release Metadata (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`)**: Bumped version `2.4.0+23` -> `3.0.0+24` and added comprehensive `v3.0.0+24` changelog entries covering all work since `v2.4.0+23` ahead of pre-release validation, CI promotion gate, `v3.0.0+24` tag push, and Play Store listing sync.

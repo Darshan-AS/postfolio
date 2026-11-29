@@ -2,6 +2,15 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## ✨ FlutterPro.Design & BunPod Craftsmanship Polish (`feat/flutterpro-design-polish` — 2026-11-29)
+*Executed in dedicated worktree `/Users/darshanas/Personal/postfolio-flutterpro`; log: `.agents/session_logs/2026-11-29_session_1.md`.*
+- [x] **Phase 1 — Startup Resilience, Error Boundaries & Lifecycle Hygiene**: `Bootstrap.run` + `LaunchFailureApp`, `AppFriendlyErrorView` (`ErrorWidget.builder`), `AppResumeListener` quiet refresh, `StorageService.clearUserData()` on logout, `NullableStringDisplayX` (`isUsable`/`orPlaceholder`), `toRelativeOrAppFormat(now)`, `toIndianCount()`, `textSelectionTheme`, and startup logo precache (**599/599** tests, **86.1%** coverage).
+- [ ] **Phase 2 — Forms, Inputs & Keyboard Craftsmanship**: Live Indian phone/Aadhaar/PAN/name/max-numeric formatters, `keyboardDismissBehavior: onDrag`, `FocusManager.unfocus` before modals/pickers, `autocorrect: false` + `autofillHints`, contextual `AppClipboardSuggestion`, `RDLogPaymentSheet` keyboard submit, and trimmed `AppSearchBar` debounce.
+- [ ] **Phase 3 — Scrolling, Edge-to-Edge Safe Areas & Navigation Polish**: App-wide vertical `AppScrollBehavior`, tab-reselect scroll-to-top + `PrimaryScrollController`, `AppBottomPadding`, `ProgressiveFade`, and `DashboardSchemeBreakdown` horizontal edge fade.
+- [ ] **Phase 4 — BunPod-Grade M3E Motion, Sheets, Snackbars & Tactile Haptics**: `motor` + `stupid_simple_sheet` + `haptic_feedback`, `AppExpressiveSheetRoute` + scrollable sheet handoff, deduplicated `AppExpressiveSnack`, `AppHaptics` semantic matrix, switch thumb icons, and `AppRemovalCollapse`.
+- [ ] **Phase 5 — Images, Flutter Web Polish & Desktop Experience**: Smooth `ResizeImage` + fade `AgentAvatarPhoto`, Web boot progress bar + OG metadata (`web/og-image.png`), `RouteTitle` dynamic tab titles, and instant Web page transitions.
+- [ ] **Phase 6 — In-App Changelog, Supabase Release Gate, Resilient Support Email & Rules Codification**: `features/whats_new/` (`pub_semver`), `features/app_version/` (`app_release_config` migration + fail-open gate), resilient `IntentService.launchSupportEmail`, and `.agents/rules/ui.md` craftsmanship invariants.
+
 ## 🚀 Production Release `v3.0.0+24` (Play Store Launch — 2026-11-28)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-11-28_session_10.md`.*
 - [x] **Hosted Supabase Backups & Migration**: Backed up linked production schema (`full_backup_2026_11_28_pre_v2_5_0.sql`, `72K`) and data (`full_backup_2026_11_28_pre_v3_0_0_data.sql`, `1.5M`), ran `supabase db push` applying `20261128000000_agent_profile_fields.sql`, and verified all `10/10` migrations in parity across local and remote.

@@ -16,6 +16,16 @@ extension DateTimeFormatting on DateTime {
     return DateFormat(t.format.date, resolvedDateLocale()).format(this);
   }
 
+  /// Returns `"Today"`, `"Yesterday"`, or [toAppFormat] relative to [now].
+  String toRelativeOrAppFormat(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final date = DateTime(year, month, day);
+    final diffDays = today.difference(date).inDays;
+    if (diffDays == 0) return t.common.today;
+    if (diffDays == 1) return t.common.yesterday;
+    return toAppFormat();
+  }
+
   /// Returns date formatted according to slang's `format.dateCompact` key
   String toCompactFormat() {
     return DateFormat(t.format.dateCompact, resolvedDateLocale()).format(this);

@@ -27,6 +27,7 @@ class StorageService {
 
   StorageService(this._prefs);
 
+  // Device-level settings preserved across logout (theme, haptics, masking, start tab).
   static const _demoModeKey = 'demo_mode_enabled';
   static const _themeModeKey = 'theme_mode';
   static const _useDynamicColorKey = 'use_dynamic_color';
@@ -34,6 +35,7 @@ class StorageService {
   static const _hapticsEnabledKey = 'haptics_enabled';
   static const _maskSensitiveIdsKey = 'mask_sensitive_ids';
 
+  // User-session data cleared on logout (per-agent list sort/filter state).
   static const _customerSortFieldKey = 'customer_sort_field';
   static const _customerSortDirectionKey = 'customer_sort_direction';
 
@@ -81,6 +83,10 @@ class StorageService {
 
   Future<void> setMaskSensitiveIds(bool value) =>
       _prefs.setBool(_maskSensitiveIdsKey, value);
+
+  /// Removes only user-session keys on logout while preserving device-level
+  /// settings (theme, dynamic color, haptics, PII masking, default start tab).
+  Future<void> clearUserData() => clearListCriteria();
 
   Future<void> clearListCriteria() async {
     await Future.wait([

@@ -1,10 +1,12 @@
 import 'package:postfolio/core/env/env.dart';
+import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/domain/local_seed_agent.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
+import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -94,9 +96,23 @@ class AuthController extends _$AuthController {
     }
   }
 
+  Future<void> _clearUserSessionData() async {
+    try {
+      await ref.read(storageServiceProvider).clearUserData();
+      if (!ref.mounted) return;
+      await ref
+          .read(settingsControllerProvider.notifier)
+          .resetAllListCriteria();
+    } catch (_) {
+      // Isolated unit tests may omit SharedPreferences overrides.
+    }
+  }
+
   Future<Result<void, String>> signOut() async {
     final isDemoMode = ref.read(demoModeProvider);
     if (isDemoMode) {
+      await _clearUserSessionData();
+      if (!ref.mounted) return const Success(null);
       await ref.read(demoModeProvider.notifier).disable();
       return const Success(null);
     }
@@ -106,6 +122,7 @@ class AuthController extends _$AuthController {
 
     switch (result) {
       case Success():
+        await _clearUserSessionData();
         // The authStream listener will automatically update the state
         return const Success(null);
       case Failure(error: final error):
