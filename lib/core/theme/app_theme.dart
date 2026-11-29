@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
@@ -45,18 +46,36 @@ class AppTheme {
   ///   from the left edge, which an iPhone needs because it has no back button.
   /// - Desktop: a horizontal shared axis. A platform that is not listed here would fall back
   ///   to the Android 10 zoom.
-  static final PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
-    builders: <TargetPlatform, PageTransitionsBuilder>{
-      ...const PageTransitionsTheme().builders,
-      TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(
-        allowSnapshotting: false,
-      ),
-      TargetPlatform.macOS: _desktopPageTransition,
-      TargetPlatform.windows: _desktopPageTransition,
-      TargetPlatform.linux: _desktopPageTransition,
-      TargetPlatform.fuchsia: _desktopPageTransition,
-    },
-  );
+  static const PageTransitionsBuilder _webPageTransition =
+      _NoPageTransitionsBuilder();
+
+  /// Returns instant transitions on Web (browsers expect immediate route
+  /// navigation) and platform-native transitions on mobile/desktop.
+  @visibleForTesting
+  static PageTransitionsTheme pageTransitionsTheme({bool isWeb = kIsWeb}) {
+    if (isWeb) {
+      return PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          for (final platform in TargetPlatform.values)
+            platform: _webPageTransition,
+        },
+      );
+    }
+    return PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        ...const PageTransitionsTheme().builders,
+        TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(
+          allowSnapshotting: false,
+        ),
+        TargetPlatform.macOS: _desktopPageTransition,
+        TargetPlatform.windows: _desktopPageTransition,
+        TargetPlatform.linux: _desktopPageTransition,
+        TargetPlatform.fuchsia: _desktopPageTransition,
+      },
+    );
+  }
+
+  static final PageTransitionsTheme _pageTransitions = pageTransitionsTheme();
 
   /// Derives shimmer colors directly from the active [ColorScheme] so Dark Mode and Accessible
   /// Mode skeletons never fall back to light `ThemeData.fallback()` bones.
@@ -182,4 +201,23 @@ class AppTheme {
       financialColors: AppFinancialColors.accessibleDark,
     );
   }
+}
+
+class _NoPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

@@ -5,6 +5,7 @@ import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
@@ -23,11 +24,16 @@ class AgentAvatarPhoto extends StatelessWidget {
     required this.initial,
     required this.photoUrl,
     this.textStyle,
+    this.cacheLogicalSize,
   });
 
   final String initial;
   final String? photoUrl;
   final TextStyle? textStyle;
+
+  /// Logical diameter of the avatar used to cap decoded image memory via
+  /// [ResizeImage]. Defaults to [AppDimensions.avatarLg].
+  final double? cacheLogicalSize;
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +49,39 @@ class AgentAvatarPhoto extends StatelessWidget {
     final url = photoUrl?.trim();
     if (url == null || url.isEmpty) return fallback;
 
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final logicalSize = cacheLogicalSize ?? AppDimensions.avatarLg;
+    final cachePx = (logicalSize * dpr).round().clamp(1, 1024);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    final provider = ResizeImage.resizeIfNeeded(
+      cachePx,
+      cachePx,
+      NetworkImage(url),
+    );
+
     return SizedBox.expand(
-      child: Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Center(child: fallback),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: fallback),
+          Image(
+            image: provider,
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || disableAnimations) {
+                return frame == null ? const SizedBox.shrink() : child;
+              }
+              return AnimatedOpacity(
+                opacity: frame == null ? 0.0 : 1.0,
+                duration: AppMotion.effectsDuration,
+                curve: AppMotion.effectsCurve,
+                child: child,
+              );
+            },
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }
@@ -109,7 +143,11 @@ class AgentAvatarButton extends HookConsumerWidget {
           shape: AppAvatarShape.cookie9,
           backgroundColor: scheme.primaryContainer,
           foregroundColor: scheme.onPrimaryContainer,
-          child: AgentAvatarPhoto(initial: initial, photoUrl: photoUrl),
+          child: AgentAvatarPhoto(
+            initial: initial,
+            photoUrl: photoUrl,
+            cacheLogicalSize: AppDimensions.iconLg,
+          ),
         ),
       ),
     );

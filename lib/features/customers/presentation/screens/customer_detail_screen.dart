@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
+import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
@@ -66,161 +67,167 @@ class CustomerDetailScreen extends ConsumerWidget {
             ? EntityHero.tagFrom(openedFrom, customerId)
             : null;
 
-        return EntityDetailScaffold(
-          appBarTitle: t.customers.customerDetails,
-          // The list's record lacks the savings account and its nominees.
-          bodyLoading: isKnown && !record.hasValue,
-          onRefresh: () async {
-            // The customer, and the deposits listed under them.
-            ref.invalidate(customerByIdProvider(customerId));
-            ref.invalidate(oneTimeDepositsControllerProvider);
-            ref.invalidate(recurringDepositsControllerProvider);
-            await ref.read(customerByIdProvider(customerId).future);
-          },
-          onEdit: () => CustomerEditRoute(customerId).push(context),
-          deleteDialogTitle: t.customers.deleteCustomer,
-          deleteDialogContent: t.customers.deleteCustomerConfirmation,
-          onDelete: () async {
-            final result = await ref
-                .read(customersControllerProvider.notifier)
-                .deleteCustomer(customerId);
-            return result is Failure
-                ? t.customers.failedToDeleteCustomer(
-                    error: (result as Failure).error.toString(),
-                  )
-                : null;
-          },
-          header: EntityDetailHeader(
-            heroTag: heroTag,
-            avatarText: customer.name.isNotEmpty
-                ? customer.name[0].toUpperCase()
-                : '?',
-            avatarShape: AppAvatarShape.forPerson(customer.name),
-            title: customer.name,
-            // A number or an address broken across two lines reads as two things, so each
-            // stays on one line and shrinks when it has to.
-            subtitle:
-                (customer.phone?.trim().isNotEmpty ?? false) ||
-                    (customer.email?.trim().isNotEmpty ?? false)
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (customer.phone != null &&
-                          customer.phone!.trim().isNotEmpty)
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          // Around the text itself: a line of text changes style on its way.
-                          child: EntityHero(
-                            tag: heroTag,
-                            part: EntityHeroPart.subtitle,
+        return Title(
+          color: colorScheme.primary,
+          title: RouteTitle.format(
+            isKnown ? customer.name : t.customers.customerDetails,
+          ),
+          child: EntityDetailScaffold(
+            appBarTitle: t.customers.customerDetails,
+            // The list's record lacks the savings account and its nominees.
+            bodyLoading: isKnown && !record.hasValue,
+            onRefresh: () async {
+              // The customer, and the deposits listed under them.
+              ref.invalidate(customerByIdProvider(customerId));
+              ref.invalidate(oneTimeDepositsControllerProvider);
+              ref.invalidate(recurringDepositsControllerProvider);
+              await ref.read(customerByIdProvider(customerId).future);
+            },
+            onEdit: () => CustomerEditRoute(customerId).push(context),
+            deleteDialogTitle: t.customers.deleteCustomer,
+            deleteDialogContent: t.customers.deleteCustomerConfirmation,
+            onDelete: () async {
+              final result = await ref
+                  .read(customersControllerProvider.notifier)
+                  .deleteCustomer(customerId);
+              return result is Failure
+                  ? t.customers.failedToDeleteCustomer(
+                      error: (result as Failure).error.toString(),
+                    )
+                  : null;
+            },
+            header: EntityDetailHeader(
+              heroTag: heroTag,
+              avatarText: customer.name.isNotEmpty
+                  ? customer.name[0].toUpperCase()
+                  : '?',
+              avatarShape: AppAvatarShape.forPerson(customer.name),
+              title: customer.name,
+              // A number or an address broken across two lines reads as two things, so each
+              // stays on one line and shrinks when it has to.
+              subtitle:
+                  (customer.phone?.trim().isNotEmpty ?? false) ||
+                      (customer.email?.trim().isNotEmpty ?? false)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (customer.phone != null &&
+                            customer.phone!.trim().isNotEmpty)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            // Around the text itself: a line of text changes style on its way.
+                            child: EntityHero(
+                              tag: heroTag,
+                              part: EntityHeroPart.subtitle,
+                              child: Text(
+                                customer.phone!.toPhoneFormat(),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: textTheme.bodyLarge?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (customer.email != null &&
+                            customer.email!.trim().isNotEmpty)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
                             child: Text(
-                              customer.phone!.toPhoneFormat(),
+                              customer.email!,
                               maxLines: 1,
                               softWrap: false,
-                              style: textTheme.bodyLarge?.copyWith(
+                              style: textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
-                        ),
-                      if (customer.email != null &&
-                          customer.email!.trim().isNotEmpty)
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            customer.email!,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                    ],
-                  )
-                : null,
-            bottomActions: [
-              if (customer.phone != null && customer.phone!.isNotEmpty) ...[
-                AppButton(
-                  label: t.customers.actions.call,
-                  icon: HugeIcons.strokeRoundedCall02,
-                  onPressed: () => ref
-                      .read(intentServiceProvider)
-                      .launchPhone(customer.phone!),
+                      ],
+                    )
+                  : null,
+              bottomActions: [
+                if (customer.phone != null && customer.phone!.isNotEmpty) ...[
+                  AppButton(
+                    label: t.customers.actions.call,
+                    icon: HugeIcons.strokeRoundedCall02,
+                    onPressed: () => ref
+                        .read(intentServiceProvider)
+                        .launchPhone(customer.phone!),
+                  ),
+                  AppButton.tonal(
+                    label: t.customers.actions.sms,
+                    icon: HugeIcons.strokeRoundedComment01,
+                    onPressed: () => ref
+                        .read(intentServiceProvider)
+                        .launchSms(customer.phone!),
+                  ),
+                  AppButton.tonal(
+                    label: t.customers.actions.whatsapp,
+                    icon: HugeIcons.strokeRoundedWhatsapp,
+                    onPressed: () => ref
+                        .read(intentServiceProvider)
+                        .launchWhatsApp(customer.phone!),
+                  ),
+                ],
+              ],
+            ),
+            floatingActionButton: AppFabMenu(
+              icon: HugeIcons.strokeRoundedAdd01,
+              closeIcon: HugeIcons.strokeRoundedCancel01,
+              actions: [
+                AppFabMenuAction(
+                  label: t.recurringDeposits.title,
+                  icon: HugeIcons.strokeRoundedTransaction,
+                  onPressed: () => RecurringDepositCreateRoute(
+                    customerId: customerId,
+                  ).push(context),
                 ),
-                AppButton.tonal(
-                  label: t.customers.actions.sms,
-                  icon: HugeIcons.strokeRoundedComment01,
-                  onPressed: () => ref
-                      .read(intentServiceProvider)
-                      .launchSms(customer.phone!),
-                ),
-                AppButton.tonal(
-                  label: t.customers.actions.whatsapp,
-                  icon: HugeIcons.strokeRoundedWhatsapp,
-                  onPressed: () => ref
-                      .read(intentServiceProvider)
-                      .launchWhatsApp(customer.phone!),
+                AppFabMenuAction(
+                  label: t.oneTimeDeposits.title,
+                  icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
+                  onPressed: () => OneTimeDepositCreateRoute(
+                    customerId: customerId,
+                  ).push(context),
                 ),
               ],
+            ),
+            body: [
+              if ((customer.address != null &&
+                      customer.address!.trim().isNotEmpty) ||
+                  customer.dateOfBirth != null) ...[
+                _buildPersonalInfo(context, ref, customer),
+                AppSpacings.gapLg,
+              ],
+              if (customer.cifNumber != null ||
+                  customer.aadhaarNumber != null ||
+                  customer.panNumber != null) ...[
+                _buildIdentityDocuments(
+                  customer,
+                  maskSensitiveIds: maskSensitiveIds,
+                ),
+                AppSpacings.gapLg,
+              ],
+              if (customer.savingsAccount != null) ...[
+                _buildSavingsBank(customer),
+                AppSpacings.gapLg,
+              ],
+              if (customer.savingsAccount != null &&
+                  customer.savingsAccount!.nominees.isNotEmpty) ...[
+                NomineesDetailSection(
+                  nominees: customer.savingsAccount!.nominees,
+                ),
+                AppSpacings.gapLg,
+              ],
+              if (customer.notes != null &&
+                  customer.notes!.trim().isNotEmpty) ...[
+                _buildNotes(customer),
+                AppSpacings.gapLg,
+              ],
+              _CustomerDepositsSection(customerId: customerId),
             ],
           ),
-          floatingActionButton: AppFabMenu(
-            icon: HugeIcons.strokeRoundedAdd01,
-            closeIcon: HugeIcons.strokeRoundedCancel01,
-            actions: [
-              AppFabMenuAction(
-                label: t.recurringDeposits.title,
-                icon: HugeIcons.strokeRoundedTransaction,
-                onPressed: () => RecurringDepositCreateRoute(
-                  customerId: customerId,
-                ).push(context),
-              ),
-              AppFabMenuAction(
-                label: t.oneTimeDeposits.title,
-                icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
-                onPressed: () => OneTimeDepositCreateRoute(
-                  customerId: customerId,
-                ).push(context),
-              ),
-            ],
-          ),
-          body: [
-            if ((customer.address != null &&
-                    customer.address!.trim().isNotEmpty) ||
-                customer.dateOfBirth != null) ...[
-              _buildPersonalInfo(context, ref, customer),
-              AppSpacings.gapLg,
-            ],
-            if (customer.cifNumber != null ||
-                customer.aadhaarNumber != null ||
-                customer.panNumber != null) ...[
-              _buildIdentityDocuments(
-                customer,
-                maskSensitiveIds: maskSensitiveIds,
-              ),
-              AppSpacings.gapLg,
-            ],
-            if (customer.savingsAccount != null) ...[
-              _buildSavingsBank(customer),
-              AppSpacings.gapLg,
-            ],
-            if (customer.savingsAccount != null &&
-                customer.savingsAccount!.nominees.isNotEmpty) ...[
-              NomineesDetailSection(
-                nominees: customer.savingsAccount!.nominees,
-              ),
-              AppSpacings.gapLg,
-            ],
-            if (customer.notes != null &&
-                customer.notes!.trim().isNotEmpty) ...[
-              _buildNotes(customer),
-              AppSpacings.gapLg,
-            ],
-            _CustomerDepositsSection(customerId: customerId),
-          ],
         );
       },
     );

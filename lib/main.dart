@@ -11,6 +11,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
+import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
@@ -129,11 +130,14 @@ class PostfolioApp extends HookConsumerWidget {
             routerConfig: goRouter,
             builder: (context, child) {
               final scheme = Theme.of(context).colorScheme;
-              return AppExpressiveTheme(
-                child: SkeletonizerConfig(
-                  data: AppTheme.skeletonizerConfig(scheme),
-                  child: _AppBannerFrame(
-                    child: child ?? const SizedBox.shrink(),
+              return RouteTitle(
+                router: goRouter,
+                child: AppExpressiveTheme(
+                  child: SkeletonizerConfig(
+                    data: AppTheme.skeletonizerConfig(scheme),
+                    child: _AppBannerFrame(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               );
