@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0+25] - 2026-11-30
+
+Redesigned Material 3 Expressive Dashboard Command Center, startup & lifecycle resilience, live KYC/phone input formatters, spring-physics sheets & deduplicated snacks, Flutter Web boot/SEO/transition polish, in-app What's New & unified Play Store release notes, and static architecture guardrails.
+
+### Added
+- **Dashboard M3E Command Center**: Compact current-month RD collection progress (`DashboardRdProgressCard`), tonal Portfolio Value Hero (`Active OTD Book` + `RD Monthly Book`) and interactive book counters (`DashboardMetricsRow`), proportional 4-color `Scheme Allocation` bar + 2×2 tonal grid (`DashboardSchemeBreakdown`), upgraded Indian FY `New Business` bar chart with YoY delta pill and single-select `OTD | RD | TD | MIS | NSC | KVP` scopes (`DashboardChartSection`), Indian `toCompactRupeeFormat()` (`Cr`/`L`), and ephemeral in-memory `applyPreset(...)` filter presets.
+- **Startup & Lifecycle Resilience**: Pre-`runApp` `Bootstrap.run` with zero-dependency `LaunchFailureApp` retry/diagnostics screen, `AppFriendlyErrorView` (`ErrorWidget.builder`), quiet `AppResumeListener` refresh after 5 minutes away, selective `StorageService.clearUserData()` on logout, and `NullableStringDisplayX` / `toRelativeOrAppFormat(now)` / `toIndianCount()` display guards.
+- **Forms, Scrolling & Tactile Polish**: Live Indian phone (`XXXXX XXXXX`), Aadhaar (`XXXX XXXX XXXX`), PAN, name, and max-numeric input formatters; drag-to-dismiss keyboards and modal unfocus guards; app-wide vertical `AppScrollBehavior`, `TabScrollScope` tap-active-tab scroll-to-top, edge-to-edge `AppBottomPadding`, and `ProgressiveFade` / `HorizontalEdgeFade`; spring-physics sheets (`AppExpressiveSheetRoute` + `StupidSimpleSheetRoute`), deduplicated `AppSnackOverlay`, semantic `AppHaptics` (Android touch constants), M3E `Switch` thumb icons, and `AppRemovalCollapse`.
+- **Flutter Web Polish**: Dark-mode-aware boot progress splash (`web/index.html`), Open Graph & Twitter Card metadata (`web/og-image.png`), dynamic browser tab titles (`RouteTitle` + per-entity detail `Title`), instant Web page transitions (`Duration.zero`), and DPR-scaled `ResizeImage` avatar fades.
+- **In-App What's New & Unified Play Store Notes**: `features/whats_new/` (`WhatsNewSheet` + `WhatsNewController` skipping fresh installs) backed by `appChangelogEntries` and exported to `whatsnew/whatsnew-en-US` via `tool/export_play_whatsnew.dart` in `release.yml`.
+- **Static CI Architecture Guardrails**: Added 8 static invariant tests (`test/core/architecture_invariants_test.dart`) enforcing DDD import boundaries, `AppIcon` wrapper usage, zero `DateTime.now()` in `domain/`, zero bare `fontWeight:` overrides on `RobotoFlex`, zero hardcoded `Text('...')`, zero raw numeric spacing/radii, zero bypassed Material primitives in `lib/features/`, and Riverpod 3 pre-`await` `ref.watch` / `ref.mounted` safety.
+
+### Changed
+- **Default Start Tab**: Switched default `AppStartTab` from `customers` to `dashboard` (preserving existing saved preferences in `SharedPreferences`).
+- **Store Assets, Tokens & Docs**: Regenerated Play Store screenshots for the redesigned Dashboard, tokenized crash-boundary spacing/durations/opacities/`AppTheme.seedColor`, and updated the `release-manager` skill, `.agents/rules/`, and `docs/`.
+
+### Fixed
+- **Predictive Back & Typography**: Fixed duplicate Hero flight assertion (`EntityHeroBackSwipe`) on rapid cancel-and-reswipe back gestures; fixed `RobotoFlex` variable-font `wght` overrides on Dashboard FY axis labels, `AppSnackCard`, and `AppFriendlyErrorView`; raised `AppSnackCard` Undo button to `48dp` (`AppDimensions.minTapTarget`).
+- **Riverpod 3 Async Lifecycle & `UnmountedRefException`**: Decoupled `RDMonthlyOperationsActions.ensureSummaries` from the `autoDispose` `monthlyOperationItemsProvider` UI projection (reading `recurringDepositsControllerProvider` under a scoped listener and accepting an explicit `month` so `DashboardScreen` always backfills the current month cleanly), moved all unconditional `ref.watch(...)` calls before the first `await` across `rdLedgerFacts`, `rdLedgerProjection`, `monthlyOperationItems`, `filteredOneTimeDeposits`, `filteredRecurringDeposits`, and `isAdmin`, and added `ref.mounted` guards after async gaps in `DemoMode`, `ProfileController`, and `AuthController`.
+- **Dashboard & Support Fallbacks**: Fixed `DashboardSchemeBreakdown` stretched bar height and first-launch `ensureSummaries()` RD progress hydration; added copy-email snack fallback in `SettingsScreen` when no mail client handles `mailto:`.
+
+### Notes
+- **Hosted Supabase Migrations**: Zero database migrations required since `v3.0.0+24`.
+
 ## [3.0.0+24] - 2026-11-28
 
 Complete Material 3 Expressive redesign, official Roboto Flex typography, Pocket Flipbook icon, Monthly Hub & RD Passbook overhaul, Agent Profile & Settings, and redesigned Create/Edit forms.

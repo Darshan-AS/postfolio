@@ -8,14 +8,24 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
-    version: '3.0.0',
-    title: 'Material 3 Expressive & Craftsmanship Refresh',
+    version: '3.1.0',
+    title: 'Dashboard Command Center & Polish',
     date: 'Nov 2026',
     highlights: [
-      'Refreshed Material 3 Expressive look with Roboto Flex typography and spring-physics sheets.',
+      'Redesigned Dashboard Command Center with live RD progress, portfolio value hero, scheme mix, and FY chart (now the default start tab).',
+      'Spring-physics sheets, deduplicated snacks, semantic haptics, and tap-active-tab scroll-to-top.',
       'Live Indian phone, Aadhaar, and PAN formatting that cleans up pasted numbers automatically.',
-      'Semantic tactile haptics and tap-active-tab to smoothly scroll back to the top.',
-      'Redesigned Monthly Hub flipbook, full Agent Profile & Settings, and improved forms.',
+      'Startup crash resilience, in-app What\'s New sheet, and faster Web loading with dynamic tab titles.',
+    ],
+  ),
+  ChangelogEntry(
+    version: '3.0.0',
+    title: 'Material 3 Expressive & Pocket Flipbook Refresh',
+    date: 'Nov 2026',
+    highlights: [
+      'Complete Material 3 Expressive redesign with official Roboto Flex variable typography and Pocket Flipbook app icon.',
+      'Redesigned Monthly Hub flipbook and RD Passbook with 2-step status chips and PO deposit receipts.',
+      'Full Agent Profile & Settings with license tracking, privacy masking, and redesigned Create/Edit forms.',
     ],
   ),
   ChangelogEntry(

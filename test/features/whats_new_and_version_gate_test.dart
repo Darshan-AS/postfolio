@@ -152,7 +152,7 @@ void main() {
         expect(freshContainer.read(whatsNewControllerProvider), isEmpty);
 
         SharedPreferences.setMockInitialValues({
-          'last_seen_app_version': '2.4.0',
+          'last_seen_app_version': appChangelogEntries[1].version,
         });
         final upgradedPrefs = await SharedPreferences.getInstance();
         final upgradedContainer = ProviderContainer(
@@ -165,7 +165,7 @@ void main() {
           upgradedContainer
               .read(whatsNewControllerProvider)
               .map((e) => e.version),
-          ['3.0.0'],
+          [AppInfo.version],
         );
         await upgradedContainer
             .read(whatsNewControllerProvider.notifier)
