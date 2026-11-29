@@ -12,6 +12,7 @@ abstract final class SupabaseTables {
   static const String rdPoDeposits = 'rd_po_deposits';
   static const String rdFeeAbsorptions = 'rd_fee_absorptions';
   static const String rdLedgerSummary = 'rd_ledger_summary';
+  static const String appReleaseConfig = 'app_release_config';
 }
 
 /// Canonical PostgreSQL RPC function names invoked by data repositories & services.

@@ -34,6 +34,7 @@ class StorageService {
   static const _startTabKey = 'default_start_tab';
   static const _hapticsEnabledKey = 'haptics_enabled';
   static const _maskSensitiveIdsKey = 'mask_sensitive_ids';
+  static const _lastSeenVersionKey = 'last_seen_app_version';
 
   // User-session data cleared on logout (per-agent list sort/filter state).
   static const _customerSortFieldKey = 'customer_sort_field';
@@ -83,6 +84,11 @@ class StorageService {
 
   Future<void> setMaskSensitiveIds(bool value) =>
       _prefs.setBool(_maskSensitiveIdsKey, value);
+
+  String? getLastSeenVersion() => _prefs.getString(_lastSeenVersionKey);
+
+  Future<void> setLastSeenVersion(String version) =>
+      _prefs.setString(_lastSeenVersionKey, version);
 
   /// Removes only user-session keys on logout while preserving device-level
   /// settings (theme, dynamic color, haptics, PII masking, default start tab).

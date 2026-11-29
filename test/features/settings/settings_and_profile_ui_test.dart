@@ -958,6 +958,7 @@ void main() {
 class _RecordingIntentService extends IntentService {
   final List<String> externalUrls = [];
   final List<({String to, String subject, String? body})> supportEmails = [];
+  bool supportEmailResult = true;
 
   @override
   Future<void> launchExternalUrl(String url) async {
@@ -965,11 +966,12 @@ class _RecordingIntentService extends IntentService {
   }
 
   @override
-  Future<void> launchSupportEmail({
+  Future<bool> launchSupportEmail({
     required String to,
     required String subject,
     String? body,
   }) async {
     supportEmails.add((to: to, subject: subject, body: body));
+    return supportEmailResult;
   }
 }

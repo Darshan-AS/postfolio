@@ -768,6 +768,9 @@ settings:
   contactSupportSubtitle: "Report a bug or share feedback"
   supportEmailSubject: "Postfolio Support (${version})"
   supportEmailBody: "Platform: ${platform}\nVersion: ${version}\n\n"
+  supportEmailFallback: "No email app found. Write to ${email}"
+  whatsNewTitle: "What's new"
+  whatsNewSubtitle: "Highlights from recent updates"
   privacyPolicy: "Privacy Policy"
   openSourceLicenses: "Open-source licenses"
   appVersion: "App version"
@@ -804,3 +807,16 @@ settings:
     notes: "Notes"
     roleAdmin: "Admin"
     roleDemo: "Demo"
+
+whatsNew:
+  title: "What's New"
+  gotIt: "Got it"
+
+appVersion:
+  forceUpdateTitle: "Update required"
+  forceUpdateMessage: "Please update to Postfolio v${version} or newer to continue managing your portfolio safely."
+  maintenanceTitle: "Under maintenance"
+  maintenanceDefaultMessage: "Postfolio is temporarily offline for maintenance. Please try again in a few minutes."
+  softUpdateTitle: "Postfolio v${version} is available"
+  softUpdateSubtitle: "Update now for the latest improvements."
+  updateNow: "Update"

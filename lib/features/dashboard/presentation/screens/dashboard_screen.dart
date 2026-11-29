@@ -7,6 +7,7 @@ import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
+import 'package:postfolio/features/app_version/presentation/widgets/app_version_gate.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/dashboard/presentation/widgets/dashboard_chart_section.dart';
@@ -101,6 +102,7 @@ class DashboardScreen extends HookConsumerWidget {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    const SoftUpdateNotice(),
                                     DetailSectionTitle(t.dashboard.overview),
                                     DashboardMetricsRow(metrics: metrics),
                                     if (isInitialLoading || hasSchemes) ...[

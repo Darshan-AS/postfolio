@@ -5,15 +5,20 @@ import 'package:url_launcher/url_launcher.dart';
 part 'intent_service.g.dart';
 
 class IntentService {
-  Future<void> _launchUrl(
+  Future<bool> _launchUrl(
     String urlString, {
     LaunchMode mode = LaunchMode.platformDefault,
   }) async {
-    final url = Uri.parse(urlString);
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: mode);
-    } else {
+    try {
+      final url = Uri.parse(urlString);
+      if (await canLaunchUrl(url)) {
+        return await launchUrl(url, mode: mode);
+      }
       debugPrint('Could not launch $url');
+      return false;
+    } catch (error) {
+      debugPrint('Failed to launch $urlString: $error');
+      return false;
     }
   }
 
@@ -46,7 +51,7 @@ class IntentService {
     await _launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
-  Future<void> launchSupportEmail({
+  Future<bool> launchSupportEmail({
     required String to,
     required String subject,
     String? body,
@@ -56,7 +61,7 @@ class IntentService {
       if (body != null && body.isNotEmpty) 'body=${Uri.encodeComponent(body)}',
     ];
     final uri = Uri(scheme: 'mailto', path: to, query: params.join('&'));
-    await _launchUrl(uri.toString());
+    return _launchUrl(uri.toString());
   }
 }
 

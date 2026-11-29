@@ -8,6 +8,8 @@ import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
+import 'package:postfolio/features/whats_new/presentation/controllers/whats_new_controller.dart';
+import 'package:postfolio/features/whats_new/presentation/widgets/whats_new_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
@@ -47,6 +49,20 @@ class MainShellScaffold extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reselectNotifier = useMemoized(TabReselectNotifier.new);
     useEffect(() => reselectNotifier.dispose, [reselectNotifier]);
+
+    final whatsNewShown = useRef(false);
+    final unseenEntries = ref.watch(whatsNewControllerProvider);
+    useEffect(() {
+      if (!whatsNewShown.value && unseenEntries.isNotEmpty) {
+        whatsNewShown.value = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!context.mounted) return;
+          await WhatsNewSheet.show(context, entries: unseenEntries);
+          await ref.read(whatsNewControllerProvider.notifier).markSeen();
+        });
+      }
+      return null;
+    }, [unseenEntries]);
 
     // Accounts two or more months behind, from the one-row-per-account summary cache.
     final arrears = ref.watch(
