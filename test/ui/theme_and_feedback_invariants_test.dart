@@ -14,6 +14,7 @@ import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/demo_banner.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
@@ -211,13 +212,15 @@ void main() {
           await tester.tap(find.text('Trigger Error'));
           await tester.pumpAndSettle();
 
-          final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+          final snack = tester.widget<AppSnackCard>(find.byType(AppSnackCard));
           final text = tester.widget<Text>(
             find.text('Database write rejected'),
           );
-          final bg = snackBar.backgroundColor!;
+          final bg = snack.backgroundColor;
           final fg = text.style!.color!;
           expect(wcagContrastRatio(bg, fg), greaterThanOrEqualTo(4.5));
+          AppFeedback.clearAll();
+          await tester.pump();
         }
       },
     );

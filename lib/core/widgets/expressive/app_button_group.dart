@@ -2,6 +2,7 @@ import 'package:material_3_expressive/components/buttons/m3e_buttons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 /// One choice in an [AppButtonGroup]: a [label], an [icon], or both.
@@ -104,6 +105,7 @@ class AppButtonGroup<T> extends StatelessWidget {
                 // A single-select group always has a choice, so its selected segment
                 // does nothing; in a multi-select group the same tap deselects.
                 if (selectedValues != null || !isSelected) {
+                  AppHaptics.selection(context);
                   _onPressed(item.value);
                 }
               }

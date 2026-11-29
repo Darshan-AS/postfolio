@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_info.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/enums/agency_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/enums/start_tab.dart';
@@ -566,22 +568,9 @@ void main() {
     testWidgets('haptics toggle controls AppFeedback.lightImpact', (
       tester,
     ) async {
-      final haptics = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'HapticFeedback.vibrate') {
-            haptics.add(call.arguments);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final haptics = <HapticsType>[];
+      AppHaptics.debugVibrateOverride = (type) async => haptics.add(type);
+      addTearDown(AppHaptics.resetForTest);
 
       final env = await createEnv();
       await pumpScreen(tester, env.container, const SettingsScreen());
@@ -596,6 +585,7 @@ void main() {
         env.container.read(appPreferencesProvider).hapticsEnabled,
         isFalse,
       );
+      haptics.clear();
 
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_reset_filters_row')),
@@ -607,13 +597,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(haptics, isEmpty);
 
-      // Re-enable haptics and verify feedback triggers vibration without global static state.
+      // Re-enable haptics and verify feedback triggers vibration.
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_haptics_switch')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_haptics_switch')));
       await tester.pumpAndSettle();
+      haptics.clear();
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_reset_filters_row')),
       );
@@ -622,7 +613,7 @@ void main() {
         find.byKey(const ValueKey('settings_reset_filters_row')),
       );
       await tester.pumpAndSettle();
-      expect(haptics, isNotEmpty);
+      expect(haptics, contains(HapticsType.success));
     });
 
     testWidgets(

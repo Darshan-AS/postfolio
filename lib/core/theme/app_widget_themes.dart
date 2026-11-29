@@ -297,6 +297,15 @@ class AppWidgetThemes {
           if (states.contains(WidgetState.selected)) return Colors.transparent;
           return colorScheme.outline;
         }),
+        thumbIcon: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Icon(Icons.check_rounded, color: colorScheme.primary);
+          }
+          return Icon(
+            Icons.close_rounded,
+            color: colorScheme.surfaceContainerHighest,
+          );
+        }),
       );
 
   static TextSelectionThemeData textSelectionTheme(ColorScheme colorScheme) =>

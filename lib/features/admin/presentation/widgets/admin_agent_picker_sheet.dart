@@ -34,6 +34,7 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
   static Future<void> show(BuildContext context) {
     return AppAdaptiveSheet.show<void>(
       context,
+      isScrollable: true,
       builder: (_) => const AdminAgentPickerSheet(),
     );
   }

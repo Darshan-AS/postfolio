@@ -40,6 +40,7 @@ class CustomerSelectionField extends HookConsumerWidget {
       FocusManager.instance.primaryFocus?.unfocus();
       AppAdaptiveSheet.show<Customer>(
         context,
+        isScrollable: true,
         builder: (_) => const _CustomerSelectionSheet(),
       ).then((selected) {
         if (selected != null) {

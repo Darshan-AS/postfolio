@@ -10,6 +10,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/controllers/r
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -37,6 +38,7 @@ class MainShellScaffold extends HookConsumerWidget {
           const CustomersRoute().go(context);
       }
     } else {
+      AppHaptics.selection(context);
       navigationShell.goBranch(index);
     }
   }
