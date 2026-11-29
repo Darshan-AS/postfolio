@@ -130,16 +130,21 @@ Future<UnmodifiableListView<OneTimeDeposit>> filteredOneTimeDeposits(
   Ref ref,
 ) async {
   final criteria = ref.watch(oneTimeListCriteriaProvider);
-  final asyncDeposits = await ref.watch(
-    oneTimeDepositsControllerProvider.future,
-  );
-
+  final depositsFuture = ref.watch(oneTimeDepositsControllerProvider.future);
   final liveCustomers = ref.watch(customersControllerProvider).value;
+  final today = criteria.urgencyFilters.isNotEmpty
+      ? ref.watch(currentDateProvider)
+      : null;
+
+  final asyncDeposits = await depositsFuture;
+  if (!ref.mounted) return UnmodifiableListView(const []);
+
   final Map<String, String> customerMap;
   if (liveCustomers != null) {
     customerMap = {for (final c in liveCustomers) c.id: c.name};
   } else if (asyncDeposits.any((d) => d.customerName == null)) {
     final asyncCustomers = await ref.watch(customersControllerProvider.future);
+    if (!ref.mounted) return UnmodifiableListView(const []);
     customerMap = {for (final c in asyncCustomers) c.id: c.name};
   } else {
     customerMap = const {};
@@ -167,8 +172,7 @@ Future<UnmodifiableListView<OneTimeDeposit>> filteredOneTimeDeposits(
         .toList();
   }
 
-  if (criteria.urgencyFilters.isNotEmpty) {
-    final today = ref.watch(currentDateProvider);
+  if (today != null) {
     result = result
         .where(
           (d) => criteria.urgencyFilters.contains(d.maturityUrgencyAt(today)),

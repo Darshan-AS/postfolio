@@ -198,6 +198,130 @@ void main() {
         expect(fakeLedgerRepo.upsertSummariesCallCount, 2);
       },
     );
+
+    test(
+      'ensureSummaries succeeds without UnmountedRefException when no Hub provider is listened to',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final authRepo = FakeAuthRepository(
+          initialUser: const AuthUser(
+            id: 'agent-1',
+            email: 'agent@postfolio.dev',
+          ),
+        );
+        addTearDown(authRepo.dispose);
+
+        final rd =
+            (RecurringDeposit.create(
+                      id: 'rd-cold-1',
+                      serialNo: '1',
+                      accountNo: 'RD-COLD-1',
+                      installmentAmount: 1000,
+                      customerId: 'cust-1',
+                      schemeType: RecurringSchemeType.recurringDeposit,
+                      startDate: DateTime(2026, 1, 10),
+                    )
+                    as Success<RecurringDeposit, String>)
+                .value;
+
+        final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+        addTearDown(fakeRdRepo.dispose);
+        final fakeLedgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-cold-1',
+                rdId: rd.id,
+                paidDate: DateTime(2026, 1, 10),
+                amount: 1000,
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+        addTearDown(fakeLedgerRepo.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clockProvider.overrideWithValue(() => DateTime(2026, 2, 5)),
+            authRepositoryProvider.overrideWithValue(authRepo),
+            recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
+            rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // Intentionally NO container.listen on monthlyOperationItemsProvider or
+        // recurringDepositsControllerProvider (mirrors DashboardScreen cold mount).
+        final res = await container
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+
+        expect(res, isA<Success<void, String>>());
+        expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
+        expect(fakeLedgerRepo.summaryOf(rd.id)?.cashInHandCash, 1000);
+      },
+    );
+
+    test(
+      'ensureSummaries(month: ...) targets explicit month independently of rDHubMonthProvider',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final authRepo = FakeAuthRepository(
+          initialUser: const AuthUser(
+            id: 'agent-1',
+            email: 'agent@postfolio.dev',
+          ),
+        );
+        addTearDown(authRepo.dispose);
+
+        final rd =
+            (RecurringDeposit.create(
+                      id: 'rd-month-1',
+                      serialNo: '1',
+                      accountNo: 'RD-MONTH-1',
+                      installmentAmount: 500,
+                      customerId: 'cust-1',
+                      schemeType: RecurringSchemeType.recurringDeposit,
+                      startDate: DateTime(2026, 2, 1),
+                    )
+                    as Success<RecurringDeposit, String>)
+                .value;
+
+        final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+        addTearDown(fakeRdRepo.dispose);
+        final fakeLedgerRepo = FakeRDLedgerRepository();
+        addTearDown(fakeLedgerRepo.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clockProvider.overrideWithValue(() => DateTime(2026, 2, 10)),
+            authRepositoryProvider.overrideWithValue(authRepo),
+            recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
+            rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // Move Monthly Hub to a month BEFORE rd-month-1 existed.
+        container
+            .read(rDHubMonthProvider.notifier)
+            .setMonth(DateTime(2025, 12, 1));
+
+        // Dashboard explicitly ensures current month (Feb 2026) and still backfills rd-month-1.
+        final res = await container
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries(month: DateTime(2026, 2, 1));
+
+        expect(res, isA<Success<void, String>>());
+        expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
+        expect(fakeLedgerRepo.summaryOf(rd.id), isNotNull);
+      },
+    );
   });
 
   group('Client UUIDv7 generation (RFC 9562 time-ordered IDs)', () {

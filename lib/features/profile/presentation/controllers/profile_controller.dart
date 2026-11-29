@@ -69,6 +69,12 @@ class ProfileController extends _$ProfileController {
     final result = await ref
         .read(profileRepositoryProvider)
         .updateProfile(normalized);
+    if (!ref.mounted) {
+      return switch (result) {
+        Success() => const Success(null),
+        Failure(:final error) => Failure(error),
+      };
+    }
     switch (result) {
       case Success(:final value):
         state = AsyncData(value);

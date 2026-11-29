@@ -141,17 +141,22 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
 ) async {
   final month = ref.watch(rDHubMonthProvider);
   final now = ref.watch(currentDateProvider);
-  final deposits = await ref.watch(recurringDepositsControllerProvider.future);
-  final summaries = await ref.watch(rdLedgerSummariesProvider.future);
-
+  final depositsFuture = ref.watch(recurringDepositsControllerProvider.future);
+  final summariesFuture = ref.watch(rdLedgerSummariesProvider.future);
   // Overlay live customer names whenever CustomersController has loaded (so renaming a customer
   // propagates immediately), and only block-await CustomersController when a deposit lacks a name.
   final liveCustomers = ref.watch(customersControllerProvider).value;
+
+  final deposits = await depositsFuture;
+  final summaries = await summariesFuture;
+  if (!ref.mounted) return UnmodifiableListView(const []);
+
   final Map<String, String> customerNames;
   if (liveCustomers != null) {
     customerNames = {for (final c in liveCustomers) c.id: c.name};
   } else if (deposits.any((d) => d.customerName == null)) {
     final customers = await ref.watch(customersControllerProvider.future);
+    if (!ref.mounted) return UnmodifiableListView(const []);
     customerNames = {for (final c in customers) c.id: c.name};
   } else {
     customerNames = const {};
@@ -480,19 +485,56 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
     );
   }
 
-  /// Builds summaries for RDs that have none yet (first run after migration), or
-  /// re-projects every visible RD in a single batch read + bulk upsert (pull-to-refresh).
+  /// Builds summaries for RDs active in [month] (defaults to `rDHubMonthProvider`)
+  /// that have none yet, or re-projects every visible RD in a single batch read +
+  /// bulk upsert (pull-to-refresh).
+  ///
+  /// Reads `recurringDepositsControllerProvider` and `rdLedgerSummariesProvider`
+  /// directly rather than depending on the `autoDispose` Hub UI projection
+  /// (`monthlyOperationItemsProvider`), so callers like `DashboardScreen` never
+  /// trigger `UnmountedRefException` or couple to `rDHubMonthProvider`.
   Future<Result<void, String>> ensureSummaries({
     bool rebuildAll = false,
+    DateTime? month,
   }) async {
-    final items = await ref.read(monthlyOperationItemsProvider.future);
+    final targetMonth = month != null
+        ? month.toMonthStart()
+        : ref.read(rDHubMonthProvider);
+    final depositsSub = ref.listen(
+      recurringDepositsControllerProvider,
+      (_, _) {},
+    );
+    final summariesSub = ref.listen(rdLedgerSummariesProvider, (_, _) {});
+    final List<RecurringDeposit> allDeposits;
+    final Map<String, RDLedgerSummary> summaries;
+    try {
+      final depositsFuture = ref.read(
+        recurringDepositsControllerProvider.future,
+      );
+      final summariesFuture = ref.read(rdLedgerSummariesProvider.future);
+      allDeposits = await depositsFuture;
+      summaries = await summariesFuture;
+    } finally {
+      depositsSub.close();
+      summariesSub.close();
+    }
+    if (!ref.mounted) return const Success(null);
+
     final deposits = <RecurringDeposit>[
-      for (final i in items)
-        if (rebuildAll || !i.hasSummary) i.deposit,
+      for (final d in allDeposits)
+        if (d.status != DepositStatus.closed)
+          if (_isActiveInMonth(d, targetMonth) &&
+              (rebuildAll || !summaries.containsKey(d.id)))
+            d,
     ];
     if (deposits.isEmpty) return const Success(null);
     return ref
         .read(rDLedgerControllerProvider.notifier)
         .rebuildSummaries(deposits);
+  }
+
+  static bool _isActiveInMonth(RecurringDeposit deposit, DateTime month) {
+    final no = RDScheduleFactory.installmentNoFor(deposit.startDate, month);
+    return no >= 1 && no <= deposit.totalMonths;
   }
 }

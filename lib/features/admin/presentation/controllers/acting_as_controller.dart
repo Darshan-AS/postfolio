@@ -38,9 +38,10 @@ Future<bool> isAdmin(Ref ref) async {
     if (userId == null) return false;
 
     final repo = ref.watch(adminRepositoryProvider);
+    final retryDelay = ref.read(isAdminRetryDelayProvider);
     var result = await repo.isCurrentUserAdmin();
+    if (!ref.mounted) return false;
     if (result is Failure<bool, String>) {
-      final retryDelay = ref.read(isAdminRetryDelayProvider);
       if (retryDelay > Duration.zero) {
         await Future<void>.delayed(retryDelay);
       }

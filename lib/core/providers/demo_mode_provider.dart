@@ -13,16 +13,19 @@ class DemoMode extends _$DemoMode {
   Future<void> toggle() async {
     final newValue = !state;
     await ref.read(storageServiceProvider).setDemoMode(newValue);
+    if (!ref.mounted) return;
     state = newValue;
   }
 
   Future<void> enable() async {
     await ref.read(storageServiceProvider).setDemoMode(true);
+    if (!ref.mounted) return;
     state = true;
   }
 
   Future<void> disable() async {
     await ref.read(storageServiceProvider).setDemoMode(false);
+    if (!ref.mounted) return;
     state = false;
   }
 }

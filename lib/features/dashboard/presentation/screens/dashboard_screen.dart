@@ -41,7 +41,7 @@ class DashboardScreen extends HookConsumerWidget {
       Future.microtask(
         () => ref
             .read(rDMonthlyOperationsActionsProvider.notifier)
-            .ensureSummaries(),
+            .ensureSummaries(month: ref.read(currentDateProvider)),
       );
       return null;
     }, const []);

@@ -254,4 +254,79 @@ void main() {
     );
     expect(checkedFiles, greaterThan(0));
   });
+
+  test(
+    'async @riverpod providers do not call ref.watch(...) after await without a ref.mounted guard',
+    () {
+      final offenders = <String>[];
+      var checkedFiles = 0;
+
+      for (final file in handWrittenDartFiles('lib')) {
+        final path = file.path.replaceAll(r'\', '/');
+        final content = file.readAsStringSync();
+        if (!content.contains('@riverpod') && !content.contains('@Riverpod')) {
+          continue;
+        }
+        checkedFiles++;
+
+        final lines = content.split('\n');
+        var inAsyncFn = false;
+        var braceDepth = 0;
+        var seenAwait = false;
+        var guardedSinceAwait = false;
+
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          final trimmed = line.trim();
+          if (isCommentLine(line)) continue;
+
+          if (!inAsyncFn &&
+              trimmed.endsWith('async {') &&
+              !trimmed.startsWith('if ')) {
+            inAsyncFn = true;
+            braceDepth =
+                '{'.allMatches(line).length - '}'.allMatches(line).length;
+            seenAwait = false;
+            guardedSinceAwait = false;
+            continue;
+          }
+
+          if (inAsyncFn) {
+            if (trimmed.contains('ref.mounted')) {
+              guardedSinceAwait = true;
+            }
+            if (trimmed.contains('await ')) {
+              if (seenAwait &&
+                  !guardedSinceAwait &&
+                  trimmed.contains('ref.watch(')) {
+                offenders.add('$path:${i + 1}: $trimmed');
+              }
+              seenAwait = true;
+              guardedSinceAwait = false;
+            } else if (seenAwait &&
+                !guardedSinceAwait &&
+                trimmed.contains('ref.watch(')) {
+              offenders.add('$path:${i + 1}: $trimmed');
+            }
+            braceDepth +=
+                '{'.allMatches(line).length - '}'.allMatches(line).length;
+            if (braceDepth <= 0) {
+              inAsyncFn = false;
+            }
+          }
+        }
+      }
+
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'Capture unconditional ref.watch(...) calls before the first await '
+            'and guard conditional post-await ref.watch(...) with `if (!ref.mounted)` '
+            'to prevent Riverpod 3 UnmountedRefException '
+            '(.agents/rules/architecture.md §1).',
+      );
+      expect(checkedFiles, greaterThan(0));
+    },
+  );
 }

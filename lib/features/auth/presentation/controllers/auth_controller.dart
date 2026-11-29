@@ -91,7 +91,7 @@ class AuthController extends _$AuthController {
         // The authStream listener will automatically update the state
         return const Success(null);
       case Failure(error: final error):
-        state = AuthState.error(error);
+        if (ref.mounted) state = AuthState.error(error);
         return Failure(error);
     }
   }
@@ -122,11 +122,11 @@ class AuthController extends _$AuthController {
 
     switch (result) {
       case Success():
-        await _clearUserSessionData();
+        if (ref.mounted) await _clearUserSessionData();
         // The authStream listener will automatically update the state
         return const Success(null);
       case Failure(error: final error):
-        state = AuthState.error(error);
+        if (ref.mounted) state = AuthState.error(error);
         return Failure(error);
     }
   }

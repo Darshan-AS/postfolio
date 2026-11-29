@@ -62,28 +62,30 @@ Stream<List<RDFeeAbsorption>> rdFeeAbsorptionsStream(Ref ref, String rdId) =>
 /// All facts for one RD. Re-emits whenever any underlying stream changes.
 @riverpod
 Future<RDLedgerFacts> rdLedgerFacts(Ref ref, String rdId) async {
-  final deposit = await ref.watch(recurringDepositByIdProvider(rdId).future);
-  final transactions = await ref.watch(
+  final depositFuture = ref.watch(recurringDepositByIdProvider(rdId).future);
+  final transactionsFuture = ref.watch(
     rdTransactionsStreamProvider(rdId).future,
   );
-  final poDeposits = await ref.watch(rdPoDepositsStreamProvider(rdId).future);
-  final absorptions = await ref.watch(
+  final poDepositsFuture = ref.watch(rdPoDepositsStreamProvider(rdId).future);
+  final absorptionsFuture = ref.watch(
     rdFeeAbsorptionsStreamProvider(rdId).future,
   );
   return RDLedgerFacts(
-    deposit: deposit,
-    transactions: transactions,
-    poDeposits: poDeposits,
-    absorptions: absorptions,
+    deposit: await depositFuture,
+    transactions: await transactionsFuture,
+    poDeposits: await poDepositsFuture,
+    absorptions: await absorptionsFuture,
   );
 }
 
 /// The projected ledger for one RD, as of today's reactive calendar date.
 @riverpod
 Future<RDLedgerProjection> rdLedgerProjection(Ref ref, String rdId) async {
-  final facts = await ref.watch(rdLedgerFactsProvider(rdId).future);
+  final factsFuture = ref.watch(rdLedgerFactsProvider(rdId).future);
   final asOf = ref.watch(currentDateProvider);
-  return ref.watch(rdLedgerProjectorProvider).project(facts, asOf: asOf);
+  final projector = ref.watch(rdLedgerProjectorProvider);
+  final facts = await factsFuture;
+  return projector.project(facts, asOf: asOf);
 }
 
 /// Convenience view: the 60-month schedule.
