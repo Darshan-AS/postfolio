@@ -19,6 +19,7 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
+import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/features/settings/presentation/widgets/settings_tiles.dart';
@@ -39,12 +40,13 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: AppBarTitle(t.settings.title)),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppDimensions.pageMargin,
             AppDimensions.paddingSm,
             AppDimensions.pageMargin,
-            AppDimensions.paddingXl,
+            AppBottomPadding.of(context, minimum: AppDimensions.paddingXl),
           ),
           child: Center(
             child: ConstrainedBox(

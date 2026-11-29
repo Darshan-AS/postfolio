@@ -1,9 +1,11 @@
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -11,15 +13,19 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
-class MainShellScaffold extends ConsumerWidget {
+class MainShellScaffold extends HookConsumerWidget {
   const MainShellScaffold({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  void _goBranch(BuildContext context, int index) {
+  void _goBranch(
+    BuildContext context,
+    int index,
+    TabReselectNotifier reselectNotifier,
+  ) {
     if (index == navigationShell.currentIndex) {
-      // If already on this tab, go to the root of the branch
-      // to provide "pop to root" behavior declaratively.
+      // Scroll active tab to top and ensure we are at the branch root.
+      reselectNotifier.notifyReselect(index);
       switch (index) {
         case 0:
           const DashboardRoute().go(context);
@@ -37,6 +43,9 @@ class MainShellScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final reselectNotifier = useMemoized(TabReselectNotifier.new);
+    useEffect(() => reselectNotifier.dispose, [reselectNotifier]);
+
     // Accounts two or more months behind, from the one-row-per-account summary cache.
     final arrears = ref.watch(
       globalAgentFloatProvider.select((float) => float.arrearsAccounts),
@@ -65,62 +74,69 @@ class MainShellScaffold extends ConsumerWidget {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= AppDimensions.breakpointTablet) {
-          // Tablet / Desktop layout: rail carries Settings + Avatar, so ShellAppBar omits it.
-          return Scaffold(
-            body: Row(
-              children: [
-                AppNavigationRail(
-                  destinations: destinations,
-                  selectedIndex: navigationShell.currentIndex,
-                  expandable:
-                      constraints.maxWidth >= AppDimensions.breakpointExpanded,
-                  onSelected: (index) => _goBranch(context, index),
-                  trailing: Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: AppDimensions.paddingLg,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          key: const ValueKey('rail_settings_button'),
-                          tooltip: t.settings.title,
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedSettings01,
-                            size: AppDimensions.iconMd,
+    return TabScrollScope(
+      notifier: reselectNotifier,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= AppDimensions.breakpointTablet) {
+            // Tablet / Desktop layout: rail carries Settings + Avatar, so ShellAppBar omits it.
+            return Scaffold(
+              body: Row(
+                children: [
+                  AppNavigationRail(
+                    destinations: destinations,
+                    selectedIndex: navigationShell.currentIndex,
+                    expandable:
+                        constraints.maxWidth >=
+                        AppDimensions.breakpointExpanded,
+                    onSelected: (index) =>
+                        _goBranch(context, index, reselectNotifier),
+                    trailing: Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppDimensions.paddingLg,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const ValueKey('rail_settings_button'),
+                            tooltip: t.settings.title,
+                            icon: const AppIcon(
+                              HugeIcons.strokeRoundedSettings01,
+                              size: AppDimensions.iconMd,
+                            ),
+                            onPressed: () =>
+                                const SettingsRoute().push(context),
                           ),
-                          onPressed: () => const SettingsRoute().push(context),
-                        ),
-                        AppSpacings.gapSm,
-                        const AgentAvatarButton(),
-                      ],
+                          AppSpacings.gapSm,
+                          const AgentAvatarButton(),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ShellLayoutScope(
-                    hasRail: true,
-                    child: navigationShell,
+                  Expanded(
+                    child: ShellLayoutScope(
+                      hasRail: true,
+                      child: navigationShell,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            );
+          }
+
+          // Mobile layout
+          return Scaffold(
+            body: navigationShell,
+            bottomNavigationBar: AppNavigationBar(
+              destinations: destinations,
+              selectedIndex: navigationShell.currentIndex,
+              onSelected: (index) =>
+                  _goBranch(context, index, reselectNotifier),
             ),
           );
-        }
-
-        // Mobile layout
-        return Scaffold(
-          body: navigationShell,
-          bottomNavigationBar: AppNavigationBar(
-            destinations: destinations,
-            selectedIndex: navigationShell.currentIndex,
-            onSelected: (index) => _goBranch(context, index),
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }

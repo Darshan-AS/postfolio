@@ -35,11 +35,11 @@ class RDHubList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(currentDateProvider);
 
-    const padding = EdgeInsets.fromLTRB(
+    final padding = EdgeInsets.fromLTRB(
       AppDimensions.pageMargin,
       0,
       AppDimensions.pageMargin,
-      AppDimensions.paddingXl,
+      AppDimensions.paddingXl + MediaQuery.viewPaddingOf(context).bottom,
     );
 
     return switch (ref.watch(filteredMonthlyOperationsProvider)) {
@@ -64,7 +64,7 @@ class RDHubList extends ConsumerWidget {
                 ),
               ),
       AsyncError(:final error) => _ErrorSliver(error: error),
-      AsyncLoading() => const _LoadingSliver(padding: padding),
+      AsyncLoading() => _LoadingSliver(padding: padding),
     };
   }
 }

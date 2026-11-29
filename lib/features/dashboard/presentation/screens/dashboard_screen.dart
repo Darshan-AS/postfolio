@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
+import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/dashboard/presentation/widgets/dashboard_chart_section.dart';
@@ -17,11 +19,12 @@ import 'package:postfolio/features/recurring_deposits/presentation/controllers/r
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends HookConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scrollController = useTabScrollController(0);
     final customersState = ref.watch(customersControllerProvider);
     final otdsState = ref.watch(oneTimeDepositsControllerProvider);
     final rdsState = ref.watch(recurringDepositsControllerProvider);
@@ -60,61 +63,70 @@ class DashboardScreen extends ConsumerWidget {
       horizontal: AppDimensions.pageMargin,
     );
 
-    return Scaffold(
-      appBar: ShellAppBar(title: t.nav.dashboard),
-      body: SafeArea(
-        child: hasBlockingError
-            ? ErrorStateView(
-                message: firstError.toString(),
-                onRetry: refreshAll,
-              )
-            : AppRefreshIndicator(
-                onRefresh: refreshAll,
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(
-                    bottom: AppDimensions.paddingLg,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppDimensions.maxContentWidth,
+    return PrimaryScrollController(
+      controller: scrollController,
+      child: Scaffold(
+        appBar: ShellAppBar(title: t.nav.dashboard),
+        body: SafeArea(
+          bottom: false,
+          child: hasBlockingError
+              ? ErrorStateView(
+                  message: firstError.toString(),
+                  onRetry: refreshAll,
+                )
+              : AppRefreshIndicator(
+                  onRefresh: refreshAll,
+                  child: SingleChildScrollView(
+                    controller: scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.only(
+                      bottom: AppBottomPadding.of(
+                        context,
+                        minimum: AppDimensions.paddingLg,
                       ),
-                      child: Skeletonizer(
-                        enabled: isInitialLoading,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: pageInsets,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  DetailSectionTitle(t.dashboard.overview),
-                                  DashboardMetricsRow(metrics: metrics),
-                                  if (isInitialLoading || hasSchemes) ...[
-                                    AppSpacings.gapLg,
-                                    DetailSectionTitle(
-                                      t.dashboard.activeOtdsByScheme,
-                                    ),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppDimensions.maxContentWidth,
+                        ),
+                        child: Skeletonizer(
+                          enabled: isInitialLoading,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: pageInsets,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    DetailSectionTitle(t.dashboard.overview),
+                                    DashboardMetricsRow(metrics: metrics),
+                                    if (isInitialLoading || hasSchemes) ...[
+                                      AppSpacings.gapLg,
+                                      DetailSectionTitle(
+                                        t.dashboard.activeOtdsByScheme,
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                            if (isInitialLoading || hasSchemes)
-                              DashboardSchemeBreakdown(metrics: metrics),
-                            AppSpacings.gapXl,
-                            const Padding(
-                              padding: pageInsets,
-                              child: DashboardChartSection(),
-                            ),
-                          ],
+                              if (isInitialLoading || hasSchemes)
+                                DashboardSchemeBreakdown(metrics: metrics),
+                              AppSpacings.gapXl,
+                              const Padding(
+                                padding: pageInsets,
+                                child: DashboardChartSection(),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }

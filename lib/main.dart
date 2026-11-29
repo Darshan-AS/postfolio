@@ -12,6 +12,7 @@ import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/services/storage_service.dart';
+import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/common/app_resume_listener.dart';
 import 'package:postfolio/core/widgets/common/demo_banner.dart';
@@ -122,6 +123,7 @@ class PostfolioApp extends HookConsumerWidget {
             theme: effectiveLightTheme,
             darkTheme: effectiveDarkTheme,
             themeMode: materialThemeMode,
+            scrollBehavior: const AppScrollBehavior(),
             routerConfig: goRouter,
             builder: (context, child) {
               final scheme = Theme.of(context).colorScheme;

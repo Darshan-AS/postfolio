@@ -196,9 +196,10 @@ class EntityDetailScaffold extends StatelessWidget {
         AppDimensions.pageMargin,
         AppDimensions.paddingSm,
         AppDimensions.pageMargin,
-        floatingActionButton != null
-            ? AppDimensions.listBottomPaddingFAB
-            : AppDimensions.paddingLg,
+        (floatingActionButton != null
+                ? AppDimensions.listBottomPaddingFAB
+                : AppDimensions.paddingLg) +
+            MediaQuery.viewPaddingOf(context).bottom,
       ),
       children: [
         Center(
