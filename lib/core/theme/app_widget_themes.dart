@@ -297,6 +297,22 @@ class AppWidgetThemes {
           if (states.contains(WidgetState.selected)) return Colors.transparent;
           return colorScheme.outline;
         }),
+        thumbIcon: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Icon(Icons.check_rounded, color: colorScheme.primary);
+          }
+          return Icon(
+            Icons.close_rounded,
+            color: colorScheme.surfaceContainerHighest,
+          );
+        }),
+      );
+
+  static TextSelectionThemeData textSelectionTheme(ColorScheme colorScheme) =>
+      TextSelectionThemeData(
+        cursorColor: colorScheme.primary,
+        selectionColor: colorScheme.primary.withValues(alpha: 0.25),
+        selectionHandleColor: colorScheme.primary,
       );
 
   static CheckboxThemeData checkboxTheme(ColorScheme colorScheme) =>

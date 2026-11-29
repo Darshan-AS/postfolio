@@ -9,7 +9,9 @@ import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
@@ -93,7 +95,7 @@ class DetailItem extends StatefulWidget {
   });
 
   /// True when the row has no value and was asked to hide in that case.
-  bool get isHidden => hideIfNull && (value == null || value!.isEmpty);
+  bool get isHidden => hideIfNull && !value.isUsable;
 
   @override
   State<DetailItem> createState() => _DetailItemState();
@@ -117,21 +119,14 @@ class _DetailItemState extends State<DetailItem> {
       return const SizedBox.shrink();
     }
 
-    final displayValue = (widget.value == null || widget.value!.isEmpty)
-        ? t.common.notProvided
-        : widget.value!;
+    final usableValue = widget.value.usableOrNull;
+    final displayValue = usableValue ?? t.common.notProvided;
     final isMaskedActive =
-        widget.masked &&
-        widget.maskedValue != null &&
-        widget.value != null &&
-        widget.value!.isNotEmpty;
+        widget.masked && widget.maskedValue.isUsable && usableValue != null;
     final shownValue = isMaskedActive && !_revealed
         ? widget.maskedValue!
         : displayValue;
-    final effectiveCopy =
-        (widget.copyValue != null && widget.copyValue!.trim().isNotEmpty)
-        ? widget.copyValue!.trim()
-        : null;
+    final effectiveCopy = widget.copyValue.usableOrNull;
 
     // A trailing icon button ends its row 4dp from the edge: its icon is then centred
     // where a chevron is, 28dp in. With the row's 16dp it sat 12dp further in than the
@@ -211,6 +206,7 @@ class _DetailItemState extends State<DetailItem> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 onPressed: () {
+                  AppHaptics.light(context);
                   Clipboard.setData(ClipboardData(text: effectiveCopy));
                   AppFeedback.showSuccess(context, t.common.copiedToClipboard);
                 },

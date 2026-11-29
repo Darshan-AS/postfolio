@@ -1,5 +1,19 @@
 import 'package:postfolio/core/constants/app_constants.dart';
 
+/// Guards nullable API/database strings so users never see literal `"null"`
+/// or blank whitespace slots on screen.
+extension NullableStringDisplayX on String? {
+  bool get isUsable {
+    final value = this?.trim();
+    return value != null && value.isNotEmpty && value.toLowerCase() != 'null';
+  }
+
+  String? get usableOrNull => isUsable ? this!.trim() : null;
+
+  String orPlaceholder([String placeholder = '-']) =>
+      usableOrNull ?? placeholder;
+}
+
 extension StringFormatExtension on String {
   /// Formats Aadhaar number by adding a space every 4 digits: "XXXX XXXX XXXX"
   String toAadhaarFormat() {

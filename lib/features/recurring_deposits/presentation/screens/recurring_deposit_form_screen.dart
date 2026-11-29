@@ -22,6 +22,7 @@ import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
@@ -138,6 +139,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
           child: Form(
             key: state.formKey,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.pageMargin,
                 AppDimensions.paddingSm,
@@ -262,6 +264,7 @@ Widget _buildAccountInformation(
                   size: AppDimensions.iconMd,
                 )
               : null,
+          autocorrect: false,
           textInputAction: TextInputAction.next,
         ),
         right: AppTextField(
@@ -273,6 +276,7 @@ Widget _buildAccountInformation(
                   size: AppDimensions.iconMd,
                 )
               : null,
+          autocorrect: false,
           validator: RecurringDeposit.validateAccountNo,
           textInputAction: TextInputAction.next,
         ),
@@ -400,7 +404,15 @@ Widget _buildInvestmentDetails(
                 HugeIcons.strokeRoundedCheckmarkCircle02,
                 size: AppDimensions.iconMd,
               ),
+              autocorrect: false,
               keyboardType: TextInputType.number,
+              inputFormatters: [
+                MaxNumericInputFormatter(
+                  max: (selectedTermYears.value * 12 + selectedTermMonths.value)
+                      .toDouble(),
+                  maxDecimals: 0,
+                ),
+              ],
               validator: (val) =>
                   RecurringDeposit.validateInitialPaidInstallments(
                     val,
@@ -493,7 +505,11 @@ Widget _buildInvestmentDetails(
                 )
               : null,
           isRequired: true,
+          autocorrect: false,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: const [
+            MaxNumericInputFormatter(max: 50, maxDecimals: 2),
+          ],
           validator: (val) => RecurringDeposit.validateInterestRate(
             double.tryParse(val ?? ''),
             t.recurringDeposits.fields.interestRate,

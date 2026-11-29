@@ -20,6 +20,7 @@ import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
+import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
@@ -326,15 +327,16 @@ class ProfileScreen extends ConsumerWidget {
       appBar: _buildAppBar(context, scheme),
       body: SelectionArea(
         child: SafeArea(
+          bottom: false,
           child: AppRefreshIndicator(
             onRefresh: refresh,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppDimensions.pageMargin,
                 AppDimensions.paddingSm,
                 AppDimensions.pageMargin,
-                AppDimensions.paddingXl,
+                AppBottomPadding.of(context, minimum: AppDimensions.paddingXl),
               ),
               child: Center(
                 child: ConstrainedBox(

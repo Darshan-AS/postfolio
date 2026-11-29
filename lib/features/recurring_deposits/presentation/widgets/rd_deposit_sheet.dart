@@ -10,6 +10,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_input_decoration.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
@@ -36,6 +37,7 @@ Future<bool?> showRDDepositSheet(
   int? initialCount,
 }) => AppAdaptiveSheet.show<bool>(
   context,
+  isScrollable: true,
   builder: (_) => _DepositForm(
     rdId: rdId,
     initialCount: initialCount,
@@ -164,6 +166,7 @@ class _DepositForm extends HookConsumerWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.pageMargin,
                 vertical: AppDimensions.paddingSm,
@@ -365,7 +368,10 @@ class _CountStepper extends StatelessWidget {
             IconButton.filledTonal(
               tooltip: ledger.depositDecrement,
               onPressed: draft.canDecrement
-                  ? () => draft.setCount(draft.count - 1)
+                  ? () {
+                      AppHaptics.selection(context);
+                      draft.setCount(draft.count - 1);
+                    }
                   : null,
               icon: const AppIcon(
                 HugeIcons.strokeRoundedMinusSign,
@@ -396,7 +402,10 @@ class _CountStepper extends StatelessWidget {
             IconButton.filledTonal(
               tooltip: ledger.depositIncrement,
               onPressed: draft.canIncrement
-                  ? () => draft.setCount(draft.count + 1)
+                  ? () {
+                      AppHaptics.selection(context);
+                      draft.setCount(draft.count + 1);
+                    }
                   : null,
               icon: const AppIcon(
                 HugeIcons.strokeRoundedPlusSign,
@@ -424,6 +433,7 @@ class _DepositDateTile extends StatelessWidget {
         : (current.isAfter(draft.lastDate) ? draft.lastDate : current);
 
     Future<void> pick() async {
+      FocusManager.instance.primaryFocus?.unfocus();
       final selected = await showDatePicker(
         context: context,
         initialDate: initial,

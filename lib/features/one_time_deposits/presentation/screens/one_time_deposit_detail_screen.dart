@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/routing/app_router.dart';
+import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -70,249 +71,259 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
             : ref.watch(customerByIdProvider(deposit.customerId)).value?.name;
         final supporting = Theme.of(context).colorScheme.onSurfaceVariant;
 
-        return EntityDetailScaffold(
-          appBarTitle: t.common.depositDetails,
-          onRefresh: () =>
-              ref.refresh(oneTimeDepositByIdProvider(depositId).future),
-          // In the menu, with its label, as on the deposit's row in the list. It was a bare
-          // seal icon in the app bar.
-          menuActions: [
-            EntityAction(
-              icon: AppIcon(
-                deposit.status == DepositStatus.active
-                    ? HugeIcons.strokeRoundedCheckmarkBadge01
-                    : HugeIcons.strokeRoundedArrowTurnBackward,
-                size: AppDimensions.iconSm,
-              ),
-              label: deposit.status == DepositStatus.active
-                  ? t.common.closeDeposit
-                  : t.common.reopenDeposit,
-              onTap: () async {
-                final isActive = deposit.status == DepositStatus.active;
-                final confirmed = await AppDialogs.confirmAction(
-                  context,
-                  title: isActive
-                      ? t.common.closeDeposit
-                      : t.common.reopenDeposit,
-                  content: isActive
-                      ? t.oneTimeDeposits.closeDepositConfirmation
-                      : t.oneTimeDeposits.reopenDepositConfirmation,
-                  confirmText: isActive ? t.common.close : t.common.reopen,
-                );
-                if (confirmed == true && context.mounted) {
-                  final newStatus = isActive
-                      ? DepositStatus.closed
-                      : DepositStatus.active;
-                  final result = await ref
-                      .read(oneTimeDepositsControllerProvider.notifier)
-                      .toggleDepositStatus(
-                        depositId,
-                        newStatus,
-                        deposit: deposit,
-                      );
-
-                  if (result is Failure && context.mounted) {
-                    AppFeedback.showError(
-                      context,
-                      (result as Failure).error.toString(),
-                    );
-                  }
-                }
-              },
-            ),
-          ],
-          onEdit: () => OneTimeDepositEditRoute(depositId).push(context),
-          deleteDialogTitle: t.oneTimeDeposits.deleteDeposit,
-          deleteDialogContent: t.oneTimeDeposits.deleteDepositConfirmation,
-          onDelete: () async {
-            final result = await ref
-                .read(oneTimeDepositsControllerProvider.notifier)
-                .deleteOneTimeDeposit(depositId);
-            return result is Failure
-                ? t.oneTimeDeposits.failedToDeleteDeposit(
-                    error: (result as Failure).error.toString(),
-                  )
-                : null;
-          },
-          header: EntityDetailHeader(
-            heroTag: heroTag,
-            avatarText: deposit.schemeType.shortName,
-            avatarSubtext: deposit.schemeTermLabel,
-            avatarShape: deposit.schemeType.avatarShape,
-            // Headed as its row in the list is: whose deposit it is, then which. A deposit
-            // without a named customer is titled by its number there too.
-            title: customerName ?? accountNo,
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // An account number broken across two lines reads as two numbers.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: EntityHero(
-                    tag: heroTag,
-                    part: EntityHeroPart.subtitle,
-                    child: Text(
-                      accountNo,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyLarge?.copyWith(color: supporting),
-                    ),
-                  ),
-                ),
-                Text(
-                  deposit.schemeType.displayName,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: supporting),
-                ),
-                // The date the screen is most often opened for; it was only in the
-                // Timeline group, half a screen down.
-                _MaturityLine(deposit: deposit, now: today),
-                AppButton.text(
-                  label: t.customers.customerDetails,
-                  icon: HugeIcons.strokeRoundedUser,
-                  size: AppButtonSize.extraSmall,
-                  flushStart: true,
-                  onPressed: () =>
-                      CustomerDetailRoute(deposit.customerId).push(context),
-                ),
-              ],
-            ),
-            badge: StatusBadge(
-              status: deposit.status.displayName,
-              depositStatus: deposit.status,
-              urgency: deposit.maturityUrgencyAt(today),
-              relativeTimeText: deposit.maturityRelativeTimeAt(today),
-            ),
+        return Title(
+          color: Theme.of(context).colorScheme.primary,
+          title: RouteTitle.format(
+            isKnown
+                ? '${deposit.schemeType.shortName} · ${customerName ?? accountNo}'
+                : t.common.depositDetails,
           ),
-          body: [
-            switch (deposit.projection) {
-              WealthAccumulation(
-                :final totalInvested,
-                :final maturityAmount,
-                :final totalInterestEarned,
-                :final note,
-              ) =>
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (note != null && note.isNotEmpty) ...[
-                      KvpMultiplierBanner(doublesInText: note),
-                      AppSpacings.gapLg,
-                    ],
-                    WealthAccumulationGrid(
-                      totalInvested: totalInvested,
-                      projectedInterest: totalInterestEarned,
-                      maturityAmount: maturityAmount,
-                      investedHeroTag: heroTag,
-                    ),
-                  ],
+          child: EntityDetailScaffold(
+            appBarTitle: t.common.depositDetails,
+            onRefresh: () =>
+                ref.refresh(oneTimeDepositByIdProvider(depositId).future),
+            // In the menu, with its label, as on the deposit's row in the list. It was a bare
+            // seal icon in the app bar.
+            menuActions: [
+              EntityAction(
+                icon: AppIcon(
+                  deposit.status == DepositStatus.active
+                      ? HugeIcons.strokeRoundedCheckmarkBadge01
+                      : HugeIcons.strokeRoundedArrowTurnBackward,
+                  size: AppDimensions.iconSm,
                 ),
-              IncomeGeneration(
-                :final totalInterestEarned,
-                :final payoutFrequency,
-                :final periodicPayoutAmount,
-              ) =>
-                IncomeGenerationGrid(
-                  principal: deposit.principalAmount,
-                  periodicPayout: periodicPayoutAmount,
-                  payoutFrequency: payoutFrequency.displayName,
-                  totalInterestEarned: totalInterestEarned,
-                  principalHeroTag: heroTag,
-                ),
+                label: deposit.status == DepositStatus.active
+                    ? t.common.closeDeposit
+                    : t.common.reopenDeposit,
+                onTap: () async {
+                  final isActive = deposit.status == DepositStatus.active;
+                  final confirmed = await AppDialogs.confirmAction(
+                    context,
+                    title: isActive
+                        ? t.common.closeDeposit
+                        : t.common.reopenDeposit,
+                    content: isActive
+                        ? t.oneTimeDeposits.closeDepositConfirmation
+                        : t.oneTimeDeposits.reopenDepositConfirmation,
+                    confirmText: isActive ? t.common.close : t.common.reopen,
+                  );
+                  if (confirmed == true && context.mounted) {
+                    final newStatus = isActive
+                        ? DepositStatus.closed
+                        : DepositStatus.active;
+                    final result = await ref
+                        .read(oneTimeDepositsControllerProvider.notifier)
+                        .toggleDepositStatus(
+                          depositId,
+                          newStatus,
+                          deposit: deposit,
+                        );
+
+                    if (result is Failure && context.mounted) {
+                      AppFeedback.showError(
+                        context,
+                        (result as Failure).error.toString(),
+                      );
+                    }
+                  }
+                },
+              ),
+            ],
+            onEdit: () => OneTimeDepositEditRoute(depositId).push(context),
+            deleteDialogTitle: t.oneTimeDeposits.deleteDeposit,
+            deleteDialogContent: t.oneTimeDeposits.deleteDepositConfirmation,
+            onDelete: () async {
+              final result = await ref
+                  .read(oneTimeDepositsControllerProvider.notifier)
+                  .deleteOneTimeDeposit(depositId);
+              return result is Failure
+                  ? t.oneTimeDeposits.failedToDeleteDeposit(
+                      error: (result as Failure).error.toString(),
+                    )
+                  : null;
             },
-            // 16dp, the gap between any two blocks of a detail screen; the figures were
-            // followed by 32dp.
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.oneTimeDeposits.sections.investmentDetails,
-              children: [
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.oneTimeDeposits.fields.termYears,
-                  value: t.recurringDeposits.fields.termDisplay(
-                    years: deposit.termYears.toString(),
-                    months: deposit.termMonths.toString(),
-                  ),
-                ),
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedPercent,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.oneTimeDeposits.fields.interestRate,
-                  value: '${deposit.interestRate.toStringAsFixed(2)}%',
-                ),
-              ],
-            ),
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.oneTimeDeposits.sections.timeline,
-              children: [
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar02,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.oneTimeDeposits.fields.depositDate,
-                  value: deposit.startDate.toAppFormat(),
-                ),
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar03,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.oneTimeDeposits.fields.maturityDate,
-                  value: deposit.maturityDate.toAppFormat(),
-                ),
-              ],
-            ),
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.oneTimeDeposits.sections.accountInformation,
-              children: [
-                if (deposit.accountNo != null &&
-                    deposit.accountNo!.isNotEmpty) ...[
-                  DetailItem(
-                    icon: const AppIcon(
-                      HugeIcons.strokeRoundedTicket01,
-                      size: AppDimensions.iconMd,
+            header: EntityDetailHeader(
+              heroTag: heroTag,
+              avatarText: deposit.schemeType.shortName,
+              avatarSubtext: deposit.schemeTermLabel,
+              avatarShape: deposit.schemeType.avatarShape,
+              // Headed as its row in the list is: whose deposit it is, then which. A deposit
+              // without a named customer is titled by its number there too.
+              title: customerName ?? accountNo,
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // An account number broken across two lines reads as two numbers.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: EntityHero(
+                      tag: heroTag,
+                      part: EntityHeroPart.subtitle,
+                      child: Text(
+                        accountNo,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(color: supporting),
+                      ),
                     ),
-                    label: t.oneTimeDeposits.fields.accountNo,
-                    value: deposit.accountNo,
-                    copyValue: deposit.accountNo,
+                  ),
+                  Text(
+                    deposit.schemeType.displayName,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: supporting),
+                  ),
+                  // The date the screen is most often opened for; it was only in the
+                  // Timeline group, half a screen down.
+                  _MaturityLine(deposit: deposit, now: today),
+                  AppButton.text(
+                    label: t.customers.customerDetails,
+                    icon: HugeIcons.strokeRoundedUser,
+                    size: AppButtonSize.extraSmall,
+                    flushStart: true,
+                    onPressed: () =>
+                        CustomerDetailRoute(deposit.customerId).push(context),
                   ),
                 ],
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedUser,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.oneTimeDeposits.fields.customerId,
-                  value: (deposit.customerName?.isNotEmpty ?? false)
-                      ? deposit.customerName!
-                      : (ref
-                                .watch(customerByIdProvider(deposit.customerId))
-                                .value
-                                ?.name ??
-                            deposit.customerId),
-                  onTap: () =>
-                      CustomerDetailRoute(deposit.customerId).push(context),
-                ),
-              ],
+              ),
+              badge: StatusBadge(
+                status: deposit.status.displayName,
+                depositStatus: deposit.status,
+                urgency: deposit.maturityUrgencyAt(today),
+                relativeTimeText: deposit.maturityRelativeTimeAt(today),
+              ),
             ),
-            if (deposit.nominees.isNotEmpty) ...[
+            body: [
+              switch (deposit.projection) {
+                WealthAccumulation(
+                  :final totalInvested,
+                  :final maturityAmount,
+                  :final totalInterestEarned,
+                  :final note,
+                ) =>
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (note != null && note.isNotEmpty) ...[
+                        KvpMultiplierBanner(doublesInText: note),
+                        AppSpacings.gapLg,
+                      ],
+                      WealthAccumulationGrid(
+                        totalInvested: totalInvested,
+                        projectedInterest: totalInterestEarned,
+                        maturityAmount: maturityAmount,
+                        investedHeroTag: heroTag,
+                      ),
+                    ],
+                  ),
+                IncomeGeneration(
+                  :final totalInterestEarned,
+                  :final payoutFrequency,
+                  :final periodicPayoutAmount,
+                ) =>
+                  IncomeGenerationGrid(
+                    principal: deposit.principalAmount,
+                    periodicPayout: periodicPayoutAmount,
+                    payoutFrequency: payoutFrequency.displayName,
+                    totalInterestEarned: totalInterestEarned,
+                    principalHeroTag: heroTag,
+                  ),
+              },
+              // 16dp, the gap between any two blocks of a detail screen; the figures were
+              // followed by 32dp.
               AppSpacings.gapLg,
-              NomineesDetailSection(nominees: deposit.nominees),
+              DetailSection(
+                title: t.oneTimeDeposits.sections.investmentDetails,
+                children: [
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedCalendar01,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.termYears,
+                    value: t.recurringDeposits.fields.termDisplay(
+                      years: deposit.termYears.toString(),
+                      months: deposit.termMonths.toString(),
+                    ),
+                  ),
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedPercent,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.interestRate,
+                    value: '${deposit.interestRate.toStringAsFixed(2)}%',
+                  ),
+                ],
+              ),
+              AppSpacings.gapLg,
+              DetailSection(
+                title: t.oneTimeDeposits.sections.timeline,
+                children: [
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedCalendar02,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.depositDate,
+                    value: deposit.startDate.toAppFormat(),
+                  ),
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedCalendar03,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.maturityDate,
+                    value: deposit.maturityDate.toAppFormat(),
+                  ),
+                ],
+              ),
+              AppSpacings.gapLg,
+              DetailSection(
+                title: t.oneTimeDeposits.sections.accountInformation,
+                children: [
+                  if (deposit.accountNo != null &&
+                      deposit.accountNo!.isNotEmpty) ...[
+                    DetailItem(
+                      icon: const AppIcon(
+                        HugeIcons.strokeRoundedTicket01,
+                        size: AppDimensions.iconMd,
+                      ),
+                      label: t.oneTimeDeposits.fields.accountNo,
+                      value: deposit.accountNo,
+                      copyValue: deposit.accountNo,
+                    ),
+                  ],
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedUser,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.customerId,
+                    value: (deposit.customerName?.isNotEmpty ?? false)
+                        ? deposit.customerName!
+                        : (ref
+                                  .watch(
+                                    customerByIdProvider(deposit.customerId),
+                                  )
+                                  .value
+                                  ?.name ??
+                              deposit.customerId),
+                    onTap: () =>
+                        CustomerDetailRoute(deposit.customerId).push(context),
+                  ),
+                ],
+              ),
+              if (deposit.nominees.isNotEmpty) ...[
+                AppSpacings.gapLg,
+                NomineesDetailSection(nominees: deposit.nominees),
+              ],
             ],
-          ],
+          ),
         );
       },
     );

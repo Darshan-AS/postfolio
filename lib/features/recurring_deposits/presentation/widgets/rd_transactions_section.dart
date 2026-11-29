@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
@@ -360,6 +361,7 @@ class RDTransactionTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ledger = t.recurringDeposits.ledger;
+    final now = ref.watch(currentDateProvider);
     final tx = transaction;
 
     final tile = AppGroupTile(
@@ -401,7 +403,7 @@ class RDTransactionTile extends ConsumerWidget {
                   AppSpacings.gapXxs,
                   Text(
                     ledger.installmentDetails.paidOnVia(
-                      date: tx.paidDate.toAppFormat(),
+                      date: tx.paidDate.toRelativeOrAppFormat(now),
                       mode: tx.paymentMode.displayName,
                     ),
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -617,6 +619,7 @@ class _RDPoVisitsList extends ConsumerWidget {
     final emphasized = AppTypography.emphasizedOf(context);
     final financial = AppFinancialColors.of(context);
     final passbook = t.recurringDeposits.ledger.passbook;
+    final now = ref.watch(currentDateProvider);
     final factsAsync = ref.watch(rdLedgerFactsProvider(rdId));
     final projectionAsync = ref.watch(rdLedgerProjectionProvider(rdId));
 
@@ -682,12 +685,12 @@ class _RDPoVisitsList extends ConsumerWidget {
                       );
                 final meta = visit.feePaid > 0
                     ? passbook.poDepositMetaWithFee(
-                        date: visit.depositedOn.toAppFormat(),
+                        date: visit.depositedOn.toRelativeOrAppFormat(now),
                         months: monthsLabel,
                         fee: visit.feePaid.toRupeeFormat(),
                       )
                     : passbook.poDepositMeta(
-                        date: visit.depositedOn.toAppFormat(),
+                        date: visit.depositedOn.toRelativeOrAppFormat(now),
                         months: monthsLabel,
                       );
                 final badgeColors = hasFromPocket

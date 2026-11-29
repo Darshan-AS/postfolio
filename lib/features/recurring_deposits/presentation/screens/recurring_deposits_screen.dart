@@ -13,6 +13,7 @@ import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_body.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
@@ -73,6 +74,10 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     final depositsState = ref.watch(filteredRecurringDepositsProvider);
     final criteria = ref.watch(recurringListCriteriaProvider);
     final fab = useAppExtendedFabController(resetOn: criteria);
+    final scrollController = useTabScrollController(
+      2,
+      onScrollToTop: fab.expand,
+    );
 
     int statusModifications = 0;
     if (!criteria.statusFilters.contains(DepositStatus.active)) {
@@ -125,6 +130,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                   criteria,
                   activeFilterCount,
                   fab,
+                  scrollController,
                 )
               : const RDMonthlyOperationsView(),
         ),
@@ -148,6 +154,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     RDSearchCriteria criteria,
     int activeFilterCount,
     AppExtendedFabController fab,
+    ScrollController scrollController,
   ) {
     return Column(
       children: [
@@ -255,23 +262,27 @@ class RecurringDepositsScreen extends HookConsumerWidget {
         ),
         AppSpacings.gapMd,
         Expanded(
-          child: AppExtendedFabScrollArea(
-            controller: fab,
-            child: EntityListBody<RecurringDeposit>(
-              state: depositsState,
-              emptyMessage: t.recurringDeposits.noDepositsFound,
-              hasActiveFilters:
-                  criteria.searchQuery.isNotEmpty || activeFilterCount > 0,
-              onClearFilters: () =>
-                  ref.read(recurringListCriteriaProvider.notifier).clearAll(),
-              onRetry: () =>
-                  ref.invalidate(recurringDepositsControllerProvider),
-              onRefresh: () =>
-                  ref.refresh(recurringDepositsControllerProvider.future),
-              itemBuilder: (context, deposit, position) =>
-                  RecurringDepositCard(deposit: deposit, position: position),
-              skeletonBuilder: (position) =>
-                  RecurringDepositCard.skeleton(position: position),
+          child: PrimaryScrollController(
+            controller: scrollController,
+            child: AppExtendedFabScrollArea(
+              controller: fab,
+              child: EntityListBody<RecurringDeposit>(
+                state: depositsState,
+                scrollController: scrollController,
+                emptyMessage: t.recurringDeposits.noDepositsFound,
+                hasActiveFilters:
+                    criteria.searchQuery.isNotEmpty || activeFilterCount > 0,
+                onClearFilters: () =>
+                    ref.read(recurringListCriteriaProvider.notifier).clearAll(),
+                onRetry: () =>
+                    ref.invalidate(recurringDepositsControllerProvider),
+                onRefresh: () =>
+                    ref.refresh(recurringDepositsControllerProvider.future),
+                itemBuilder: (context, deposit, position) =>
+                    RecurringDepositCard(deposit: deposit, position: position),
+                skeletonBuilder: (position) =>
+                    RecurringDepositCard.skeleton(position: position),
+              ),
             ),
           ),
         ),

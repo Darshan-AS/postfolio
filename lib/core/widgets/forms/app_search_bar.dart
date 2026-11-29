@@ -82,6 +82,7 @@ class AppSearchBar extends HookWidget {
     final focusNode = useFocusNode();
     final debounceTimer = useRef<Timer?>(null);
     final syncingExternalRef = useRef<bool>(false);
+    final lastEmittedTrimmedRef = useRef<String>((query ?? '').trim());
 
     useEffect(() => controller.dispose, [controller]);
 
@@ -93,6 +94,7 @@ class AppSearchBar extends HookWidget {
           debounceTimer.value?.cancel();
           syncingExternalRef.value = true;
           controller.text = query!;
+          lastEmittedTrimmedRef.value = query!.trim();
           syncingExternalRef.value = false;
         }
       }
@@ -104,6 +106,9 @@ class AppSearchBar extends HookWidget {
         if (syncingExternalRef.value) return;
         debounceTimer.value?.cancel();
         debounceTimer.value = Timer(AppMotion.debounce, () {
+          final trimmed = controller.text.trim();
+          if (trimmed == lastEmittedTrimmedRef.value) return;
+          lastEmittedTrimmedRef.value = trimmed;
           onChanged(controller.text);
         });
       }
@@ -150,6 +155,7 @@ class AppSearchBar extends HookWidget {
                       tooltip: t.common.clear,
                       onPressed: () {
                         debounceTimer.value?.cancel();
+                        lastEmittedTrimmedRef.value = '';
                         controller.clear();
                         onChanged('');
                       },

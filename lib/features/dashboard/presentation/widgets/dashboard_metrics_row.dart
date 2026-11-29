@@ -1,5 +1,6 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -166,12 +167,12 @@ class _MetricTile extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: Text.rich(
         TextSpan(
-          text: '$active',
+          text: active.toIndianCount(),
           style: (isHero ? emphasized.displayMedium : emphasized.headlineLarge)
               ?.copyWith(color: onColor),
           children: [
             TextSpan(
-              text: '${t.format.fractionSeparator}$total',
+              text: '${t.format.fractionSeparator}${total.toIndianCount()}',
               style: textTheme.titleMedium?.copyWith(color: onColor),
             ),
           ],

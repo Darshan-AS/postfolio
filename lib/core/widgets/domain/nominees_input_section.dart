@@ -13,7 +13,9 @@ import 'package:postfolio/core/widgets/domain/nominee_form_hook.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
+import 'package:postfolio/core/widgets/expressive/app_removal_collapse.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:uuid/uuid.dart';
@@ -32,6 +34,7 @@ class NomineesInputSection extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final rowKeysRef = useRef<List<String>>(<String>[]);
+    final removingKeys = useState<Set<String>>(<String>{});
     const uuid = Uuid();
 
     // Ensure every nominee entry has a stable key across rebuilds and external loads.
@@ -63,11 +66,19 @@ class NomineesInputSection extends HookWidget {
       ]);
     }
 
-    void removeNominee(int index) {
+    void completeRemoveNominee(String rowKey) {
+      final index = rowKeysRef.value.indexOf(rowKey);
+      if (index == -1) return;
       final nextKeys = List<String>.of(rowKeysRef.value)..removeAt(index);
       rowKeysRef.value = nextKeys;
+      removingKeys.value = Set<String>.of(removingKeys.value)..remove(rowKey);
       final nextList = List<Nominee>.of(nominees)..removeAt(index);
       onChanged(nextList);
+    }
+
+    void requestRemoveNominee(String rowKey) {
+      if (removingKeys.value.contains(rowKey)) return;
+      removingKeys.value = {...removingKeys.value, rowKey};
     }
 
     void splitEvenly() {
@@ -175,18 +186,22 @@ class NomineesInputSection extends HookWidget {
             ),
           ),
           for (var index = 0; index < nominees.length; index++)
-            Padding(
+            AppRemovalCollapse(
               key: ValueKey(rowKeysRef.value[index]),
-              padding: const EdgeInsets.only(top: AppShapes.groupGap),
-              child: _NomineeItemForm(
-                index: index,
-                nominee: nominees[index],
-                onRemove: () => removeNominee(index),
-                onChanged: (updated) {
-                  final list = List<Nominee>.of(nominees);
-                  list[index] = updated;
-                  onChanged(list);
-                },
+              removing: removingKeys.value.contains(rowKeysRef.value[index]),
+              onRemoved: () => completeRemoveNominee(rowKeysRef.value[index]),
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppShapes.groupGap),
+                child: _NomineeItemForm(
+                  index: index,
+                  nominee: nominees[index],
+                  onRemove: () => requestRemoveNominee(rowKeysRef.value[index]),
+                  onChanged: (updated) {
+                    final list = List<Nominee>.of(nominees);
+                    list[index] = updated;
+                    onChanged(list);
+                  },
+                ),
               ),
             ),
           const SizedBox(height: AppShapes.groupGap),
@@ -321,6 +336,10 @@ Widget _buildNameField({
       size: AppDimensions.iconMd,
     ),
     isRequired: true,
+    autocorrect: false,
+    keyboardType: TextInputType.name,
+    textCapitalization: TextCapitalization.words,
+    inputFormatters: NameInputFormatters.list,
     validator: Nominee.validateName,
     textInputAction: TextInputAction.next,
     onChanged: (_) => onChanged(),
@@ -396,7 +415,9 @@ Widget _buildPercentageField({
           )
         : null,
     isRequired: true,
+    autocorrect: false,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: const [MaxNumericInputFormatter(max: 100, maxDecimals: 2)],
     validator: (val) => Nominee.validatePercentage(double.tryParse(val ?? '')),
     textInputAction: TextInputAction.done,
     onChanged: (_) => onChanged(),

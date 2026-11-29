@@ -7,6 +7,8 @@ import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
+import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
+import 'package:postfolio/core/widgets/layout/progressive_fade.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -57,11 +59,18 @@ class LoginScreen extends ConsumerWidget {
       ),
     ];
 
+    final viewPadding = MediaQuery.viewPaddingOf(context);
     return Scaffold(
-      body: SafeArea(
+      body: ProgressiveFade(
+        inset: viewPadding.top,
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppDimensions.pageMargin),
+            padding: EdgeInsets.fromLTRB(
+              AppDimensions.pageMargin + viewPadding.left,
+              AppDimensions.pageMargin + viewPadding.top,
+              AppDimensions.pageMargin + viewPadding.right,
+              AppBottomPadding.of(context, minimum: AppDimensions.pageMargin),
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: AppDimensions.maxLoginWidth,

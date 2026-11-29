@@ -98,5 +98,28 @@ void main() {
         TargetPlatform.linux,
       }),
     );
+
+    test(
+      'Web page transitions are instant (Duration.zero) on all platforms',
+      () {
+        final webTheme = AppTheme.pageTransitionsTheme(isWeb: true);
+        expect(webTheme.builders.keys, containsAll(TargetPlatform.values));
+        for (final platform in TargetPlatform.values) {
+          final builder = webTheme.builders[platform]!;
+          expect(builder.transitionDuration, Duration.zero);
+          expect(builder.reverseTransitionDuration, Duration.zero);
+        }
+
+        final nativeTheme = AppTheme.pageTransitionsTheme(isWeb: false);
+        expect(
+          nativeTheme.builders[TargetPlatform.android],
+          isA<PredictiveBackPageTransitionsBuilder>(),
+        );
+        expect(
+          nativeTheme.builders[TargetPlatform.macOS],
+          isA<SharedAxisPageTransitionsBuilder>(),
+        );
+      },
+    );
   });
 }

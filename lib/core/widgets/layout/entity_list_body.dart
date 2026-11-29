@@ -24,6 +24,7 @@ class EntityListBody<T> extends StatelessWidget {
     required this.emptyMessage,
     this.hasActiveFilters = false,
     this.onClearFilters,
+    this.scrollController,
   });
 
   final AsyncValue<List<T>> state;
@@ -44,6 +45,7 @@ class EntityListBody<T> extends StatelessWidget {
   /// results" rather than "nothing yet".
   final bool hasActiveFilters;
   final VoidCallback? onClearFilters;
+  final ScrollController? scrollController;
 
   static const int _skeletonRows = 5;
 
@@ -80,6 +82,7 @@ class EntityListBody<T> extends StatelessWidget {
     return AppRefreshIndicator(
       onRefresh: onRefresh,
       child: AppGroupListView(
+        controller: scrollController,
         itemCount: items.length,
         itemBuilder: (context, index, position) =>
             itemBuilder(context, items[index], position),

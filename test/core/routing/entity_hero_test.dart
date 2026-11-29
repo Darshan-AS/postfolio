@@ -324,6 +324,26 @@ void main() {
       },
     );
 
+    testWidgets(
+      'rapid cancel and immediate re-swipe does not trigger duplicate hero flight assertion',
+      (tester) async {
+        final router = await pumpSignedInApp(tester);
+        await openAndDrag(tester, 0.5);
+
+        // Cancel and immediately start a second back swipe before a rebuild
+        // disarms transitionOnUserGestures, then commit.
+        await send(tester, 'cancelBackGesture');
+        await send(tester, 'startBackGesture', swipe(0));
+        await send(tester, 'updateBackGestureProgress', swipe(0.5));
+        await tester.pump();
+        await send(tester, 'commitBackGesture');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(router.location(), '/customers');
+      },
+    );
+
     testWidgets('on iOS the swipe from the edge carries no parts', (
       tester,
     ) async {

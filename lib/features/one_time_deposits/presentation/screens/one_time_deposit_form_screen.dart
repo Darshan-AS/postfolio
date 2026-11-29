@@ -16,6 +16,7 @@ import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -121,6 +122,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
           child: Form(
             key: state.formKey,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.pageMargin,
                 AppDimensions.paddingSm,
@@ -215,6 +217,7 @@ Widget _buildAccountInformation({
           HugeIcons.strokeRoundedTicket01,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
         validator: OneTimeDeposit.validateAccountNo,
         textInputAction: TextInputAction.next,
       ),
@@ -329,7 +332,11 @@ Widget _buildInvestmentDetails(
                 )
               : null,
           isRequired: true,
+          autocorrect: false,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: const [
+            MaxNumericInputFormatter(max: 50, maxDecimals: 2),
+          ],
           onChanged: state.onInterestRateChanged,
           validator: (val) => OneTimeDeposit.validateInterestRate(
             double.tryParse(val ?? ''),

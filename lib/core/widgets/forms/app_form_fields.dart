@@ -48,6 +48,11 @@ class AppTextField extends StatelessWidget {
   final TextStyle? prefixStyle;
   final void Function(String)? onChanged;
   final List<TextInputFormatter>? inputFormatters;
+  final bool autocorrect;
+  final Iterable<String>? autofillHints;
+  final int? maxLength;
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const AppTextField({
     super.key,
@@ -72,6 +77,11 @@ class AppTextField extends StatelessWidget {
     this.prefixStyle,
     this.onChanged,
     this.inputFormatters,
+    this.autocorrect = true,
+    this.autofillHints,
+    this.maxLength,
+    this.focusNode,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -81,6 +91,7 @@ class AppTextField extends StatelessWidget {
       isRequired: isRequired,
       builder: (context, label) => TextFormField(
         controller: controller,
+        focusNode: focusNode,
         style: style,
         decoration:
             AppInputDecoration.m3(
@@ -95,17 +106,22 @@ class AppTextField extends StatelessWidget {
               suffixIcon: suffixIcon,
               suffixText: suffixText,
               prefixStyle: prefixStyle,
+              counterText: maxLength != null ? '' : null,
             ),
         validator: validator,
         keyboardType: keyboardType,
         textInputAction: textInputAction,
         textCapitalization: textCapitalization,
+        autocorrect: autocorrect,
+        autofillHints: autofillHints,
+        maxLength: maxLength,
         readOnly: readOnly,
         enabled: enabled,
         onTap: onTap,
         maxLines: maxLines,
         minLines: minLines,
         onChanged: onChanged,
+        onFieldSubmitted: onFieldSubmitted,
         inputFormatters: inputFormatters,
       ),
     );
@@ -201,7 +217,12 @@ class AppDateField extends StatelessWidget {
             ? AppIcon(prefixIcon, size: AppDimensions.iconMd)
             : null,
         readOnly: true,
-        onTap: enabled ? onTap : null,
+        onTap: enabled
+            ? () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                onTap();
+              }
+            : null,
         isRequired: isRequired,
         enabled: enabled,
         suffixIcon: enabled && onClear != null && controller.text.isNotEmpty

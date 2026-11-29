@@ -7,6 +7,7 @@ import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -61,13 +62,19 @@ CustomerFormState useCustomerForm({
 
   final nameController = useTextEditingController(text: customer?.name);
   final emailController = useTextEditingController(text: customer?.email);
-  final phoneController = useTextEditingController(text: customer?.phone);
+  final phoneController = useTextEditingController(
+    text: customer?.phone != null
+        ? IndianPhoneInputFormatter.formatDigits(customer!.phone!)
+        : '',
+  );
   final addressController = useTextEditingController(text: customer?.address);
   final cifNumberController = useTextEditingController(
     text: customer?.cifNumber,
   );
   final aadhaarNumberController = useTextEditingController(
-    text: customer?.aadhaarNumber,
+    text: customer?.aadhaarNumber != null
+        ? AadhaarInputFormatter.formatDigits(customer!.aadhaarNumber!)
+        : '',
   );
   final panNumberController = useTextEditingController(
     text: customer?.panNumber,
@@ -88,6 +95,7 @@ CustomerFormState useCustomerForm({
   final isSaving = useState(false);
 
   Future<void> selectDate(BuildContext context) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final today = ref.read(currentDateProvider);
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -115,11 +123,14 @@ CustomerFormState useCustomerForm({
             id: customer?.id,
             name: nameController.text,
             email: emailController.text,
-            phone: phoneController.text,
+            phone: phoneController.text.replaceAll(RegExp(r'\s+'), ''),
             address: addressController.text,
             cifNumber: cifNumberController.text,
             dateOfBirth: selectedDate.value,
-            aadhaarNumber: aadhaarNumberController.text,
+            aadhaarNumber: aadhaarNumberController.text.replaceAll(
+              RegExp(r'\s+'),
+              '',
+            ),
             panNumber: panNumberController.text,
             savingsAccountNumber: savingsAccountNumberController.text,
             savingsNominees: nominees.value,

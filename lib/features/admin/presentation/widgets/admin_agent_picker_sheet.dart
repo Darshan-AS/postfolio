@@ -34,6 +34,7 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
   static Future<void> show(BuildContext context) {
     return AppAdaptiveSheet.show<void>(
       context,
+      isScrollable: true,
       builder: (_) => const AdminAgentPickerSheet(),
     );
   }
@@ -98,6 +99,8 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
               child: switch (agentsAsync) {
                 AsyncLoading() => const _AgentListSkeleton(),
                 AsyncError() => SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   child: ErrorStateView(
                     message: t.admin.loadAgentsError,
                     onRetry: () => ref.invalidate(adminAgentsListProvider),
@@ -144,6 +147,7 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
 
     if (agents.isEmpty || (!hasOtherAgents && normalizedQuery.isEmpty)) {
       return SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: EmptyStateView(
           message: t.admin.noOtherAgents,
           icon: HugeIcons.strokeRoundedUserMultiple,
@@ -178,6 +182,7 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
     if (filtered.isEmpty) {
       final isSearching = normalizedQuery.isNotEmpty;
       return SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: EmptyStateView(
           message: isSearching ? t.common.noResults : t.admin.noOtherAgents,
           icon: HugeIcons.strokeRoundedSearchRemove,

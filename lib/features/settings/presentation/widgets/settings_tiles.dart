@@ -4,6 +4,7 @@ import 'package:postfolio/core/enums/start_tab.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -144,10 +145,15 @@ class SettingsSwitchRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final enabled = onChanged != null;
 
+    void handleToggle(bool next) {
+      AppHaptics.selection(context);
+      onChanged?.call(next);
+    }
+
     return MergeSemantics(
       child: AppGroupTile(
         position: position,
-        onTap: onChanged == null ? null : () => onChanged!(!value),
+        onTap: onChanged == null ? null : () => handleToggle(!value),
         child: MetaData(
           behavior: HitTestBehavior.opaque,
           child: ConstrainedBox(
@@ -200,7 +206,10 @@ class SettingsSwitchRow extends StatelessWidget {
                     ),
                   ),
                   AppSpacings.gapSm,
-                  Switch(value: value, onChanged: onChanged),
+                  Switch(
+                    value: value,
+                    onChanged: onChanged == null ? null : handleToggle,
+                  ),
                 ],
               ),
             ),

@@ -560,9 +560,7 @@ void main() {
             findsNothing,
             reason: 'the sheet closes once the deposit is known to be saved',
           );
-          // Toasts queue: the success message follows the earlier failure message.
-          await tester.pump(const Duration(seconds: 5));
-          await tester.pumpAndSettle();
+          // Expressive snacks stack immediately: the success pill appears on top.
           expect(
             find.text(
               ledger.depositDoneWithFee(

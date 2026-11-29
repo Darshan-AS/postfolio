@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_info.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/enums/agency_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/enums/start_tab.dart';
@@ -566,22 +568,9 @@ void main() {
     testWidgets('haptics toggle controls AppFeedback.lightImpact', (
       tester,
     ) async {
-      final haptics = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'HapticFeedback.vibrate') {
-            haptics.add(call.arguments);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final haptics = <HapticsType>[];
+      AppHaptics.debugVibrateOverride = (type) async => haptics.add(type);
+      addTearDown(AppHaptics.resetForTest);
 
       final env = await createEnv();
       await pumpScreen(tester, env.container, const SettingsScreen());
@@ -596,6 +585,7 @@ void main() {
         env.container.read(appPreferencesProvider).hapticsEnabled,
         isFalse,
       );
+      haptics.clear();
 
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_reset_filters_row')),
@@ -607,13 +597,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(haptics, isEmpty);
 
-      // Re-enable haptics and verify feedback triggers vibration without global static state.
+      // Re-enable haptics and verify feedback triggers vibration.
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_haptics_switch')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_haptics_switch')));
       await tester.pumpAndSettle();
+      haptics.clear();
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings_reset_filters_row')),
       );
@@ -622,7 +613,7 @@ void main() {
         find.byKey(const ValueKey('settings_reset_filters_row')),
       );
       await tester.pumpAndSettle();
-      expect(haptics, isNotEmpty);
+      expect(haptics, contains(HapticsType.success));
     });
 
     testWidgets(
@@ -862,15 +853,15 @@ void main() {
         await pumpScreen(tester, env.container, const ProfileEditScreen());
 
         await tester.enterText(
-          find.widgetWithText(TextFormField, '9876543210'),
-          'call 9876543210',
+          find.widgetWithText(TextFormField, '98765 43210'),
+          '123',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'ABCDE1234F'),
           'BADPAN',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, '123456789012'),
+          find.widgetWithText(TextFormField, '1234 5678 9012'),
           '12345',
         );
         await tester.pumpAndSettle();
@@ -884,7 +875,7 @@ void main() {
 
         // Fix inputs and clear DOB date via suffix clear icon.
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'call 9876543210'),
+          find.widgetWithText(TextFormField, '123'),
           '9876543210',
         );
         await tester.enterText(
@@ -892,7 +883,7 @@ void main() {
           'ABCDE1234F',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, '12345'),
+          find.widgetWithText(TextFormField, '1234 5'),
           '123456789012',
         );
         await tester.drag(
@@ -967,6 +958,7 @@ void main() {
 class _RecordingIntentService extends IntentService {
   final List<String> externalUrls = [];
   final List<({String to, String subject, String? body})> supportEmails = [];
+  bool supportEmailResult = true;
 
   @override
   Future<void> launchExternalUrl(String url) async {
@@ -974,11 +966,12 @@ class _RecordingIntentService extends IntentService {
   }
 
   @override
-  Future<void> launchSupportEmail({
+  Future<bool> launchSupportEmail({
     required String to,
     required String subject,
     String? body,
   }) async {
     supportEmails.add((to: to, subject: subject, body: body));
+    return supportEmailResult;
   }
 }

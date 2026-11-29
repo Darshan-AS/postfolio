@@ -6,6 +6,7 @@ import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 class AppDurationInput extends HookWidget {
@@ -140,7 +141,9 @@ class AppDurationInput extends HookWidget {
       prefixIcon: stacked ? calendarIcon : null,
       isRequired: true,
       enabled: enabled,
+      autocorrect: false,
       keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.next,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onChanged: (val) {
         final years = int.tryParse(val) ?? 0;
@@ -154,8 +157,12 @@ class AppDurationInput extends HookWidget {
       prefixIcon: stacked ? calendarIcon : null,
       isRequired: true,
       enabled: enabled,
+      autocorrect: false,
       keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      textInputAction: TextInputAction.next,
+      inputFormatters: const [
+        MaxNumericInputFormatter(max: 11, maxDecimals: 0),
+      ],
       onChanged: (val) {
         final years = int.tryParse(yearsController.text) ?? 0;
         final months = int.tryParse(val) ?? 0;

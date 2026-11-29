@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +12,7 @@ import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -92,6 +92,7 @@ class _ProfileForm extends HookConsumerWidget {
           showUnsavedHint: form.isDirty,
           onSave: form.save,
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(
               AppDimensions.pageMargin,
               AppDimensions.paddingSm,
@@ -136,6 +137,10 @@ class _ProfileForm extends HookConsumerWidget {
                               size: AppDimensions.iconMd,
                             ),
                             isRequired: true,
+                            autocorrect: false,
+                            keyboardType: TextInputType.name,
+                            autofillHints: const [AutofillHints.name],
+                            inputFormatters: NameInputFormatters.list,
                             validator: AgentProfile.validateName,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
@@ -148,6 +153,14 @@ class _ProfileForm extends HookConsumerWidget {
                               HugeIcons.strokeRoundedCall02,
                               size: AppDimensions.iconMd,
                             ),
+                            prefixText: '+91 ',
+                            autocorrect: false,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumberNational,
+                            ],
+                            inputFormatters: const [
+                              IndianPhoneInputFormatter(),
+                            ],
                             validator: AgentProfile.validatePhone,
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
@@ -177,6 +190,9 @@ class _ProfileForm extends HookConsumerWidget {
                               HugeIcons.strokeRoundedHome01,
                               size: AppDimensions.iconMd,
                             ),
+                            autofillHints: const [
+                              AutofillHints.fullStreetAddress,
+                            ],
                             maxLines: AppConstants.addressMaxLines,
                           ),
                         ],
@@ -216,6 +232,7 @@ class _ProfileForm extends HookConsumerWidget {
                               HugeIcons.strokeRoundedTicket01,
                               size: AppDimensions.iconMd,
                             ),
+                            autocorrect: false,
                             textCapitalization: TextCapitalization.characters,
                             textInputAction: TextInputAction.next,
                           ),
@@ -228,6 +245,7 @@ class _ProfileForm extends HookConsumerWidget {
                               HugeIcons.strokeRoundedBuilding03,
                               size: AppDimensions.iconMd,
                             ),
+                            autocorrect: false,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
                           ),
@@ -289,7 +307,8 @@ class _ProfileForm extends HookConsumerWidget {
                                       size: AppDimensions.iconMd,
                                     )
                                   : null,
-                              inputFormatters: const [UpperCaseTextFormatter()],
+                              autocorrect: false,
+                              inputFormatters: PanInputFormatters.list,
                               validator: AgentProfile.validatePan,
                               textCapitalization: TextCapitalization.characters,
                               textInputAction: TextInputAction.next,
@@ -303,13 +322,9 @@ class _ProfileForm extends HookConsumerWidget {
                                       size: AppDimensions.iconMd,
                                     )
                                   : null,
+                              autocorrect: false,
                               keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(
-                                  AppConstants.aadhaarLength,
-                                ),
-                              ],
+                              inputFormatters: const [AadhaarInputFormatter()],
                               validator: AgentProfile.validateAadhaar,
                               textInputAction: TextInputAction.next,
                             ),
@@ -323,6 +338,7 @@ class _ProfileForm extends HookConsumerWidget {
                               HugeIcons.strokeRoundedBank,
                               size: AppDimensions.iconMd,
                             ),
+                            autocorrect: false,
                             keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.next,
                           ),
@@ -406,6 +422,7 @@ class _LicenseFormSection extends StatelessWidget {
                 HugeIcons.strokeRoundedId,
                 size: AppDimensions.iconMd,
               ),
+              autocorrect: false,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.next,
             ),

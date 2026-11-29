@@ -117,6 +117,8 @@ common:
   show: "Show"
   hide: "Hide"
   notProvided: "—"
+  today: "Today"
+  yesterday: "Yesterday"
   moreOptions: "More options"
   noResults: "No results found"
   demoModeActive: "Demo Mode Active. Data is not saved to the cloud."
@@ -765,6 +767,9 @@ settings:
   contactSupportSubtitle: "Report a bug or share feedback"
   supportEmailSubject: "Postfolio Support (${version})"
   supportEmailBody: "Platform: ${platform}\nVersion: ${version}\n\n"
+  supportEmailFallback: "No email app found. Write to ${email}"
+  whatsNewTitle: "What's new"
+  whatsNewSubtitle: "Highlights from recent updates"
   privacyPolicy: "Privacy Policy"
   openSourceLicenses: "Open-source licenses"
   appVersion: "App version"
@@ -801,3 +806,7 @@ settings:
     notes: "Notes"
     roleAdmin: "Admin"
     roleDemo: "Demo"
+
+whatsNew:
+  title: "What's New"
+  gotIt: "Got it"

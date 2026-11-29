@@ -1,25 +1,28 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="theme-color" content="#1A56DB">
-  <meta name="description" content="Post Office Agent Dashboard">
+  <meta name="description" content="Postfolio — Post Office Agent Dashboard for Recurring Deposits, Time Deposits, MIS, NSC, KVP, and customer portfolios.">
+
+  <!-- Open Graph / Social sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://postfolio.darshanas.dev">
+  <meta property="og:title" content="Postfolio — Post Office Agent Dashboard">
+  <meta property="og:description" content="Manage Post Office Recurring Deposits, One-Time Deposits (TD, MIS, NSC, KVP), monthly collections, and customer portfolios.">
+  <meta property="og:image" content="https://postfolio.darshanas.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Postfolio — Post Office Agent Dashboard">
+  <meta name="twitter:description" content="Manage Post Office Recurring Deposits, One-Time Deposits (TD, MIS, NSC, KVP), monthly collections, and customer portfolios.">
+  <meta name="twitter:image" content="https://postfolio.darshanas.dev/og-image.png">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,16 +35,96 @@
 
   <title>Postfolio</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --fg: #0F172A;
+      --track: rgba(26, 86, 219, 0.16);
+      --accent: #1A56DB;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0F172A;
+        --fg: #F8FAFC;
+        --track: rgba(147, 197, 253, 0.2);
+        --accent: #3B82F6;
+      }
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #boot-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background-color: var(--bg);
+      z-index: 9999;
+      transition: opacity 200ms ease-out;
+    }
+    #boot-splash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #boot-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(26, 86, 219, 0.18);
+    }
+    #boot-track {
+      width: 160px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: var(--track);
+      overflow: hidden;
+    }
+    #boot-bar {
+      width: 24%;
+      height: 100%;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: width 260ms ease-out;
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="boot-splash" aria-label="Loading Postfolio">
+    <img id="boot-logo" src="icons/Icon-192.png" alt="Postfolio">
+    <div id="boot-track"><div id="boot-bar"></div></div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    (function () {
+      var bar = document.getElementById('boot-bar');
+      var splash = document.getElementById('boot-splash');
+      function setProgress(pct) {
+        if (bar) bar.style.width = pct + '%';
+      }
+      function hideSplash() {
+        setProgress(100);
+        if (!splash) return;
+        splash.classList.add('hidden');
+        window.setTimeout(function () {
+          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 220);
+      }
+      window.addEventListener('flutter-first-frame', hideSplash, { once: true });
+      window.addEventListener('load', function () {
+        setProgress(55);
+      }, { once: true });
+      window._flutter = window._flutter || {};
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

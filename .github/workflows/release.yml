@@ -144,9 +144,9 @@ jobs:
           CHANGELOG: ${{ steps.release_notes.outputs.release_notes }}
         run: |
           printf '%s\n' "$CHANGELOG" > release-notes.txt
-          mkdir -p whatsnew
-          # Google Play limits per-locale "What's new" notes to 500 characters.
-          printf '%s\n' "$CHANGELOG" | head -c 500 > whatsnew/whatsnew-en-US
+          # Generate Play Store "What's new" (<=500 chars, plain text) from the
+          # single user-facing changelog source shared with the in-app sheet.
+          dart run tool/export_play_whatsnew.dart whatsnew/whatsnew-en-US
 
       - name: Upload to Google Play
         if: >-

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
@@ -95,22 +96,78 @@ class DashboardSchemeBreakdown extends StatelessWidget {
           }
         }
 
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.pageMargin,
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < count; i++) ...[
-                if (i > 0) const SizedBox(width: _gap),
-                SizedBox(width: width, child: pills[i]),
+        return _HorizontalEdgeFade(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.pageMargin,
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: _gap),
+                  SizedBox(width: width, child: pills[i]),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _HorizontalEdgeFade extends StatefulWidget {
+  final Widget child;
+
+  const _HorizontalEdgeFade({required this.child});
+
+  @override
+  State<_HorizontalEdgeFade> createState() => _HorizontalEdgeFadeState();
+}
+
+class _HorizontalEdgeFadeState extends State<_HorizontalEdgeFade> {
+  static const double _fadeFraction = 0.08;
+
+  bool _fadeStart = false;
+  bool _fadeEnd = true;
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    final metrics = notification.metrics;
+    final nextStart = metrics.pixels > 0.5;
+    final nextEnd = metrics.pixels < metrics.maxScrollExtent - 0.5;
+    if (nextStart != _fadeStart || nextEnd != _fadeEnd) {
+      setState(() {
+        _fadeStart = nextStart;
+        _fadeEnd = nextEnd;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) {
+          final startColor = _fadeStart ? Colors.transparent : Colors.white;
+          final endColor = _fadeEnd ? Colors.transparent : Colors.white;
+          return LinearGradient(
+            begin: AlignmentDirectional.centerStart.resolve(
+              Directionality.of(context),
+            ),
+            end: AlignmentDirectional.centerEnd.resolve(
+              Directionality.of(context),
+            ),
+            colors: [startColor, Colors.white, Colors.white, endColor],
+            stops: const [0.0, _fadeFraction, 1.0 - _fadeFraction, 1.0],
+          ).createShader(bounds);
+        },
+        child: widget.child,
+      ),
     );
   }
 }
@@ -138,13 +195,13 @@ class _SchemePill extends StatelessWidget {
   static TextSpan figureSpan(BuildContext context, int active, int total) {
     final theme = Theme.of(context);
     return TextSpan(
-      text: '$active',
+      text: active.toIndianCount(),
       style: AppTypography.emphasizedOf(
         context,
       ).titleLarge?.copyWith(color: theme.colorScheme.onSurface),
       children: [
         TextSpan(
-          text: '${t.format.fractionSeparator}$total',
+          text: '${t.format.fractionSeparator}${total.toIndianCount()}',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

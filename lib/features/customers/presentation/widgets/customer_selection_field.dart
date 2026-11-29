@@ -37,8 +37,10 @@ class CustomerSelectionField extends HookConsumerWidget {
     final selectedCustomer = useState<Customer?>(initialCustomer);
 
     void showSelectionSheet() {
+      FocusManager.instance.primaryFocus?.unfocus();
       AppAdaptiveSheet.show<Customer>(
         context,
+        isScrollable: true,
         builder: (_) => const _CustomerSelectionSheet(),
       ).then((selected) {
         if (selected != null) {
@@ -231,6 +233,7 @@ class _CustomerSelectionSheet extends HookConsumerWidget {
     if (filtered.isEmpty) {
       final isSearching = query.isNotEmpty;
       return SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: EmptyStateView(
           message: isSearching
               ? t.common.noResults

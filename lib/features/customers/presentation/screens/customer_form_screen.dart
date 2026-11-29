@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -13,6 +12,7 @@ import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -102,6 +102,7 @@ class _CustomerForm extends HookConsumerWidget {
           showUnsavedHint: state.isUpdating && isDirty,
           onSave: () => state.save(context),
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(
               AppDimensions.pageMargin,
               AppDimensions.paddingSm,
@@ -197,6 +198,10 @@ Widget _buildPersonalInfo({
           size: AppDimensions.iconMd,
         ),
         isRequired: true,
+        autocorrect: false,
+        keyboardType: TextInputType.name,
+        autofillHints: const [AutofillHints.name],
+        inputFormatters: NameInputFormatters.list,
         validator: Customer.validateName,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
@@ -209,6 +214,10 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedCall02,
           size: AppDimensions.iconMd,
         ),
+        prefixText: '+91 ',
+        autocorrect: false,
+        autofillHints: const [AutofillHints.telephoneNumberNational],
+        inputFormatters: const [IndianPhoneInputFormatter()],
         validator: Customer.validatePhone,
         keyboardType: TextInputType.phone,
         textInputAction: TextInputAction.next,
@@ -221,6 +230,8 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedMail01,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
+        autofillHints: const [AutofillHints.email],
         validator: Customer.validateEmail,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
@@ -240,6 +251,7 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedHome01,
           size: AppDimensions.iconMd,
         ),
+        autofillHints: const [AutofillHints.fullStreetAddress],
         maxLines: AppConstants.addressMaxLines,
       ),
     ],
@@ -263,6 +275,7 @@ Widget _buildIdentityDocuments(
           HugeIcons.strokeRoundedTicket01,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
         validator: Customer.validateCif,
         textInputAction: TextInputAction.next,
       ),
@@ -277,12 +290,10 @@ Widget _buildIdentityDocuments(
                   size: AppDimensions.iconMd,
                 )
               : null,
+          autocorrect: false,
           validator: Customer.validateAadhaar,
           keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(AppConstants.aadhaarLength),
-          ],
+          inputFormatters: const [AadhaarInputFormatter()],
           textInputAction: TextInputAction.next,
         ),
         right: AppTextField(
@@ -294,9 +305,10 @@ Widget _buildIdentityDocuments(
                   size: AppDimensions.iconMd,
                 )
               : null,
+          autocorrect: false,
           validator: Customer.validatePan,
           textCapitalization: TextCapitalization.characters,
-          inputFormatters: const [UpperCaseTextFormatter()],
+          inputFormatters: PanInputFormatters.list,
           textInputAction: TextInputAction.next,
         ),
       ),
@@ -318,6 +330,7 @@ Widget _buildSavingsBank({
           HugeIcons.strokeRoundedBank,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
         validator: (val) =>
             Customer.validateSavingsAccount(val, nominees.value),
         textInputAction: TextInputAction.next,

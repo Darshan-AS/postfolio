@@ -13,15 +13,19 @@ import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
+import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/features/settings/presentation/widgets/settings_tiles.dart';
+import 'package:postfolio/features/whats_new/data/changelog_entries.dart';
+import 'package:postfolio/features/whats_new/presentation/widgets/whats_new_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -39,12 +43,13 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: AppBarTitle(t.settings.title)),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppDimensions.pageMargin,
             AppDimensions.paddingSm,
             AppDimensions.pageMargin,
-            AppDimensions.paddingXl,
+            AppBottomPadding.of(context, minimum: AppDimensions.paddingXl),
           ),
           child: Center(
             child: ConstrainedBox(
@@ -185,18 +190,53 @@ class SettingsScreen extends ConsumerWidget {
                         title: t.settings.contactSupportTitle,
                         subtitle: t.settings.contactSupportSubtitle,
                         showChevron: true,
-                        onTap: () => ref
-                            .read(intentServiceProvider)
-                            .launchSupportEmail(
-                              to: AppInfo.supportEmail,
-                              subject: t.settings.supportEmailSubject(
-                                version: AppInfo.displayVersion,
+                        onTap: () async {
+                          final launched = await ref
+                              .read(intentServiceProvider)
+                              .launchSupportEmail(
+                                to: AppInfo.supportEmail,
+                                subject: t.settings.supportEmailSubject(
+                                  version: AppInfo.displayVersion,
+                                ),
+                                body: t.settings.supportEmailBody(
+                                  platform: defaultTargetPlatform.name,
+                                  version: AppInfo.fullVersion,
+                                ),
+                              );
+                          if (!launched && context.mounted) {
+                            AppFeedback.showInfo(
+                              context,
+                              t.settings.supportEmailFallback(
+                                email: AppInfo.supportEmail,
                               ),
-                              body: t.settings.supportEmailBody(
-                                platform: defaultTargetPlatform.name,
-                                version: AppInfo.fullVersion,
-                              ),
-                            ),
+                              actionLabel: t.common.copy,
+                              onAction: () {
+                                AppHaptics.light(context);
+                                Clipboard.setData(
+                                  const ClipboardData(
+                                    text: AppInfo.supportEmail,
+                                  ),
+                                );
+                                AppFeedback.showSuccess(
+                                  context,
+                                  t.common.copiedToClipboard,
+                                );
+                              },
+                            );
+                          }
+                        },
+                      ),
+                      (position) => SettingsRow(
+                        key: const ValueKey('settings_whats_new_row'),
+                        position: position,
+                        icon: HugeIcons.strokeRoundedSparkles,
+                        title: t.settings.whatsNewTitle,
+                        subtitle: t.settings.whatsNewSubtitle,
+                        showChevron: true,
+                        onTap: () => WhatsNewSheet.show(
+                          context,
+                          entries: appChangelogEntries,
+                        ),
                       ),
                       (position) => SettingsRow(
                         key: const ValueKey('settings_privacy_policy_row'),
@@ -247,6 +287,7 @@ class SettingsScreen extends ConsumerWidget {
                             color: scheme.primary,
                           ),
                           onPressed: () {
+                            AppHaptics.light(context);
                             Clipboard.setData(
                               const ClipboardData(text: AppInfo.fullVersion),
                             );
