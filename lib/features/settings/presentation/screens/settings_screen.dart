@@ -22,7 +22,6 @@ import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
-import 'package:postfolio/features/app_version/presentation/widgets/app_version_gate.dart';
 import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/features/settings/presentation/widgets/settings_tiles.dart';
 import 'package:postfolio/features/whats_new/data/changelog_entries.dart';
@@ -60,7 +59,6 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SoftUpdateNotice(),
                   DetailSectionTitle(t.settings.appearanceSection),
                   SettingsGroup(
                     itemBuilders: [

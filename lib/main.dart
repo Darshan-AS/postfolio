@@ -22,7 +22,6 @@ import 'package:postfolio/core/widgets/common/local_backend_banner.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/admin/presentation/widgets/acting_as_banner.dart';
-import 'package:postfolio/features/app_version/presentation/widgets/app_version_gate.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
@@ -136,10 +135,8 @@ class PostfolioApp extends HookConsumerWidget {
                 child: AppExpressiveTheme(
                   child: SkeletonizerConfig(
                     data: AppTheme.skeletonizerConfig(scheme),
-                    child: AppVersionGate(
-                      child: _AppBannerFrame(
-                        child: child ?? const SizedBox.shrink(),
-                      ),
+                    child: _AppBannerFrame(
+                      child: child ?? const SizedBox.shrink(),
                     ),
                   ),
                 ),

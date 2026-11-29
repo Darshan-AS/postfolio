@@ -7,32 +7,22 @@ import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
-import 'package:postfolio/features/app_version/data/app_version_repository.dart';
-import 'package:postfolio/features/app_version/domain/app_release_config.dart';
-import 'package:postfolio/features/app_version/domain/app_version_status.dart';
-import 'package:postfolio/features/app_version/presentation/widgets/app_version_gate.dart';
 import 'package:postfolio/features/settings/presentation/screens/settings_screen.dart';
 import 'package:postfolio/features/whats_new/data/changelog_entries.dart';
 import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 import 'package:postfolio/features/whats_new/presentation/controllers/whats_new_controller.dart';
 import 'package:postfolio/features/whats_new/presentation/widgets/whats_new_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
+import 'package:pub_semver/pub_semver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FailingEmailIntentService extends IntentService {
-  final List<String> launchedUrls = <String>[];
-
   @override
   Future<bool> launchSupportEmail({
     required String to,
     required String subject,
     String? body,
   }) async => false;
-
-  @override
-  Future<void> launchExternalUrl(String url) async {
-    launchedUrls.add(url);
-  }
 }
 
 void main() {
@@ -111,212 +101,41 @@ void main() {
     });
   });
 
-  group('evaluateAppVersionStatus', () {
-    test('fails open to UpToDate on null config or malformed semver', () {
-      expect(evaluateAppVersionStatus(null, '3.0.0'), isA<UpToDate>());
+  group('appChangelogEntries release contract', () {
+    test('latest entry matches AppInfo.version and is Play Store ready', () {
+      expect(appChangelogEntries, isNotEmpty);
+      final latest = appChangelogEntries.first;
+      expect(latest.version, AppInfo.version);
+
+      final playNotes = latest.toPlayStoreNotes().trim();
+      expect(playNotes, isNotEmpty);
       expect(
-        evaluateAppVersionStatus(
-          const AppReleaseConfig(
-            platform: 'android',
-            minVersion: 'bad',
-            latestVersion: '3.1.0',
-          ),
-          '3.0.0',
-        ),
-        isA<UpToDate>(),
+        playNotes.length,
+        lessThanOrEqualTo(ChangelogEntry.playStoreWhatsNewMaxLength),
       );
+      expect(playNotes, isNot(contains('**')));
+      expect(playNotes, isNot(contains('###')));
+      expect(playNotes, isNot(contains('`')));
     });
 
-    test('detects maintenance, force update, soft update, and up-to-date', () {
-      expect(
-        evaluateAppVersionStatus(
-          const AppReleaseConfig(
-            platform: 'android',
-            minVersion: '1.0.0',
-            latestVersion: '3.0.0',
-            maintenanceMode: true,
-            maintenanceMessage: 'Scheduled DB upgrade',
-          ),
-          '3.0.0',
-        ),
-        isA<UnderMaintenance>().having(
-          (s) => s.message,
-          'message',
-          'Scheduled DB upgrade',
-        ),
-      );
-
-      expect(
-        evaluateAppVersionStatus(
-          const AppReleaseConfig(
-            platform: 'android',
-            minVersion: '3.1.0',
-            latestVersion: '3.2.0',
-            storeUrl: 'https://example.com/store',
-          ),
-          '3.0.0',
-        ),
-        isA<ForceUpdateRequired>().having(
-          (s) => s.minVersion,
-          'minVersion',
-          '3.1.0',
-        ),
-      );
-
-      expect(
-        evaluateAppVersionStatus(
-          const AppReleaseConfig(
-            platform: 'android',
-            minVersion: '2.0.0',
-            latestVersion: '3.1.0',
-            storeUrl: 'https://example.com/store',
-          ),
-          '3.0.0',
-        ),
-        isA<SoftUpdateAvailable>().having(
-          (s) => s.latestVersion,
-          'latestVersion',
-          '3.1.0',
-        ),
-      );
-
-      expect(
-        evaluateAppVersionStatus(
-          const AppReleaseConfig(
-            platform: 'android',
-            minVersion: '2.0.0',
-            latestVersion: '3.0.0',
-          ),
-          '3.0.0',
-        ),
-        isA<UpToDate>(),
-      );
-    });
-  });
-
-  group('AppVersionGate & SoftUpdateNotice widgets', () {
-    testWidgets('passes child through when up to date', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appVersionRepositoryProvider.overrideWithValue(
-              const FakeAppVersionRepository(
-                config: AppReleaseConfig(
-                  platform: 'android',
-                  minVersion: '0.0.0',
-                  latestVersion: '3.0.0',
-                ),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const AppVersionGate(child: Scaffold(body: Text('Home'))),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Home'), findsOneWidget);
-    });
-
-    testWidgets('renders blocking screen on ForceUpdateRequired', (
-      tester,
-    ) async {
-      final intent = _FailingEmailIntentService();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            intentServiceProvider.overrideWithValue(intent),
-            appVersionRepositoryProvider.overrideWithValue(
-              const FakeAppVersionRepository(
-                config: AppReleaseConfig(
-                  platform: 'android',
-                  minVersion: '9.0.0',
-                  latestVersion: '9.1.0',
-                  storeUrl: 'https://play.google.com/store',
-                ),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const AppVersionGate(child: Scaffold(body: Text('Home'))),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Home'), findsNothing);
-      expect(find.text(t.appVersion.forceUpdateTitle), findsOneWidget);
-      await tester.tap(find.text(t.appVersion.updateNow));
-      await tester.pump();
-      expect(intent.launchedUrls, ['https://play.google.com/store']);
-    });
-
-    testWidgets('renders blocking screen on UnderMaintenance', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appVersionRepositoryProvider.overrideWithValue(
-              const FakeAppVersionRepository(
-                config: AppReleaseConfig(
-                  platform: 'android',
-                  minVersion: '0.0.0',
-                  latestVersion: '3.0.0',
-                  maintenanceMode: true,
-                  maintenanceMessage: 'Back shortly',
-                ),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const AppVersionGate(child: Scaffold(body: Text('Home'))),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text(t.appVersion.maintenanceTitle), findsOneWidget);
-      expect(find.text('Back shortly'), findsOneWidget);
-    });
-
-    testWidgets('SoftUpdateNotice renders and dismisses cleanly', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appVersionRepositoryProvider.overrideWithValue(
-              const FakeAppVersionRepository(
-                config: AppReleaseConfig(
-                  platform: 'android',
-                  minVersion: '0.0.0',
-                  latestVersion: '9.0.0',
-                  storeUrl: 'https://play.google.com/store',
-                ),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const Scaffold(body: SoftUpdateNotice()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text(t.appVersion.softUpdateTitle(version: '9.0.0')),
-        findsOneWidget,
-      );
-      await tester.tap(find.byTooltip(t.common.close));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(t.appVersion.softUpdateTitle(version: '9.0.0')),
-        findsNothing,
-      );
+    test('entries are valid SemVer, unique, and strictly newest-first', () {
+      final seen = <Version>{};
+      Version? previous;
+      for (final entry in appChangelogEntries) {
+        final parsed = Version.parse(entry.version);
+        expect(seen.add(parsed), isTrue, reason: 'Duplicate ${entry.version}');
+        expect(entry.title.trim(), isNotEmpty);
+        expect(entry.date.trim(), isNotEmpty);
+        expect(entry.highlights, isNotEmpty);
+        if (previous != null) {
+          expect(
+            parsed < previous,
+            isTrue,
+            reason: '${entry.version} must be older than $previous',
+          );
+        }
+        previous = parsed;
+      }
     });
   });
 
@@ -422,9 +241,6 @@ void main() {
               sharedPreferencesProvider.overrideWithValue(prefs),
               intentServiceProvider.overrideWithValue(
                 _FailingEmailIntentService(),
-              ),
-              appVersionRepositoryProvider.overrideWithValue(
-                const FakeAppVersionRepository(),
               ),
             ],
             child: MaterialApp(

@@ -1,6 +1,7 @@
 import 'package:pub_semver/pub_semver.dart';
 
-/// A curated, user-facing release entry displayed in the in-app "What's New" sheet.
+/// A curated, user-facing release entry displayed in the in-app "What's New" sheet
+/// and exported to Google Play Store's "What's new" notes.
 class ChangelogEntry {
   const ChangelogEntry({
     required this.version,
@@ -9,10 +10,17 @@ class ChangelogEntry {
     required this.date,
   });
 
+  /// Google Play Store's hard per-locale character limit for release notes.
+  static const int playStoreWhatsNewMaxLength = 500;
+
   final String version;
   final String title;
   final List<String> highlights;
   final String date;
+
+  /// Plain-text bullet list formatted for Google Play Store's 500-character
+  /// "What's new" field (no Markdown syntax).
+  String toPlayStoreNotes() => highlights.map((item) => '• $item').join('\n');
 }
 
 /// Returns changelog entries strictly newer than [lastSeenVersion] and at most

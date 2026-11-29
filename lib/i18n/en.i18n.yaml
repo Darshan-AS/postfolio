@@ -810,12 +810,3 @@ settings:
 whatsNew:
   title: "What's New"
   gotIt: "Got it"
-
-appVersion:
-  forceUpdateTitle: "Update required"
-  forceUpdateMessage: "Please update to Postfolio v${version} or newer to continue managing your portfolio safely."
-  maintenanceTitle: "Under maintenance"
-  maintenanceDefaultMessage: "Postfolio is temporarily offline for maintenance. Please try again in a few minutes."
-  softUpdateTitle: "Postfolio v${version} is available"
-  softUpdateSubtitle: "Update now for the latest improvements."
-  updateNow: "Update"
