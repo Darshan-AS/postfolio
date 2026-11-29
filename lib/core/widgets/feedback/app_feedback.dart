@@ -1,9 +1,7 @@
-import 'package:flutter/services.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 
@@ -11,18 +9,6 @@ import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 /// failure arm. Safe to call after an `await` — the overlay is resolved from [context]
 /// only if it is still mounted.
 abstract final class AppFeedback {
-  static bool _hapticsEnabledFor(BuildContext context) {
-    try {
-      return ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).read(appPreferencesProvider).hapticsEnabled;
-    } catch (_) {
-      // Standalone widget tests may omit ProviderScope.
-      return true;
-    }
-  }
-
   /// Clears all active expressive snacks and cancels pending timers.
   static void clearAll() => AppSnackOverlay.clearAll();
 
@@ -55,9 +41,7 @@ abstract final class AppFeedback {
   }) {
     if (!context.mounted) return;
     // Felt as well as read: the agent is often looking at the customer, not the phone.
-    if (_hapticsEnabledFor(context)) {
-      HapticFeedback.lightImpact();
-    }
+    AppHaptics.success(context);
     final scheme = Theme.of(context).colorScheme;
     AppSnackOverlay.show(
       context: context,
@@ -95,6 +79,7 @@ abstract final class AppFeedback {
 
   static void showError(BuildContext context, String message) {
     if (!context.mounted) return;
+    AppHaptics.error(context);
     final overdue = AppFinancialColors.of(context).overdue;
     AppSnackOverlay.show(
       context: context,

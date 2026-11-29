@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
-import 'package:postfolio/core/widgets/forms/app_clipboard_suggestion.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
@@ -129,74 +128,6 @@ void main() {
         '1',
       );
     });
-  });
-
-  group('AppClipboardSuggestion', () {
-    testWidgets(
-      'shows chip on focus when clipboard matches predicate and applies on tap',
-      (tester) async {
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          (call) async {
-            if (call.method == 'Clipboard.getData') {
-              return <String, dynamic>{'text': 'abcde1234f'};
-            }
-            return null;
-          },
-        );
-        addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
-            null,
-          ),
-        );
-
-        final controller = TextEditingController();
-        final focusNode = FocusNode();
-        addTearDown(controller.dispose);
-        addTearDown(focusNode.dispose);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(
-              body: Column(
-                children: [
-                  AppTextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    labelText: 'PAN',
-                  ),
-                  AppClipboardSuggestion(
-                    focusNode: focusNode,
-                    controller: controller,
-                    predicate: (s) =>
-                        RegExp(r'^[A-Za-z]{5}[0-9]{4}[A-Za-z]$').hasMatch(s),
-                    transform: (s) => s.toUpperCase(),
-                    onApply: (v) => controller.text = v,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-
-        expect(find.byType(ActionChip), findsNothing);
-        focusNode.requestFocus();
-        await tester.pumpAndSettle();
-
-        expect(find.byType(ActionChip), findsOneWidget);
-        expect(
-          find.text(t.common.pasteSuggestion(value: 'ABCDE1234F')),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.byType(ActionChip));
-        await tester.pumpAndSettle();
-        expect(controller.text, 'ABCDE1234F');
-        expect(find.byType(ActionChip), findsNothing);
-      },
-    );
   });
 
   group('AppSearchBar debounce deduplication', () {

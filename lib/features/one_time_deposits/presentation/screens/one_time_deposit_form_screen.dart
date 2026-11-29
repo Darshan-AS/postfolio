@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -16,7 +15,6 @@ import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
-import 'package:postfolio/core/widgets/forms/app_clipboard_suggestion.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
@@ -105,8 +103,6 @@ class _OneTimeDepositForm extends HookConsumerWidget {
         ? editDeposit.customerName!
         : ref.watch(customerByIdProvider(editDeposit.customerId)).value?.name;
 
-    final accountNoFocusNode = useFocusNode();
-
     return UnsavedChangesPopScope(
       isDirty: isDirty && !state.isSaving.value,
       child: Scaffold(
@@ -163,7 +159,6 @@ class _OneTimeDepositForm extends HookConsumerWidget {
                       _buildAccountInformation(
                         selectedCustomerId: state.selectedCustomerId,
                         accountNoController: state.accountNoController,
-                        accountNoFocusNode: accountNoFocusNode,
                         selectedStatus: state.selectedStatus,
                       ),
                       AppSpacings.gapLg,
@@ -203,7 +198,6 @@ class _OneTimeDepositForm extends HookConsumerWidget {
 Widget _buildAccountInformation({
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController accountNoController,
-  required FocusNode accountNoFocusNode,
   required ValueNotifier<DepositStatus> selectedStatus,
 }) {
   return FormSection(
@@ -218,7 +212,6 @@ Widget _buildAccountInformation({
       AppSpacings.gapLg,
       AppTextField(
         controller: accountNoController,
-        focusNode: accountNoFocusNode,
         labelText: t.oneTimeDeposits.fields.accountNo,
         prefixIcon: const AppIcon(
           HugeIcons.strokeRoundedTicket01,
@@ -227,12 +220,6 @@ Widget _buildAccountInformation({
         autocorrect: false,
         validator: OneTimeDeposit.validateAccountNo,
         textInputAction: TextInputAction.next,
-      ),
-      AppClipboardSuggestion(
-        focusNode: accountNoFocusNode,
-        controller: accountNoController,
-        predicate: (text) => RegExp(r'^[0-9]{8,20}$').hasMatch(text),
-        onApply: (val) => accountNoController.text = val,
       ),
       AppSpacings.gapLg,
       AppSegmentedButtonField<DepositStatus>(

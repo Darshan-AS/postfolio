@@ -13,6 +13,7 @@ import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
@@ -212,6 +213,7 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                               actionLabel: t.common.copy,
                               onAction: () {
+                                AppHaptics.light(context);
                                 Clipboard.setData(
                                   const ClipboardData(
                                     text: AppInfo.supportEmail,
@@ -287,6 +289,7 @@ class SettingsScreen extends ConsumerWidget {
                             color: scheme.primary,
                           ),
                           onPressed: () {
+                            AppHaptics.light(context);
                             Clipboard.setData(
                               const ClipboardData(text: AppInfo.fullVersion),
                             );

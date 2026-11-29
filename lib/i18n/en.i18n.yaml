@@ -119,7 +119,6 @@ common:
   notProvided: "—"
   today: "Today"
   yesterday: "Yesterday"
-  pasteSuggestion: "Paste ${value}"
   moreOptions: "More options"
   noResults: "No results found"
   demoModeActive: "Demo Mode Active. Data is not saved to the cloud."

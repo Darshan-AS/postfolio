@@ -9,6 +9,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_input_decoration.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
@@ -380,7 +381,10 @@ class _FormBody extends StatelessWidget {
                     child: Text(quick.label),
                   ),
                   selected: draft.isQuickAmountSelected(quick),
-                  onSelected: (_) => draft.applyQuickAmount(quick),
+                  onSelected: (_) {
+                    AppHaptics.selection(context);
+                    draft.applyQuickAmount(quick);
+                  },
                 ),
             ],
           ),

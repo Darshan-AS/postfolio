@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +11,6 @@ import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
-import 'package:postfolio/core/widgets/forms/app_clipboard_suggestion.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
@@ -82,10 +80,6 @@ class _ProfileForm extends HookConsumerWidget {
       if (email.isNotEmpty) email,
       t.settings.profileFields.emailManagedByGoogle,
     ].join(t.format.bulletSeparator);
-
-    final panFocusNode = useFocusNode();
-    final aadhaarFocusNode = useFocusNode();
-    final sbFocusNode = useFocusNode();
 
     return UnsavedChangesPopScope(
       isDirty: form.isDirty && !form.isSaving.value,
@@ -304,79 +298,40 @@ class _ProfileForm extends HookConsumerWidget {
                         title: t.settings.profileFields.kycSection,
                         children: [
                           AppFormRow(
-                            left: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                AppTextField(
-                                  controller: form.panController,
-                                  focusNode: panFocusNode,
-                                  labelText: t.settings.profileFields.panNumber,
-                                  prefixIcon: stacked
-                                      ? const AppIcon(
-                                          HugeIcons.strokeRoundedCreditCard,
-                                          size: AppDimensions.iconMd,
-                                        )
-                                      : null,
-                                  autocorrect: false,
-                                  inputFormatters: PanInputFormatters.list,
-                                  validator: AgentProfile.validatePan,
-                                  textCapitalization:
-                                      TextCapitalization.characters,
-                                  textInputAction: TextInputAction.next,
-                                ),
-                                AppClipboardSuggestion(
-                                  focusNode: panFocusNode,
-                                  controller: form.panController,
-                                  predicate: (text) => RegExp(
-                                    r'^[A-Za-z]{5}[0-9]{4}[A-Za-z]$',
-                                  ).hasMatch(text),
-                                  transform: (text) => text.toUpperCase(),
-                                  onApply: (val) =>
-                                      form.panController.text = val,
-                                ),
-                              ],
+                            left: AppTextField(
+                              controller: form.panController,
+                              labelText: t.settings.profileFields.panNumber,
+                              prefixIcon: stacked
+                                  ? const AppIcon(
+                                      HugeIcons.strokeRoundedCreditCard,
+                                      size: AppDimensions.iconMd,
+                                    )
+                                  : null,
+                              autocorrect: false,
+                              inputFormatters: PanInputFormatters.list,
+                              validator: AgentProfile.validatePan,
+                              textCapitalization: TextCapitalization.characters,
+                              textInputAction: TextInputAction.next,
                             ),
-                            right: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                AppTextField(
-                                  controller: form.aadhaarController,
-                                  focusNode: aadhaarFocusNode,
-                                  labelText:
-                                      t.settings.profileFields.aadhaarNumber,
-                                  prefixIcon: stacked
-                                      ? const AppIcon(
-                                          HugeIcons.strokeRoundedId,
-                                          size: AppDimensions.iconMd,
-                                        )
-                                      : null,
-                                  autocorrect: false,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: const [
-                                    AadhaarInputFormatter(),
-                                  ],
-                                  validator: AgentProfile.validateAadhaar,
-                                  textInputAction: TextInputAction.next,
-                                ),
-                                AppClipboardSuggestion(
-                                  focusNode: aadhaarFocusNode,
-                                  controller: form.aadhaarController,
-                                  predicate: (text) =>
-                                      text
-                                          .replaceAll(RegExp(r'\D'), '')
-                                          .length ==
-                                      AppConstants.aadhaarLength,
-                                  transform: AadhaarInputFormatter.formatDigits,
-                                  onApply: (val) =>
-                                      form.aadhaarController.text = val,
-                                ),
-                              ],
+                            right: AppTextField(
+                              controller: form.aadhaarController,
+                              labelText: t.settings.profileFields.aadhaarNumber,
+                              prefixIcon: stacked
+                                  ? const AppIcon(
+                                      HugeIcons.strokeRoundedId,
+                                      size: AppDimensions.iconMd,
+                                    )
+                                  : null,
+                              autocorrect: false,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: const [AadhaarInputFormatter()],
+                              validator: AgentProfile.validateAadhaar,
+                              textInputAction: TextInputAction.next,
                             ),
                           ),
                           AppSpacings.gapLg,
                           AppTextField(
                             controller: form.commissionSbController,
-                            focusNode: sbFocusNode,
                             labelText:
                                 t.settings.profileFields.commissionSbAccount,
                             prefixIcon: const AppIcon(
@@ -386,14 +341,6 @@ class _ProfileForm extends HookConsumerWidget {
                             autocorrect: false,
                             keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.next,
-                          ),
-                          AppClipboardSuggestion(
-                            focusNode: sbFocusNode,
-                            controller: form.commissionSbController,
-                            predicate: (text) =>
-                                RegExp(r'^[0-9]{8,20}$').hasMatch(text),
-                            onApply: (val) =>
-                                form.commissionSbController.text = val,
                           ),
                         ],
                       ),

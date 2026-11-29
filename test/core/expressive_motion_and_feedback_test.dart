@@ -1,13 +1,18 @@
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_removal_collapse.dart';
 import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 
 void main() {
-  tearDown(AppFeedback.clearAll);
+  tearDown(() {
+    AppFeedback.clearAll();
+    AppHaptics.resetForTest();
+  });
 
   group('AppAdaptiveSheet spring routes', () {
     testWidgets(
@@ -145,6 +150,34 @@ void main() {
         expect(AppSnackOverlay.activeMessages, isEmpty);
       },
     );
+  });
+
+  group('AppHaptics', () {
+    test('respects enabled flag and dispatches semantic types', () {
+      final fired = <HapticsType>[];
+      AppHaptics.debugVibrateOverride = (type) async => fired.add(type);
+
+      AppHaptics.enabled = true;
+      AppHaptics.success();
+      AppHaptics.error();
+      AppHaptics.warning();
+      AppHaptics.selection();
+      AppHaptics.light();
+
+      expect(fired, [
+        HapticsType.success,
+        HapticsType.error,
+        HapticsType.warning,
+        HapticsType.selection,
+        HapticsType.light,
+      ]);
+
+      fired.clear();
+      AppHaptics.enabled = false;
+      AppHaptics.success();
+      AppHaptics.selection();
+      expect(fired, isEmpty);
+    });
   });
 
   group('Switch thumbIcon & AppRemovalCollapse', () {
