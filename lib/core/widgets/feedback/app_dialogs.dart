@@ -1,7 +1,6 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
-import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_dialog.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -13,7 +12,6 @@ class AppDialogs {
     required String title,
     required String content,
   }) {
-    AppHaptics.warning(context);
     final theme = Theme.of(context);
 
     return AppDialog.show<bool>(
@@ -49,9 +47,6 @@ class AppDialogs {
     Color? confirmForegroundColor,
     List<List<dynamic>>? icon,
   }) {
-    if (isDestructive) {
-      AppHaptics.warning(context);
-    }
     final theme = Theme.of(context);
     final resolvedIconColor = isDestructive
         ? theme.colorScheme.error

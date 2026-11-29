@@ -15,7 +15,6 @@ import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
-import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/common/app_resume_listener.dart';
 import 'package:postfolio/core/widgets/common/demo_banner.dart';
 import 'package:postfolio/core/widgets/common/local_backend_banner.dart';
@@ -49,7 +48,6 @@ class PostfolioApp extends HookConsumerWidget {
     final goRouter = ref.watch(goRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
     final prefs = ref.watch(appPreferencesProvider);
-    AppHaptics.enabled = prefs.hapticsEnabled;
     final clock = ref.watch(clockProvider);
 
     // Precache the brand mark once on first frame so Login/Settings never pop in.

@@ -1,21 +1,31 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 
 /// A saved action is felt as well as read.
 void main() {
-  tearDown(() {
-    AppFeedback.clearAll();
-    AppHaptics.resetForTest();
-  });
+  tearDown(AppFeedback.clearAll);
 
   group('AppFeedback', () {
     testWidgets('a saved action is felt as well as read', (tester) async {
-      final haptics = <HapticsType>[];
-      AppHaptics.debugVibrateOverride = (type) async => haptics.add(type);
+      final haptics = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
 
       late BuildContext context;
       await tester.pumpWidget(
@@ -38,16 +48,16 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Saved'), findsOneWidget);
-      expect(haptics, [HapticsType.success]);
+      expect(haptics, ['HapticFeedbackType.lightImpact']);
 
-      // A failure is felt as an error, not a success.
+      // A failure is read, not felt as a success.
       AppFeedback.showResult(
         context,
         const Failure<void, String>('No'),
         successMessage: 'Saved',
       );
       await tester.pump();
-      expect(haptics, [HapticsType.success, HapticsType.error]);
+      expect(haptics, hasLength(1));
     });
   });
 }

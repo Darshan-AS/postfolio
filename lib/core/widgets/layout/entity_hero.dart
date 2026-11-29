@@ -78,16 +78,19 @@ class EntityHero extends StatelessWidget {
         const AlwaysStoppedAnimation(false);
     return ValueListenableBuilder<bool>(
       valueListenable: backSwipe,
-      builder: (context, isSwiping, child) => Hero(
-        tag: (tag, part),
-        // The framework asks this when a back swipe starts, and would move the part with
-        // the finger: no, the screen follows the finger whole. [EntityHeroBackSwipe] asks
-        // again when the swipe is let go: yes.
-        transitionOnUserGestures: isSwiping,
-        createRectTween: _path,
-        flightShuttleBuilder: _inFlight,
-        child: child!,
-      ),
+      builder: (context, isSwiping, child) {
+        EntityHeroBackSwipe._heroesArmedForSwipe = isSwiping;
+        return Hero(
+          tag: (tag, part),
+          // The framework asks this when a back swipe starts, and would move the part with
+          // the finger: no, the screen follows the finger whole. [EntityHeroBackSwipe] asks
+          // again when the swipe is let go: yes.
+          transitionOnUserGestures: isSwiping,
+          createRectTween: _path,
+          flightShuttleBuilder: _inFlight,
+          child: child!,
+        );
+      },
       child: child,
     );
   }
@@ -203,6 +206,51 @@ class EntityHero extends StatelessWidget {
 /// the observers before the exit is restarted. `test/core/routing/entity_hero_test.dart`
 /// holds it to that.
 class EntityHeroBackSwipe extends NavigatorObserver {
+  /// Mirrors whether mounted [EntityHero] widgets currently have
+  /// `transitionOnUserGestures == true`.
+  static bool _heroesArmedForSwipe = false;
+
+  /// Routes for which a user-gesture pop hero flight is already active.
+  /// Prevents calling `HeroController.didStartUserGesture` twice for the same
+  /// route (which triggers `_HeroFlight.divert`'s
+  /// `manifest.fromHero != newManifest.fromHero` assertion on overlapping or
+  /// rapid cancel-and-reswipe back gestures).
+  final Set<Route<dynamic>> _activePopFlightRoutes = <Route<dynamic>>{};
+
+  void _trackFlightUntilSettled(Route<dynamic> route) {
+    _activePopFlightRoutes.add(route);
+    if (route is! ModalRoute<dynamic>) return;
+    final animation = route.animation;
+    if (animation == null) return;
+    void onStatus(AnimationStatus status) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
+        _activePopFlightRoutes.remove(route);
+        animation.removeStatusListener(onStatus);
+      }
+    }
+
+    animation.addStatusListener(onStatus);
+  }
+
+  @override
+  void didStartUserGesture(
+    Route<dynamic> route,
+    Route<dynamic>? previousRoute,
+  ) {
+    // If heroes were already armed from a prior/overlapping gesture, Flutter's
+    // own HeroController.didStartUserGesture starts the pop flight right now;
+    // record it so didPop does not dispatch a duplicate flight on release.
+    if (_heroesArmedForSwipe) {
+      _trackFlightUntilSettled(route);
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _activePopFlightRoutes.remove(route);
+  }
+
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     final navigator = this.navigator;
@@ -211,10 +259,14 @@ class EntityHeroBackSwipe extends NavigatorObserver {
     if (route is! ModalRoute || !_exitRestartsWhenLetGo(navigator.context)) {
       return;
     }
+    if (!_heroesArmedForSwipe || _activePopFlightRoutes.contains(route)) {
+      return;
+    }
     final controller = HeroControllerScope.maybeOf(navigator.context);
     final screen = route.subtreeContext?.findRenderObject();
     if (controller == null || screen == null) return;
 
+    _trackFlightUntilSettled(route);
     runZoned(
       // What the controller does for a swipe that carries parts: it starts their flights
       // back. They ask for their way inside this call ([EntityHero._path]).

@@ -11,7 +11,6 @@ import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
-import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
@@ -206,7 +205,6 @@ class _DetailItemState extends State<DetailItem> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 onPressed: () {
-                  AppHaptics.light(context);
                   Clipboard.setData(ClipboardData(text: effectiveCopy));
                   AppFeedback.showSuccess(context, t.common.copiedToClipboard);
                 },
