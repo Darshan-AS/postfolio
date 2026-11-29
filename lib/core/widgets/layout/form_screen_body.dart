@@ -50,7 +50,9 @@ class FormScreenBody extends StatelessWidget {
             color: scheme.page,
             border: Border(
               top: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.35),
+                color: scheme.outlineVariant.withValues(
+                  alpha: AppDimensions.opacityHairline,
+                ),
               ),
             ),
           ),

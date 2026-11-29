@@ -253,7 +253,7 @@ class _AgentRow extends StatelessWidget {
         _AccountBadge(
           label: t.admin.yourAccountBadge,
           backgroundColor: isActive
-              ? scheme.surface.withValues(alpha: 0.7)
+              ? scheme.surface.withValues(alpha: AppDimensions.opacityMuted)
               : scheme.surfaceContainerHighest,
           foregroundColor: isActive
               ? scheme.onSurface

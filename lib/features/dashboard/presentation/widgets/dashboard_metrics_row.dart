@@ -31,6 +31,7 @@ class DashboardMetricsRow extends StatelessWidget {
 
   static const double _gap = AppDimensions.paddingSm;
   static const double _minSideBySideWidth = 280.0;
+  static const double _minCountersSideBySideWidth = 300.0;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +88,8 @@ class DashboardMetricsRow extends StatelessWidget {
       builder: (context, constraints) {
         final stackHeroes =
             largeText || constraints.maxWidth < _minSideBySideWidth;
-        final stackCounters = largeText || constraints.maxWidth < 300;
+        final stackCounters =
+            largeText || constraints.maxWidth < _minCountersSideBySideWidth;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,7 +224,9 @@ class _ValueHeroTile extends StatelessWidget {
               Text(
                 subtitle,
                 style: textTheme.bodySmall?.copyWith(
-                  color: foregroundColor.withValues(alpha: 0.85),
+                  color: foregroundColor.withValues(
+                    alpha: AppDimensions.opacitySecondary,
+                  ),
                 ),
                 maxLines: 2,
               ),

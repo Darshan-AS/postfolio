@@ -295,7 +295,7 @@ class DetailStatCard extends StatelessWidget {
             Text(
               title,
               style: theme.textTheme.labelLarge?.copyWith(
-                color: fg.withValues(alpha: 0.8),
+                color: fg.withValues(alpha: AppDimensions.opacitySecondary),
               ),
             ),
             AppSpacings.gapSm,
@@ -444,7 +444,9 @@ class KvpMultiplierBanner extends StatelessWidget {
           children: [
             AppShapeAvatar(
               shape: AppAvatarShape.sunny,
-              backgroundColor: scheme.surface.withValues(alpha: 0.6),
+              backgroundColor: scheme.surface.withValues(
+                alpha: AppDimensions.opacitySubtle,
+              ),
               foregroundColor: scheme.onTertiaryContainer,
               child: const AppIcon(
                 HugeIcons.strokeRoundedRocket01,
@@ -459,7 +461,9 @@ class KvpMultiplierBanner extends StatelessWidget {
                   Text(
                     t.common.moneyMultiplier,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onTertiaryContainer.withValues(alpha: 0.8),
+                      color: scheme.onTertiaryContainer.withValues(
+                        alpha: AppDimensions.opacitySecondary,
+                      ),
                     ),
                   ),
                   Text(

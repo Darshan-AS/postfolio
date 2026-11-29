@@ -47,6 +47,9 @@ abstract final class AppMotion {
 
   static const Duration debounce = Duration(milliseconds: 300);
   static const Duration stagger = Duration(milliseconds: 50);
+  static const Duration keyboardInsetDuration = Duration(milliseconds: 100);
+  static const Duration copyConfirmationDuration = Duration(milliseconds: 2600);
+  static const Duration snackDuration = Duration(seconds: 4);
   static const double slideOffset = 0.1;
 
   /// For position, size and scale. Overshoots: do not use for opacity or radii.

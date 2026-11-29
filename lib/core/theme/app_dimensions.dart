@@ -93,8 +93,11 @@ class AppDimensions {
   static const double stepChipMinHeight = 28.0;
 
   // Opacities
+  static const double opacityHairline = 0.35;
   static const double opacityDisabled = 0.5;
+  static const double opacitySubtle = 0.6;
   static const double opacityMuted = 0.7;
+  static const double opacitySecondary = 0.85;
 }
 
 class AppSpacings {

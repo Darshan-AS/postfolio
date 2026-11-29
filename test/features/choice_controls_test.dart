@@ -122,7 +122,7 @@ void main() {
     }
 
     testWidgets(
-      'a scope replaces OTD, and tapping the same scope again returns to OTD',
+      'scopes switch with single-select semantics and tapping active keeps it selected',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final container = await pumpDashboard(tester);
@@ -153,15 +153,19 @@ void main() {
 
         await tester.tap(option(t.dashboard.chart.rd));
         await settle(tester);
-        expect(scope(), DashboardChartScope.otd);
+        expect(scope(), DashboardChartScope.rd);
         expect(
-          selectedFlag(tester, option(t.dashboard.chart.otd)),
+          selectedFlag(tester, option(t.dashboard.chart.rd)),
           Tristate.isTrue,
         );
 
         await tester.tap(option(t.dashboard.chart.otd));
         await settle(tester);
         expect(scope(), DashboardChartScope.otd);
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.otd)),
+          Tristate.isTrue,
+        );
         expect(tester.takeException(), isNull);
         semantics.dispose();
       },

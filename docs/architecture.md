@@ -5,8 +5,8 @@ This document provides a high-level overview of Postfolio's **Presentation ↔ D
 ## 1. Feature-First Layered Architecture
 
 The codebase inside `lib/` is organized into two top-level directories:
-1. **`core/`**: Shared design tokens (`core/theme/`), reusable widgets (`core/widgets/`), routing (`core/routing/`), environment/flavor safety (`core/env/`), exact money/calendar primitives (`core/utils/money.dart`, `core/utils/date_only_converter.dart`), paginated query & Realtime coalescing (`core/utils/supabase_paginated_query.dart`), error sanitization (`core/utils/supabase_error_mapper.dart`), Web telemetry (`core/services/app_error_reporter.dart`), and deterministic demo fixtures (`core/mocks/fake_data_source.dart`).
-2. **`features/`**: Self-contained vertical business slices (`auth`, `customers`, `one_time_deposits`, `recurring_deposits`, `dashboard`).
+1. **`core/`**: Pre-`runApp` startup resilience (`core/bootstrap/bootstrap.dart`, `launch_failure_app.dart`), friendly error & lifecycle boundaries (`AppFriendlyErrorView`, `AppResumeListener`), shared design tokens (`core/theme/`), reusable widgets (`core/widgets/`), routing (`core/routing/`), environment/flavor safety (`core/env/`), exact money/calendar primitives (`core/utils/money.dart`, `core/utils/date_only_converter.dart`), paginated query & Realtime coalescing (`core/utils/supabase_paginated_query.dart`), error sanitization (`core/utils/supabase_error_mapper.dart`), Web telemetry (`core/services/app_error_reporter.dart`), and deterministic demo fixtures (`core/mocks/fake_data_source.dart`).
+2. **`features/`**: Self-contained vertical business slices (`admin`, `auth`, `customers`, `dashboard`, `one_time_deposits`, `profile`, `recurring_deposits`, `settings`, `whats_new`).
 
 Inside each feature, layers are strictly isolated:
 

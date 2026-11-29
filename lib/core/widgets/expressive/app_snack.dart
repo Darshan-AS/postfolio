@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 /// Severity tone for an expressive floating snack pill.
@@ -36,7 +38,7 @@ abstract final class AppSnackOverlay {
     String? actionLabel,
     VoidCallback? onAction,
     AppSnackTone tone = AppSnackTone.info,
-    Duration duration = const Duration(seconds: 4),
+    Duration duration = AppMotion.snackDuration,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -135,7 +137,7 @@ class AppSnackCard extends StatelessWidget {
       child: Material(
         color: backgroundColor,
         elevation: 6,
-        shadowColor: Colors.black38,
+        shadowColor: theme.colorScheme.shadow,
         shape: AppShapes.rounded(AppShapes.large),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -159,10 +161,9 @@ class AppSnackCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foregroundColor,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: AppTypography.emphasizedOf(
+                      context,
+                    ).bodyMedium?.copyWith(color: foregroundColor),
                   ),
                 ),
                 if (actionLabel != null && onAction != null) ...[
@@ -173,8 +174,7 @@ class AppSnackCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppDimensions.paddingSm,
                       ),
-                      minimumSize: const Size(0, 36),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(0, AppDimensions.minTapTarget),
                     ),
                     onPressed: () {
                       onAction!();
@@ -299,6 +299,13 @@ class _AppSnackPill extends StatefulWidget {
 }
 
 class _AppSnackPillState extends State<_AppSnackPill> {
+  static const double _stackStepY = 10.0;
+  static const double _stackScaleStep = 0.04;
+  static const double _minStackScale = 0.85;
+  static const double _enterOffsetY = 48.0;
+  static const double _enterScale = 0.92;
+  static const double _shakeAmplitude = 18.0;
+
   double _shakeTarget = 0;
   Timer? _timer;
 
@@ -332,8 +339,8 @@ class _AppSnackPillState extends State<_AppSnackPill> {
   Widget build(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final depth = widget.depthFromFront;
-    final yOffset = -depth * 10.0;
-    final scale = (1.0 - depth * 0.04).clamp(0.85, 1.0);
+    final yOffset = -depth * _stackStepY;
+    final scale = (1.0 - depth * _stackScaleStep).clamp(_minStackScale, 1.0);
 
     final card = Dismissible(
       key: ValueKey(widget.item.id),
@@ -360,21 +367,21 @@ class _AppSnackPillState extends State<_AppSnackPill> {
 
     return SingleMotionBuilder(
       value: yOffset,
-      from: 48,
+      from: _enterOffsetY,
       motion: const MaterialSpringMotion.expressiveSpatialDefault(),
       builder: (context, dy, child) {
         return Transform.translate(offset: Offset(0, dy), child: child);
       },
       child: SingleMotionBuilder(
         value: scale,
-        from: 0.92,
+        from: _enterScale,
         motion: const MaterialSpringMotion.standardSpatialFast(),
         builder: (context, s, child) => Transform.scale(scale: s, child: child),
         child: SingleMotionBuilder(
           value: _shakeTarget,
           motion: const MaterialSpringMotion.expressiveSpatialFast(),
           builder: (context, wobble, child) {
-            final dx = (wobble - _shakeTarget) * 18.0;
+            final dx = (wobble - _shakeTarget) * _shakeAmplitude;
             return Transform.translate(offset: Offset(dx, 0), child: child);
           },
           child: card,

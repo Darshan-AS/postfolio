@@ -69,10 +69,6 @@ class DashboardChartScopeController extends _$DashboardChartScopeController {
   DashboardChartScope build() => DashboardChartScope.otd;
 
   void setScope(DashboardChartScope scope) => state = scope;
-
-  void toggleScope(DashboardChartScope scope) {
-    state = state == scope ? DashboardChartScope.otd : scope;
-  }
 }
 
 @riverpod

@@ -101,7 +101,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     customerId: t.common.loading,
     customerName: t.common.loading,
     schemeType: RecurringSchemeType.recurringDeposit,
-    startDate: DateTime.now(),
+    startDate: DateTime(2026, 1, 1),
   );
 
   // --- Domain Validation Rules ---

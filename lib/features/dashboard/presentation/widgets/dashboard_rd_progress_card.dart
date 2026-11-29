@@ -114,7 +114,7 @@ class DashboardRdProgressCard extends StatelessWidget {
               child: Text(
                 strings.allSettled,
                 style: emphasized.labelMedium?.copyWith(
-                  color: financial.settled.onContainer,
+                  color: financial.settled.accent,
                 ),
               ),
             ),

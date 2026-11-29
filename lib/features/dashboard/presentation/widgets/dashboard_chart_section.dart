@@ -238,16 +238,16 @@ class DashboardChartSection extends HookConsumerWidget {
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 padding: _cardInsets,
-                child: AppButtonGroup<DashboardChartScope>.multi(
+                child: AppButtonGroup<DashboardChartScope>(
                   expand: false,
                   segments: [
                     for (final scope in DashboardChartScope.values)
                       AppSegment(value: scope, label: _scopeLabel(scope)),
                   ],
-                  selected: {currentScope},
-                  onToggled: (scope) => ref
+                  selected: currentScope,
+                  onChanged: (scope) => ref
                       .read(dashboardChartScopeControllerProvider.notifier)
-                      .toggleScope(scope),
+                      .setScope(scope),
                 ),
               ),
             ),
@@ -398,13 +398,18 @@ class DashboardChartSection extends HookConsumerWidget {
                     angle: -math.pi / 4,
                     child: Text(
                       dp.label,
-                      style: textTheme.labelSmall?.copyWith(
-                        fontSize: AppDimensions.fontXs,
-                        fontWeight: isCurrent ? FontWeight.w700 : null,
-                        color: isCurrent
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
-                      ),
+                      style:
+                          (isCurrent
+                                  ? AppTypography.emphasizedOf(
+                                      context,
+                                    ).labelSmall
+                                  : textTheme.labelSmall)
+                              ?.copyWith(
+                                fontSize: AppDimensions.fontXs,
+                                color: isCurrent
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant,
+                              ),
                       maxLines: 1,
                       overflow: TextOverflow.visible,
                     ),

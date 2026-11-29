@@ -106,7 +106,7 @@ docker exec -i supabase_db_postfolio psql -v ON_ERROR_STOP=1 -U postgres -d post
   < supabase/tests/rd_ledger_facts_rls.sql       # SQL contracts; every case rolls back
 ```
 
-`dart_test.yaml` runs one test file at a time, because the integration suites share one Supabase stack. The fast suite (450+ tests) shares nothing, so `--concurrency` runs its files side by side. The same commands are VS Code tasks (`.vscode/tasks.json`).
+`dart_test.yaml` runs one test file at a time, because the integration suites share one Supabase stack. The fast suite (630+ tests) shares nothing, so `--concurrency` runs its files side by side. The same commands are VS Code tasks (`.vscode/tasks.json`).
 
 ---
 

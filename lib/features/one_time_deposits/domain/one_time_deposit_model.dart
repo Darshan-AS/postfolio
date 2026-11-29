@@ -76,7 +76,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     customerId: t.common.loading,
     customerName: t.common.loading,
     schemeType: OneTimeSchemeType.timeDeposit,
-    startDate: DateTime.now(),
+    startDate: DateTime(2026, 1, 1),
   );
 
   // --- Domain Validation Rules ---

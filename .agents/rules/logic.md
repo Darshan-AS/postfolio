@@ -14,10 +14,11 @@
 - Use native **Records**, **Pattern Matching**, and **Sealed Classes** for error handling.
 - Prohibited: Heavy functional packages like `dartz`.
 
-## 3. Business Logic
+## 4. Business Logic & Determinism
 - **Pure Functions**: Keep logic in pure functions inside Notifiers or separate domain classes.
+- **Explicit Clock Inputs**: Pass `DateTime` (`now` / `asOf`) into time-dependent domain methods (`*At(now)`). Never call `DateTime.now()` inside `lib/features/**/domain/` (`test/core/architecture_invariants_test.dart` enforces this).
 - **Error Handling**: Controllers should return typed `Result<Success, Error>` records instead of throwing exceptions.
 - **Validation**: Use factory constructors on Freezed models for validation (e.g., `Model.create()`).
 
-## 4. Hooks
+## 5. Hooks
 - Use `flutter_hooks` to extract complex screen logic (e.g., form validation) from the UI layer.

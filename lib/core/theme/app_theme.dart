@@ -16,7 +16,7 @@ import 'package:skeletonizer/skeletonizer.dart'
 class AppTheme {
   AppTheme._();
 
-  static const Color _seedColor = Color(0xFF1A56DB);
+  static const Color seedColor = Color(0xFF1A56DB);
 
   /// The brand palette, used where the device offers no dynamic colours (web, desktop, iOS,
   /// Android 11 and older) and as the base of the accessible themes.
@@ -26,7 +26,7 @@ class AppTheme {
   static ColorScheme _brandScheme(Brightness brightness) =>
       ColorScheme.fromSeed(
         brightness: brightness,
-        seedColor: _seedColor,
+        seedColor: seedColor,
         dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
       );
 

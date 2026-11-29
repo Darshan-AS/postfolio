@@ -34,14 +34,16 @@ Before building, ensure the codebase is healthy.
 - **Step 1**: Run `flutter analyze` to catch lints.
 - **Step 2**: Run `flutter test` to ensure no regressions.
 - **Step 3**: Verify [Release Checklist](./references/release-checklist.md).
-- **Step 4 (before the release PR merges)**: Run the builds the release workflow runs, locally: `flutter build apk --flavor prod --release` and `flutter build web --wasm`. CI does not build Android, so a release-only failure (R8, signing, Gradle) otherwise first appears after the tag is pushed and needs a second PR. The v2.4.0+23 tag run failed this way.
-- **Step 5 (when `supabase/migrations/` changed since the last tag)**: the database goes first. Take a backup, run `supabase db push`, and only then tag. Pushing the tag deploys the web build immediately, and a client that calls an RPC the database does not have yet fails in production. See "Release order when a migration is included" in `docs/setup_guide.md`.
+- **Step 4 (before the release PR merges)**: Run the builds the release workflow runs, locally: `flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json` and `flutter build web --wasm`. CI does not build Android, so a release-only failure (R8, signing, Gradle) otherwise first appears after the tag is pushed and needs a second PR. The v2.4.0+23 tag run failed this way.
+- **Step 5 (when `supabase/migrations/` changed since the last tag)**: the database goes first. Take a backup (schema + data), run `supabase db push`, and only then tag. Pushing the tag can trigger live deploys immediately, and a client that calls an RPC or column the database does not have yet fails in production. See "Release order when a migration is included" in `docs/setup_guide.md`.
+- **Step 6 (CI Promotion Gate)**: Merge/push the release commit to `main` and wait for `CI Quality & Database Contract Gate` (`.github/workflows/ci.yml`) to pass on that exact commit SHA before pushing the `v*` tag. `.github/workflows/release.yml` enforces this promotion gate and rejects tags whose commit has no green `main` CI run.
 
 ### 3. Build & Finalize
-- **Android**: Trigger via tag (e.g., `git tag v1.3.3+13 && git push origin v1.3.3+13`) or manual dispatch.
-- **Distribution**: Artifacts are automatically uploaded to **Firebase App Distribution** (for testers) and **GitHub Releases**.
-- **Web**: Automatically deployed to **Firebase Hosting**.
-- **Finalize**: The release entry already exists from Step 7 of "Prepare Release". After the tag run, only tick the open items and note anything that went differently (a failed run, a moved tag). That docs-only follow-up may be pushed directly to `main` with `[skip ci]`.
+- **Android**: Trigger `.github/workflows/release.yml` via tag (e.g., `git tag v3.0.0+24 && git push origin v3.0.0+24`) or manual dispatch.
+- **Distribution**: Signed `.aab` + R8 `mapping.txt` + exported `whatsnew/whatsnew-en-US` are automatically uploaded to **Google Play Store** (`PLAY_STORE_TRACK` variable, defaulting to `alpha` closed testing), and split APKs are published to **GitHub Releases**.
+- **Web**: Deployed to **Firebase Hosting** unless repository variable `SKIP_WEB_DEPLOY=true` is set.
+- **Play Store Listing Sync (Separate & Sequential)**: Keep `.github/workflows/sync-store-listing.yml` separate from `release.yml`. Run it manually **only after** `release.yml` finishes (never concurrently, to avoid Play Developer API edit collisions) and only when store descriptions or screenshots changed. If Play Console review is already pending, re-run with `changes_not_sent_for_review=true` to save as a draft.
+- **Finalize**: The release entry already exists from Step 7 of "Prepare Release". After the tag run (and optional store listing sync), only tick the open items and note anything that went differently (a failed run, a moved tag). That docs-only follow-up may be pushed directly to `main` with `[skip ci]`.
 
 ## Resources
 - [Release Checklist](./references/release-checklist.md): Comprehensive manual checks.

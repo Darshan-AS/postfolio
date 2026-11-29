@@ -1,6 +1,6 @@
 # Play Store Assets Checklist
 
-All Google Play Store assets are tracked here and generated deterministically from the real M3 Expressive UI using bundled `Roboto` v3.016 fonts (`tool/store_screenshots/fonts/`) for identical macOS and Linux CI rendering.
+All Google Play Store assets are tracked here and generated deterministically from the real M3 Expressive UI using the app's bundled `Roboto Flex` variable font (`assets/fonts/RobotoFlex-Variable.ttf`) with bundled `Roboto` v3.016 (`tool/store_screenshots/fonts/`) fallback for identical macOS and Linux CI rendering.
 
 ## 🖼️ Store Graphics (`18` PNGs total)
 - [x] **App Icon**: `docs/store_assets/icon_512.png` (512 × 512 px PNG).
@@ -39,7 +39,7 @@ Or run the VS Code task **`Store: regenerate Play Store screenshots`**.
 Source files:
 - [`tool/store_screenshots/generate_store_screenshots_test.dart`](../../tool/store_screenshots/generate_store_screenshots_test.dart) — slide definitions & deterministic fixture overrides
 - [`tool/store_screenshots/marketing_frame.dart`](../../tool/store_screenshots/marketing_frame.dart) — continuous wave backdrop, headlines, extruded 3D Pixel 11 Pro / Pixel Tablet bezels, and `FeatureGraphicBanner`
-- [`tool/store_screenshots/screenshot_fonts.dart`](../../tool/store_screenshots/screenshot_fonts.dart) — bundled `Roboto` v3.016 (`tool/store_screenshots/fonts/`) + SDK `MaterialIcons` loader
+- [`tool/store_screenshots/screenshot_fonts.dart`](../../tool/store_screenshots/screenshot_fonts.dart) — `Roboto Flex` (`assets/fonts/RobotoFlex-Variable.ttf`) + bundled `Roboto` v3.016 fallback (`tool/store_screenshots/fonts/`) + SDK `MaterialIcons` loader
 - [`tool/store_screenshots/opaque_png.dart`](../../tool/store_screenshots/opaque_png.dart) — 24-bit opaque RGB PNG encoder & panoramic horizontal slicer (Play Console compliant)
 
 ## 📝 Metadata & Play Store Sync

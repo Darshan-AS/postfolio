@@ -138,19 +138,17 @@ Because Google Play re-signs your `.aab` with its own **Play App Signing key**, 
    - Click **Apply → Invite user → Send invite** (service accounts accept automatically).
 4. **Add GitHub Secret & Optional Variables:**
    - Secret **`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`**: paste the full JSON contents of the downloaded key file.
-   - *(Optional)* Repository Variable **`PLAY_STORE_TRACK`**: defaults to `internal`. Change to `alpha` (Closed Testing) or `production` whenever you graduate tracks.
+   - *(Optional)* Repository Variable **`PLAY_STORE_TRACK`**: defaults to `alpha` (Closed Testing). Change to `internal` or `production` whenever you graduate tracks.
    - *(Optional)* Repository Variable **`PLAY_STORE_RELEASE_STATUS`**: defaults to `completed`. If Play Console rejects an API upload while the app is still in *Draft* state before its first review, temporarily set this variable to `draft`, then remove it once published.
 
-Once configured, pushing a release tag (`v2.4.1+24`, etc.) automatically builds the `.aab` with R8 mapping and native debug symbols and uploads it to your configured Play Store track.
+Once configured, pushing a release tag (`v3.0.0+24`, etc.) after a green `main` CI run automatically builds the `.aab` with R8 mapping and native debug symbols, exports plain-text Play Store "What's new" notes (`whatsnew/whatsnew-en-US`) from `lib/features/whats_new/data/changelog_entries.dart` via `tool/export_play_whatsnew.dart`, and uploads everything to your configured Play Store track.
 
 ### Syncing Store Listing Metadata & Screenshots (`Fastlane supply`)
 Store descriptions (`android/fastlane/metadata/android/en-US/*.txt`) and screenshots (`docs/store_assets/`) are synced separately from binary releases via **Actions → Sync Google Play Store Listing** (`.github/workflows/sync-store-listing.yml`):
 1. Ensure **`Manage store presence`** is enabled on `github-play-deployer` in Play Console.
-2. Run the workflow with **`validate_only: true`** first to perform a dry-run check against the Play Developer API.
-3. Re-run with **`validate_only: false`** to upload and submit the updated store listing.
-
-> [!TIP]
-> Once all testers have moved to Play Store, you can remove the `Upload to Firebase App Distribution` step from `.github/workflows/release.yml` and retire the `FIREBASE_ANDROID_APP_ID` secret.
+2. Always run `sync-store-listing.yml` **sequentially after** `release.yml` finishes (never concurrently, to avoid Play Developer API edit collisions).
+3. Run the workflow with **`validate_only: true`** first to perform a dry-run check against the Play Developer API.
+4. Re-run with **`validate_only: false`** to upload and submit the updated store listing. If Play Console rejects automatic review submission while another review is pending, re-run with **`changes_not_sent_for_review: true`** to save the changes as a draft in Play Console.
 
 ---
 

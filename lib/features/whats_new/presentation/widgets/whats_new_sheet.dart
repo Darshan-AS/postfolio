@@ -16,6 +16,8 @@ import 'package:postfolio/i18n/strings.g.dart';
 class WhatsNewSheet extends StatelessWidget {
   const WhatsNewSheet({super.key, required this.entries});
 
+  static const double _maxHeightFraction = 0.78;
+
   final List<ChangelogEntry> entries;
 
   static Future<void> show(
@@ -34,7 +36,7 @@ class WhatsNewSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final emphasized = AppTypography.emphasizedOf(context);
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
+    final maxHeight = MediaQuery.sizeOf(context).height * _maxHeightFraction;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -113,7 +115,9 @@ class WhatsNewSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Padding(
-                                      padding: const EdgeInsets.only(top: 2),
+                                      padding: const EdgeInsets.only(
+                                        top: AppDimensions.paddingXxs,
+                                      ),
                                       child: AppIcon(
                                         HugeIcons.strokeRoundedSparkles,
                                         size: AppDimensions.iconSm,

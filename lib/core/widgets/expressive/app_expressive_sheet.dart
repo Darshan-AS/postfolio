@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsHitTestBehavior;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 
 /// A spring-driven modal bottom sheet route (ported from BunPod's
 /// `ExpressiveSheetRoute`), using Material 3 Expressive spatial springs with
@@ -46,10 +47,10 @@ class AppExpressiveSheetRoute<T> extends PopupRoute<T> {
   final String? barrierLabel;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 500);
+  Duration get transitionDuration => AppMotion.spatialDuration;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 350);
+  Duration get reverseTransitionDuration => AppMotion.spatialFastDuration;
 
   @override
   Animation<double>? get animation => switch (super.animation) {
@@ -184,7 +185,7 @@ class AppExpressiveSheetRoute<T> extends PopupRoute<T> {
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        duration: const Duration(milliseconds: 100),
+        duration: AppMotion.keyboardInsetDuration,
         curve: Curves.decelerate,
         child: Align(
           alignment: Alignment.bottomCenter,

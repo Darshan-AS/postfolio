@@ -1,0 +1,257 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Static architectural & design-system guardrails codified in `.agents/rules/`.
+///
+/// Mirrors `test/core/expressive_import_boundary_test.dart` so key invariants
+/// fail fast in CI instead of regressing silently across screens and models.
+void main() {
+  Iterable<File> handWrittenDartFiles(String root) sync* {
+    final dir = Directory(root);
+    if (!dir.existsSync()) return;
+    for (final entity in dir.listSync(recursive: true)) {
+      if (entity is! File) continue;
+      final path = entity.path.replaceAll(r'\', '/');
+      if (!path.endsWith('.dart')) continue;
+      if (path.endsWith('.g.dart') || path.endsWith('.freezed.dart')) continue;
+      yield entity;
+    }
+  }
+
+  bool isCommentLine(String line) {
+    final trimmed = line.trimLeft();
+    return trimmed.startsWith('//') ||
+        trimmed.startsWith('/*') ||
+        trimmed.startsWith('*');
+  }
+
+  test('feature domain and data layers respect DDD import boundaries', () {
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      final isDomain = path.contains('/domain/');
+      final isData = path.contains('/data/');
+      if (!isDomain && !isData) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i].trim();
+        if (!line.startsWith('import ') && !line.startsWith('export ')) {
+          continue;
+        }
+        if (isDomain &&
+            (line.contains('/data/') || line.contains('/presentation/'))) {
+          offenders.add('$path:${i + 1}: $line');
+        } else if (isData && line.contains('/presentation/')) {
+          offenders.add('$path:${i + 1}: $line');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'domain/ must never import data/ or presentation/, and data/ must '
+          'never import presentation/ (.agents/rules/architecture.md §1).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test('only lib/core/widgets/common/app_icon.dart constructs HugeIcon(', () {
+    const allowedPath = 'lib/core/widgets/common/app_icon.dart';
+    final offenders = <String>[];
+    var wrapperUsesIt = false;
+
+    for (final file in handWrittenDartFiles('lib')) {
+      final path = file.path.replaceAll(r'\', '/');
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line) || !line.contains('HugeIcon(')) continue;
+        if (path == allowedPath) {
+          wrapperUsesIt = true;
+        } else {
+          offenders.add('$path:${i + 1}: ${line.trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Use AppIcon ($allowedPath) instead of constructing HugeIcon(...) '
+          'directly (.agents/rules/ui.md §3).',
+    );
+    expect(wrapperUsesIt, isTrue);
+  });
+
+  test('feature domain files never call DateTime.now()', () {
+    final offenders = <String>[];
+    var checkedDomainFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (!path.contains('/domain/')) continue;
+      checkedDomainFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line) || !line.contains('DateTime.now(')) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Pass an explicit DateTime (now / asOf) from currentDateProvider / '
+          'clockProvider instead of calling DateTime.now() in domain/ '
+          '(.agents/rules/architecture.md §1 & logic.md §4).',
+    );
+    expect(checkedDomainFiles, greaterThan(0));
+  });
+
+  test('UI code does not override fontWeight directly on RobotoFlex styles', () {
+    // Excluded: `app_typography.dart` defines the theme roles; `launch_failure_app.dart`
+    // uses the system fallback font when fonts fail to load; `app_friendly_error_view.dart`
+    // pairs `fontWeight` with explicit `FontVariation('wght', ...)` in its error boundary.
+    const allowedPaths = {
+      'lib/core/theme/app_typography.dart',
+      'lib/core/bootstrap/launch_failure_app.dart',
+      'lib/core/widgets/feedback/app_friendly_error_view.dart',
+    };
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (allowedPaths.contains(path)) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line) || !line.contains('fontWeight:')) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'RobotoFlex binds explicit FontVariation(wght) per role, so '
+          '.copyWith(fontWeight: ...) is silently ignored. Use '
+          'AppTypography.emphasizedOf(context) instead (.agents/rules/ui.md §3).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test('feature UI contains no hardcoded Text(...) string literals', () {
+    final textLiteral = RegExp(r'''\bText\(\s*(['"])([^'"]{2,})\1''');
+    const allowedSymbols = {'*', '•', '·', '-', '/', ':', '₹', '%', '?', '—'};
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      checkedFiles++;
+      final content = file.readAsStringSync();
+      for (final match in textLiteral.allMatches(content)) {
+        final value = match.group(2)!;
+        if (value.contains(r'$') || allowedSymbols.contains(value.trim())) {
+          continue;
+        }
+        final line =
+            '\n'.allMatches(content.substring(0, match.start)).length + 1;
+        offenders.add(
+          '$path:$line: Text(${match.group(1)}$value${match.group(1)})',
+        );
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'All user-facing strings in lib/features/ must be localized via Slang '
+          '(`t.*`) (.agents/rules/ui.md §3).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test(
+    'feature UI uses design tokens instead of raw numeric EdgeInsets/SizedBox/BorderRadius',
+    () {
+      final rawNumericSpacing = RegExp(
+        r'(?:EdgeInsets\.\w+|SizedBox|BorderRadius\.circular)\([^)]*\b(?:[2-9]|[1-9][0-9]+)(?:\.\d+)?\b',
+      );
+      final offenders = <String>[];
+      var checkedFiles = 0;
+
+      for (final file in handWrittenDartFiles('lib/features')) {
+        final path = file.path.replaceAll(r'\', '/');
+        checkedFiles++;
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (isCommentLine(line)) continue;
+          if (!rawNumericSpacing.hasMatch(line)) continue;
+          if (line.contains('AppDimensions') ||
+              line.contains('AppShapes') ||
+              line.contains('AppSpacings')) {
+            continue;
+          }
+          offenders.add('$path:${i + 1}: ${line.trim()}');
+        }
+      }
+
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'Use AppDimensions, AppSpacings, or AppShapes tokens instead of raw '
+            'numeric spacing/radii in lib/features/ (.agents/rules/ui.md §3).',
+      );
+      expect(checkedFiles, greaterThan(0));
+    },
+  );
+
+  test('feature UI uses App* wrappers instead of bypassed Material primitives', () {
+    final bypassedPrimitive = RegExp(
+      r'\b(?:Card|ListTile|ExpansionTile|Divider|showDialog|showModalBottomSheet|AlertDialog|MenuAnchor|PopupMenuButton)\(',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      checkedFiles++;
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!bypassedPrimitive.hasMatch(line)) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Use AppGroup/AppGroupTile, AppDialogs, AppAdaptiveSheet, and AppMenu '
+          'instead of raw Material primitives in lib/features/ '
+          '(.agents/rules/ui.md §3–§5).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+}
