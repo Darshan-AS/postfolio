@@ -862,15 +862,15 @@ void main() {
         await pumpScreen(tester, env.container, const ProfileEditScreen());
 
         await tester.enterText(
-          find.widgetWithText(TextFormField, '9876543210'),
-          'call 9876543210',
+          find.widgetWithText(TextFormField, '98765 43210'),
+          '123',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'ABCDE1234F'),
           'BADPAN',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, '123456789012'),
+          find.widgetWithText(TextFormField, '1234 5678 9012'),
           '12345',
         );
         await tester.pumpAndSettle();
@@ -884,7 +884,7 @@ void main() {
 
         // Fix inputs and clear DOB date via suffix clear icon.
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'call 9876543210'),
+          find.widgetWithText(TextFormField, '123'),
           '9876543210',
         );
         await tester.enterText(
@@ -892,7 +892,7 @@ void main() {
           'ABCDE1234F',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, '12345'),
+          find.widgetWithText(TextFormField, '1234 5'),
           '123456789012',
         );
         await tester.drag(

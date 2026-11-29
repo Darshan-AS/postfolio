@@ -14,6 +14,7 @@ import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:uuid/uuid.dart';
@@ -321,6 +322,10 @@ Widget _buildNameField({
       size: AppDimensions.iconMd,
     ),
     isRequired: true,
+    autocorrect: false,
+    keyboardType: TextInputType.name,
+    textCapitalization: TextCapitalization.words,
+    inputFormatters: NameInputFormatters.list,
     validator: Nominee.validateName,
     textInputAction: TextInputAction.next,
     onChanged: (_) => onChanged(),
@@ -396,7 +401,9 @@ Widget _buildPercentageField({
           )
         : null,
     isRequired: true,
+    autocorrect: false,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: const [MaxNumericInputFormatter(max: 100, maxDecimals: 2)],
     validator: (val) => Nominee.validatePercentage(double.tryParse(val ?? '')),
     textInputAction: TextInputAction.done,
     onChanged: (_) => onChanged(),

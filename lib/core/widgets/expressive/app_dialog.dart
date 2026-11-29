@@ -17,6 +17,7 @@ abstract final class AppDialog {
     Widget? icon,
     bool barrierDismissible = true,
   }) {
+    FocusManager.instance.primaryFocus?.unfocus();
     return M3EDialog.show<T>(
       context,
       barrierDismissible: barrierDismissible,

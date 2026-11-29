@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -91,7 +92,11 @@ ProfileFormState useProfileForm(
   final formKey = useMemoized(() => GlobalKey<FormState>());
   final nameController = useTextEditingController(text: initialProfile.name);
   final emailController = useTextEditingController(text: initialProfile.email);
-  final phoneController = useTextEditingController(text: initialProfile.phone);
+  final phoneController = useTextEditingController(
+    text: initialProfile.phone != null
+        ? IndianPhoneInputFormatter.formatDigits(initialProfile.phone!)
+        : '',
+  );
   final addressController = useTextEditingController(
     text: initialProfile.address,
   );
@@ -130,7 +135,9 @@ ProfileFormState useProfileForm(
     text: initialProfile.panNumber,
   );
   final aadhaarController = useTextEditingController(
-    text: initialProfile.aadhaarNumber,
+    text: initialProfile.aadhaarNumber != null
+        ? AadhaarInputFormatter.formatDigits(initialProfile.aadhaarNumber!)
+        : '',
   );
   final commissionSbController = useTextEditingController(
     text: initialProfile.commissionSbAccount,
@@ -181,6 +188,7 @@ ProfileFormState useProfileForm(
     required DateTime firstDate,
     required DateTime lastDate,
   }) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final today = ref.read(currentDateProvider);
     final initial = state.value ?? today;
     final clampedInitial = initial.isBefore(firstDate)
@@ -221,7 +229,7 @@ ProfileFormState useProfileForm(
     final includeSas = selectedAgencyTypes.value.contains(AgencyType.sas);
     final updated = initialProfile.copyWith(
       name: nameController.text,
-      phone: phoneController.text,
+      phone: phoneController.text.replaceAll(RegExp(r'\s+'), ''),
       address: addressController.text,
       dateOfBirth: dobDate.value,
       agencyTypes: AgencyType.values

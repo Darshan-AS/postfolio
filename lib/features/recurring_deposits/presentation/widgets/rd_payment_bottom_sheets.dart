@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
@@ -20,6 +19,7 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
@@ -233,7 +233,10 @@ class _PaymentForm extends HookConsumerWidget {
 
     final Widget body;
     if (draft.facts.hasValue) {
-      body = _FormBody(draft: draft);
+      body = _FormBody(
+        draft: draft,
+        onSubmit: draft.canSubmit && !draft.isSubmitting ? handleSubmit : null,
+      );
     } else if (draft.facts.hasError) {
       body = ErrorStateView(
         message: draft.facts.error.toString(),
@@ -267,6 +270,7 @@ class _PaymentForm extends HookConsumerWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.pageMargin,
                 vertical: AppDimensions.paddingSm,
@@ -306,9 +310,10 @@ class _PaymentForm extends HookConsumerWidget {
 }
 
 class _FormBody extends StatelessWidget {
-  const _FormBody({required this.draft});
+  const _FormBody({required this.draft, this.onSubmit});
 
   final PaymentDraftState draft;
+  final VoidCallback? onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -333,10 +338,11 @@ class _FormBody extends StatelessWidget {
           controller: draft.amountController,
           autofocus: !draft.hasInitialPrefill,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          inputFormatters: const [
+            MaxNumericInputFormatter(max: 9999999999.99, maxDecimals: 2),
           ],
           textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => onSubmit?.call(),
           style: amountStyle,
           decoration:
               AppInputDecoration.m3(
@@ -438,6 +444,7 @@ class _PaidDateTile extends StatelessWidget {
         : (current.isAfter(draft.lastDate) ? draft.lastDate : current);
 
     Future<void> pick() async {
+      FocusManager.instance.primaryFocus?.unfocus();
       final selected = await showDatePicker(
         context: context,
         initialDate: initial,

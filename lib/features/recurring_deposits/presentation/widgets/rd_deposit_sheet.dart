@@ -164,6 +164,7 @@ class _DepositForm extends HookConsumerWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.pageMargin,
                 vertical: AppDimensions.paddingSm,
@@ -424,6 +425,7 @@ class _DepositDateTile extends StatelessWidget {
         : (current.isAfter(draft.lastDate) ? draft.lastDate : current);
 
     Future<void> pick() async {
+      FocusManager.instance.primaryFocus?.unfocus();
       final selected = await showDatePicker(
         context: context,
         initialDate: initial,

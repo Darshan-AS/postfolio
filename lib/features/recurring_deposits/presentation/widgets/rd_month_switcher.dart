@@ -43,6 +43,7 @@ class RDMonthSwitcher extends StatelessWidget {
   });
 
   Future<void> _pickMonth(BuildContext context) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: selectedMonth,

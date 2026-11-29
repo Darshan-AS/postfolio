@@ -109,6 +109,7 @@ class AppGroupListView extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     this.bottomPadding = AppDimensions.listBottomPaddingFAB,
+    this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.onDrag,
   });
 
   final int itemCount;
@@ -119,10 +120,12 @@ class AppGroupListView extends StatelessWidget {
   )
   itemBuilder;
   final double bottomPadding;
+  final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      keyboardDismissBehavior: keyboardDismissBehavior,
       padding: EdgeInsets.fromLTRB(
         AppDimensions.pageMargin,
         0,

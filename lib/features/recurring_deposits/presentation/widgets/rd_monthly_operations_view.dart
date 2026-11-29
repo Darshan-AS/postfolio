@@ -43,6 +43,7 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
     return AppRefreshIndicator(
       onRefresh: onRefresh,
       child: const CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverToBoxAdapter(child: RDHubHeader()),
           PinnedHeaderSliver(child: RDHubToolbar()),

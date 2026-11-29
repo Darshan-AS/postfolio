@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -12,7 +12,9 @@ import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
+import 'package:postfolio/core/widgets/forms/app_clipboard_suggestion.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -85,6 +87,11 @@ class _CustomerForm extends HookConsumerWidget {
         ? '${t.customers.fields.cif}: ${editCustomer.cifNumber!.trim()}'
         : editCustomer.phone?.toPhoneFormat();
 
+    final cifFocusNode = useFocusNode();
+    final aadhaarFocusNode = useFocusNode();
+    final panFocusNode = useFocusNode();
+    final sbFocusNode = useFocusNode();
+
     return UnsavedChangesPopScope(
       isDirty: isDirty && !state.isSaving.value,
       child: Scaffold(
@@ -102,6 +109,7 @@ class _CustomerForm extends HookConsumerWidget {
           showUnsavedHint: state.isUpdating && isDirty,
           onSave: () => state.save(context),
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(
               AppDimensions.pageMargin,
               AppDimensions.paddingSm,
@@ -149,12 +157,16 @@ class _CustomerForm extends HookConsumerWidget {
                         cifNumberController: state.cifNumberController,
                         aadhaarNumberController: state.aadhaarNumberController,
                         panNumberController: state.panNumberController,
+                        cifFocusNode: cifFocusNode,
+                        aadhaarFocusNode: aadhaarFocusNode,
+                        panFocusNode: panFocusNode,
                       ),
                       AppSpacings.gapLg,
                       _buildSavingsBank(
                         savingsAccountNumberController:
                             state.savingsAccountNumberController,
                         nominees: state.nominees,
+                        sbFocusNode: sbFocusNode,
                       ),
                       AppSpacings.gapLg,
                       NomineesInputSection(
@@ -197,6 +209,10 @@ Widget _buildPersonalInfo({
           size: AppDimensions.iconMd,
         ),
         isRequired: true,
+        autocorrect: false,
+        keyboardType: TextInputType.name,
+        autofillHints: const [AutofillHints.name],
+        inputFormatters: NameInputFormatters.list,
         validator: Customer.validateName,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
@@ -209,6 +225,10 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedCall02,
           size: AppDimensions.iconMd,
         ),
+        prefixText: '+91 ',
+        autocorrect: false,
+        autofillHints: const [AutofillHints.telephoneNumberNational],
+        inputFormatters: const [IndianPhoneInputFormatter()],
         validator: Customer.validatePhone,
         keyboardType: TextInputType.phone,
         textInputAction: TextInputAction.next,
@@ -221,6 +241,8 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedMail01,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
+        autofillHints: const [AutofillHints.email],
         validator: Customer.validateEmail,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
@@ -240,6 +262,7 @@ Widget _buildPersonalInfo({
           HugeIcons.strokeRoundedHome01,
           size: AppDimensions.iconMd,
         ),
+        autofillHints: const [AutofillHints.fullStreetAddress],
         maxLines: AppConstants.addressMaxLines,
       ),
     ],
@@ -251,6 +274,9 @@ Widget _buildIdentityDocuments(
   required TextEditingController cifNumberController,
   required TextEditingController aadhaarNumberController,
   required TextEditingController panNumberController,
+  required FocusNode cifFocusNode,
+  required FocusNode aadhaarFocusNode,
+  required FocusNode panFocusNode,
 }) {
   final stacked = AppDimensions.isLargeText(context);
   return FormSection(
@@ -258,46 +284,82 @@ Widget _buildIdentityDocuments(
     children: [
       AppTextField(
         controller: cifNumberController,
+        focusNode: cifFocusNode,
         labelText: t.customers.fields.cif,
         prefixIcon: const AppIcon(
           HugeIcons.strokeRoundedTicket01,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
         validator: Customer.validateCif,
         textInputAction: TextInputAction.next,
       ),
+      AppClipboardSuggestion(
+        focusNode: cifFocusNode,
+        controller: cifNumberController,
+        predicate: (text) => RegExp(r'^[A-Za-z0-9]{6,20}$').hasMatch(text),
+        onApply: (val) => cifNumberController.text = val,
+      ),
       AppSpacings.gapLg,
       AppFormRow(
-        left: AppTextField(
-          controller: aadhaarNumberController,
-          labelText: t.customers.fields.aadhaarNumber,
-          prefixIcon: stacked
-              ? const AppIcon(
-                  HugeIcons.strokeRoundedId,
-                  size: AppDimensions.iconMd,
-                )
-              : null,
-          validator: Customer.validateAadhaar,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(AppConstants.aadhaarLength),
+        left: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              controller: aadhaarNumberController,
+              focusNode: aadhaarFocusNode,
+              labelText: t.customers.fields.aadhaarNumber,
+              prefixIcon: stacked
+                  ? const AppIcon(
+                      HugeIcons.strokeRoundedId,
+                      size: AppDimensions.iconMd,
+                    )
+                  : null,
+              autocorrect: false,
+              validator: Customer.validateAadhaar,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [AadhaarInputFormatter()],
+              textInputAction: TextInputAction.next,
+            ),
+            AppClipboardSuggestion(
+              focusNode: aadhaarFocusNode,
+              controller: aadhaarNumberController,
+              predicate: (text) =>
+                  text.replaceAll(RegExp(r'\D'), '').length ==
+                  AppConstants.aadhaarLength,
+              transform: AadhaarInputFormatter.formatDigits,
+              onApply: (val) => aadhaarNumberController.text = val,
+            ),
           ],
-          textInputAction: TextInputAction.next,
         ),
-        right: AppTextField(
-          controller: panNumberController,
-          labelText: t.customers.fields.panNumber,
-          prefixIcon: stacked
-              ? const AppIcon(
-                  HugeIcons.strokeRoundedCreditCard,
-                  size: AppDimensions.iconMd,
-                )
-              : null,
-          validator: Customer.validatePan,
-          textCapitalization: TextCapitalization.characters,
-          inputFormatters: const [UpperCaseTextFormatter()],
-          textInputAction: TextInputAction.next,
+        right: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              controller: panNumberController,
+              focusNode: panFocusNode,
+              labelText: t.customers.fields.panNumber,
+              prefixIcon: stacked
+                  ? const AppIcon(
+                      HugeIcons.strokeRoundedCreditCard,
+                      size: AppDimensions.iconMd,
+                    )
+                  : null,
+              autocorrect: false,
+              validator: Customer.validatePan,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: PanInputFormatters.list,
+              textInputAction: TextInputAction.next,
+            ),
+            AppClipboardSuggestion(
+              focusNode: panFocusNode,
+              controller: panNumberController,
+              predicate: (text) =>
+                  RegExp(r'^[A-Za-z]{5}[0-9]{4}[A-Za-z]$').hasMatch(text),
+              transform: (text) => text.toUpperCase(),
+              onApply: (val) => panNumberController.text = val,
+            ),
+          ],
         ),
       ),
     ],
@@ -307,20 +369,29 @@ Widget _buildIdentityDocuments(
 Widget _buildSavingsBank({
   required TextEditingController savingsAccountNumberController,
   required ValueNotifier<List<Nominee>> nominees,
+  required FocusNode sbFocusNode,
 }) {
   return FormSection(
     title: t.customers.sections.savingsBank,
     children: [
       AppTextField(
         controller: savingsAccountNumberController,
+        focusNode: sbFocusNode,
         labelText: t.customers.fields.sbAccountNumber,
         prefixIcon: const AppIcon(
           HugeIcons.strokeRoundedBank,
           size: AppDimensions.iconMd,
         ),
+        autocorrect: false,
         validator: (val) =>
             Customer.validateSavingsAccount(val, nominees.value),
         textInputAction: TextInputAction.next,
+      ),
+      AppClipboardSuggestion(
+        focusNode: sbFocusNode,
+        controller: savingsAccountNumberController,
+        predicate: (text) => RegExp(r'^[0-9]{8,20}$').hasMatch(text),
+        onApply: (val) => savingsAccountNumberController.text = val,
       ),
     ],
   );

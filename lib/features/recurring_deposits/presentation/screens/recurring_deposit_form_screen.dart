@@ -21,7 +21,9 @@ import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
+import 'package:postfolio/core/widgets/forms/app_clipboard_suggestion.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
@@ -117,6 +119,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
           (editDeposit?.initialPaidInstallments ?? 0) > 0 ||
           (editDeposit?.openingReceivable ?? 0) > 0,
     );
+    final accountNoFocusNode = useFocusNode();
     final scheme = Theme.of(context).colorScheme;
 
     return UnsavedChangesPopScope(
@@ -138,6 +141,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
           child: Form(
             key: state.formKey,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.pageMargin,
                 AppDimensions.paddingSm,
@@ -177,6 +181,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
                         selectedCustomerId: state.selectedCustomerId,
                         serialNoController: state.serialNoController,
                         accountNoController: state.accountNoController,
+                        accountNoFocusNode: accountNoFocusNode,
                         selectedStatus: state.selectedStatus,
                       ),
                       AppSpacings.gapLg,
@@ -239,6 +244,7 @@ Widget _buildAccountInformation(
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController serialNoController,
   required TextEditingController accountNoController,
+  required FocusNode accountNoFocusNode,
   required ValueNotifier<DepositStatus> selectedStatus,
 }) {
   final stacked = AppDimensions.isLargeText(context);
@@ -262,19 +268,33 @@ Widget _buildAccountInformation(
                   size: AppDimensions.iconMd,
                 )
               : null,
+          autocorrect: false,
           textInputAction: TextInputAction.next,
         ),
-        right: AppTextField(
-          controller: accountNoController,
-          labelText: t.recurringDeposits.fields.accountNo,
-          prefixIcon: stacked
-              ? const AppIcon(
-                  HugeIcons.strokeRoundedTicket01,
-                  size: AppDimensions.iconMd,
-                )
-              : null,
-          validator: RecurringDeposit.validateAccountNo,
-          textInputAction: TextInputAction.next,
+        right: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              controller: accountNoController,
+              focusNode: accountNoFocusNode,
+              labelText: t.recurringDeposits.fields.accountNo,
+              prefixIcon: stacked
+                  ? const AppIcon(
+                      HugeIcons.strokeRoundedTicket01,
+                      size: AppDimensions.iconMd,
+                    )
+                  : null,
+              autocorrect: false,
+              validator: RecurringDeposit.validateAccountNo,
+              textInputAction: TextInputAction.next,
+            ),
+            AppClipboardSuggestion(
+              focusNode: accountNoFocusNode,
+              controller: accountNoController,
+              predicate: (text) => RegExp(r'^[0-9]{8,20}$').hasMatch(text),
+              onApply: (val) => accountNoController.text = val,
+            ),
+          ],
         ),
       ),
       AppSpacings.gapLg,
@@ -400,7 +420,15 @@ Widget _buildInvestmentDetails(
                 HugeIcons.strokeRoundedCheckmarkCircle02,
                 size: AppDimensions.iconMd,
               ),
+              autocorrect: false,
               keyboardType: TextInputType.number,
+              inputFormatters: [
+                MaxNumericInputFormatter(
+                  max: (selectedTermYears.value * 12 + selectedTermMonths.value)
+                      .toDouble(),
+                  maxDecimals: 0,
+                ),
+              ],
               validator: (val) =>
                   RecurringDeposit.validateInitialPaidInstallments(
                     val,
@@ -493,7 +521,11 @@ Widget _buildInvestmentDetails(
                 )
               : null,
           isRequired: true,
+          autocorrect: false,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: const [
+            MaxNumericInputFormatter(max: 50, maxDecimals: 2),
+          ],
           validator: (val) => RecurringDeposit.validateInterestRate(
             double.tryParse(val ?? ''),
             t.recurringDeposits.fields.interestRate,

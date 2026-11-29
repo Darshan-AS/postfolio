@@ -17,6 +17,7 @@ abstract final class AppAdaptiveSheet {
     required WidgetBuilder builder,
     bool isDismissible = true,
   }) {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (isCompact(context)) {
       return showModalBottomSheet<T>(
         context: context,
