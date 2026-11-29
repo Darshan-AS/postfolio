@@ -10,7 +10,7 @@ part 'app_preferences_provider.g.dart';
 sealed class AppPreferences with _$AppPreferences {
   const factory AppPreferences({
     @Default(true) bool useDynamicColor,
-    @Default(AppStartTab.customers) AppStartTab startTab,
+    @Default(AppStartTab.dashboard) AppStartTab startTab,
     @Default(true) bool hapticsEnabled,
     @Default(false) bool maskSensitiveIds,
   }) = _AppPreferences;

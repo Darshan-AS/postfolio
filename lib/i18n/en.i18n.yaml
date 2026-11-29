@@ -232,14 +232,38 @@ customers:
 
 dashboard:
   overview: "Overview"
-  activeOtdsByScheme: "Active OTDs by Scheme"
-  depositsOverTime: "Deposits Over Time"
-  depositsForFY: "Deposits for FY ${start}-${end}"
+  rdPulse:
+    title: "${month} · RD Collection"
+    settledOf: "${settled} / ${total} settled"
+    percentSettled: "${percent}%"
+    openHub: "Monthly Hub"
+    inHand: "${amount} in hand"
+    overdue: "${count} overdue"
+    allSettled: "All installments settled"
+    noActiveRds: "No active RDs this month"
+  portfolio:
+    title: "Portfolio"
+    activeOtdBook: "Active OTD Book"
+    estMaturity: "${amount} est. maturity"
+    rdMonthlyBook: "RD Monthly Book"
+    perMonthSuffix: "/mo"
+    committedBook: "${amount} committed"
+  schemeMix:
+    title: "Scheme Allocation"
+    schemeCount: "${count} schemes"
+    activeOfTotal: "${active}/${total} active"
+    sharePercent: "${percent}%"
+  chart:
+    newBusiness: "New Business"
+    newBusinessForFy: "New Business · FY ${start}-${end}"
+    otd: "OTD"
+    rd: "RD"
+    vsPreviousFy: "${delta} vs ${fy}"
+    tapBarHint: "Tap a year bar to view monthly breakdown"
+    monthlyBreakdown: "Apr–Mar monthly breakdown"
   backToYears: "Back to Years"
   byAmount: "By Amount"
   byCount: "By Count"
-  all: "All"
-  includeRecurringDeposits: "Include RDs"
   noDataForFilter: "No data for selected filter"
   metrics:
     customers: "Customers"

@@ -38,7 +38,7 @@ void main() {
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'default_start_tab': 'customers'});
     prefs = await SharedPreferences.getInstance();
   });
 

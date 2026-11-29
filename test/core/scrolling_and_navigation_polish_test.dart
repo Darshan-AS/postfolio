@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/progressive_fade.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
-import 'package:postfolio/features/dashboard/presentation/controllers/dashboard_controller.dart';
-import 'package:postfolio/features/dashboard/presentation/widgets/dashboard_scheme_breakdown.dart';
 
 void main() {
   group('AppScrollBehavior', () {
@@ -164,37 +161,27 @@ void main() {
     });
   });
 
-  group('DashboardSchemeBreakdown horizontal edge fade', () {
+  group('HorizontalEdgeFade', () {
     testWidgets(
-      'wraps overflowing horizontal strip in ShaderMask and scrolls',
+      'wraps overflowing horizontal strip in ShaderMask and updates on scroll',
       (tester) async {
-        const metrics = DashboardMetrics(
-          activeCustomers: 10,
-          totalCustomers: 12,
-          activeOtds: 27,
-          totalOtds: 35,
-          activeRds: 5,
-          totalRds: 6,
-          activeOtdsByScheme: {
-            OneTimeSchemeType.timeDeposit: 12,
-            OneTimeSchemeType.monthlyIncomeScheme: 8,
-            OneTimeSchemeType.kisanVikasPatra: 3,
-            OneTimeSchemeType.nationalSavingsCertificate: 4,
-          },
-          totalOtdsByScheme: {
-            OneTimeSchemeType.timeDeposit: 15,
-            OneTimeSchemeType.monthlyIncomeScheme: 10,
-            OneTimeSchemeType.kisanVikasPatra: 4,
-            OneTimeSchemeType.nationalSavingsCertificate: 6,
-          },
-        );
-
         await tester.pumpWidget(
-          const MaterialApp(
+          MaterialApp(
             home: Scaffold(
               body: SizedBox(
-                width: 320,
-                child: DashboardSchemeBreakdown(metrics: metrics),
+                width: 240,
+                height: 60,
+                child: HorizontalEdgeFade(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 8; i++)
+                          SizedBox(width: 80, child: Text('Chip $i')),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -204,7 +191,7 @@ void main() {
 
         await tester.drag(
           find.byType(SingleChildScrollView),
-          const Offset(-120, 0),
+          const Offset(-160, 0),
         );
         await tester.pumpAndSettle();
         expect(find.byType(ShaderMask), findsOneWidget);

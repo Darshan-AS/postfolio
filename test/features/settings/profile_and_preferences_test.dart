@@ -147,7 +147,7 @@ void main() {
         final storage = StorageService(prefs);
 
         expect(storage.getUseDynamicColor(), isTrue);
-        expect(storage.getStartTab(), AppStartTab.customers);
+        expect(storage.getStartTab(), AppStartTab.dashboard);
         expect(storage.getHapticsEnabled(), isTrue);
         expect(storage.getMaskSensitiveIds(), isFalse);
 

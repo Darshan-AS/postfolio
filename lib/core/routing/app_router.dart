@@ -44,7 +44,7 @@ String _defaultStartLocation(Ref ref) {
   try {
     return ref.read(appPreferencesProvider).startTab.routeLocation;
   } catch (_) {
-    return AppRoutes.customers;
+    return AppRoutes.dashboard;
   }
 }
 

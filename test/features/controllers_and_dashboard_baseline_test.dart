@@ -404,6 +404,13 @@ void main() {
         expect(metrics.activeOtds, 2);
         expect(metrics.totalRds, 1);
         expect(metrics.activeRds, 0);
+        expect(metrics.activeOtdPrincipal, 350000.0);
+        expect(metrics.activeRdMonthlyInstallment, 0.0);
+        expect(metrics.schemeAllocations.map((s) => s.scheme).toList(), [
+          OneTimeSchemeType.timeDeposit,
+          OneTimeSchemeType.kisanVikasPatra,
+          OneTimeSchemeType.monthlyIncomeScheme,
+        ]);
         expect(
           metrics.activeOtdsByScheme[OneTimeSchemeType.kisanVikasPatra],
           1,
@@ -417,14 +424,26 @@ void main() {
           1,
         );
 
-        // Yearly series: FY 24-25 (₹1,00,000) and FY 25-26 (₹3,00,000 across Apr + Jun).
-        final yearly = c.read(dashboardChartSeriesProvider);
-        expect(yearly.map((p) => (p.id, p.label, p.amount, p.count)), [
+        // Yearly series defaults to OTD lump-sum principal: FY 24-25 (100k), FY 25-26 (300k).
+        final yearlyOtd = c.read(dashboardChartSeriesProvider);
+        expect(yearlyOtd.map((p) => (p.id, p.label, p.amount, p.count)), [
           (2024, 'FY 24-25', 100000.0, 1),
           (2025, 'FY 25-26', 300000.0, 2),
         ]);
 
-        // Drill down into FY 25-26 → 12 monthly buckets starting April 2025 through March 2026.
+        // Switching scope to RD tracks monthly installment inflow added per FY.
+        c
+            .read(dashboardChartScopeControllerProvider.notifier)
+            .setScope(DashboardChartScope.rd);
+        final yearlyRd = c.read(dashboardChartSeriesProvider);
+        expect(yearlyRd.map((p) => (p.id, p.label, p.amount, p.count)), [
+          (2019, 'FY 19-20', 2000.0, 1),
+        ]);
+
+        // Drill down into FY 25-26 OTDs → 12 monthly buckets starting April 2025 through March 2026.
+        c
+            .read(dashboardChartScopeControllerProvider.notifier)
+            .setScope(DashboardChartScope.otd);
         c.read(dashboardChartSelectedYearProvider.notifier).setYear(2025);
         final monthly = c.read(dashboardChartSeriesProvider);
         expect(monthly, hasLength(12));

@@ -144,7 +144,7 @@ Future<AppRouter> pumpSignedInApp(
   bool disableAnimations = false,
 }) async {
   await LocaleSettings.setLocale(AppLocale.en);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'default_start_tab': 'customers'});
   final prefs = await SharedPreferences.getInstance();
 
   final authRepo = FakeAuthRepository(

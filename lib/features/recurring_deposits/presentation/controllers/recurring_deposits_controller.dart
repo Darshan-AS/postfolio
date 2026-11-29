@@ -25,10 +25,11 @@ import 'package:postfolio/core/enums/maturity_urgency.dart';
 
 part 'recurring_deposits_controller.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 class RecurringListCriteria extends _$RecurringListCriteria {
   @override
   RDSearchCriteria build() {
+    ref.watch(activeSessionKeyProvider);
     final storage = ref.watch(storageServiceProvider);
     const defaults = RDSearchCriteria();
     return defaults.copyWith(
@@ -95,6 +96,19 @@ class RecurringListCriteria extends _$RecurringListCriteria {
     );
     ref.read(storageServiceProvider).setRDStatusFilters([DepositStatus.active]);
     ref.read(storageServiceProvider).setRDUrgencyFilters([]);
+  }
+
+  /// Atomically applies an in-memory filter preset (clearing search) for Dashboard jumps
+  /// without overwriting persisted SharedPreferences filters.
+  void applyPreset({
+    List<DepositStatus> statusFilters = const [DepositStatus.active],
+    List<MaturityUrgency> urgencyFilters = const [],
+  }) {
+    state = state.copyWith(
+      searchQuery: '',
+      statusFilters: statusFilters,
+      urgencyFilters: urgencyFilters,
+    );
   }
 }
 

@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -10,239 +13,282 @@ import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
-/// A strip of pills, one per one-time scheme that has deposits: the scheme's avatar (the same
-/// shape and code as in the deposit list) and its `active / total` count.
-///
-/// The strip carries the page margin itself. When every pill fits, they share the width
-/// between the margins. When they do not, the strip scrolls sideways and the pills are
-/// sized so that half of the next one shows at the window's edge: a pill that happened to
-/// end on the edge looked cut off by it, and gave no sign that more follow.
+/// Proportional One-Time Deposit scheme allocation card: a segmented bar backed by a
+/// 2x2 expressive tonal grid (collapsing cleanly at large text scales).
 class DashboardSchemeBreakdown extends StatelessWidget {
+  const DashboardSchemeBreakdown({
+    super.key,
+    required this.metrics,
+    this.onSchemeTap,
+  });
+
   final DashboardMetrics metrics;
+  final ValueChanged<OneTimeSchemeType>? onSchemeTap;
 
-  const DashboardSchemeBreakdown({super.key, required this.metrics});
+  static const double _barHeight = 10.0;
+  static const double _barGap = AppShapes.groupGap;
+  static const double _gridGap = AppDimensions.paddingSm;
+  static const double _minTwoColumnWidth = 280.0;
 
-  static const double _gap = AppDimensions.paddingSm;
-
-  /// The share of the next pill left showing at the edge of a strip that scrolls.
-  static const double _peek = 0.5;
+  static Color _segmentColor(
+    OneTimeSchemeType scheme,
+    ColorScheme colors,
+    AppFinancialColors financial,
+  ) => switch (scheme) {
+    OneTimeSchemeType.timeDeposit => colors.primary,
+    OneTimeSchemeType.monthlyIncomeScheme => financial.receivable.accent,
+    OneTimeSchemeType.kisanVikasPatra => financial.inHand.accent,
+    OneTimeSchemeType.nationalSavingsCertificate => financial.settled.accent,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final schemes = [
-      for (final entry in metrics.activeOtdsByScheme.entries)
-        if ((metrics.totalOtdsByScheme[entry.key] ?? 0) > 0)
-          (
-            scheme: entry.key,
-            active: entry.value,
-            total: metrics.totalOtdsByScheme[entry.key] ?? 0,
-          ),
+    final allocations = metrics.schemeAllocations;
+    if (allocations.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final financial = AppFinancialColors.of(context);
+    final emphasized = AppTypography.emphasizedOf(context);
+    final largeText = AppDimensions.isLargeText(context);
+    final strings = t.dashboard.schemeMix;
+
+    final activeAllocations = [
+      for (final item in allocations)
+        if (item.activePrincipal > 0) item,
     ];
-    if (schemes.isEmpty) return const SizedBox.shrink();
 
-    // The width the widest pill needs: its fixed parts and its figure.
-    var figureWidth = 0.0;
-    for (final entry in schemes) {
-      final painter = TextPainter(
-        text: _SchemePill.figureSpan(context, entry.active, entry.total),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      if (painter.width > figureWidth) figureWidth = painter.width;
-      painter.dispose();
-    }
-    final naturalWidth = _SchemePill.fixedWidth + figureWidth.ceilToDouble();
+    return Material(
+      color: colors.raised,
+      shape: AppShapes.rounded(AppShapes.extraLarge),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.paddingLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    strings.title,
+                    style: emphasized.titleMedium?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                AppSpacings.gapSm,
+                Text(
+                  strings.schemeCount(count: allocations.length),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            if (activeAllocations.isNotEmpty) ...[
+              AppSpacings.gapSm,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppShapes.extraExtraLarge),
+                child: SizedBox(
+                  height: _barHeight,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < activeAllocations.length; i++) ...[
+                        if (i > 0) const SizedBox(width: _barGap),
+                        Expanded(
+                          flex: math.max(
+                            1,
+                            activeAllocations[i].sharePercent.round(),
+                          ),
+                          child: ColoredBox(
+                            color: _segmentColor(
+                              activeAllocations[i].scheme,
+                              colors,
+                              financial,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            AppSpacings.gapSm,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns =
+                    (largeText || constraints.maxWidth < _minTwoColumnWidth)
+                    ? 1
+                    : 2;
 
-    final pills = [
-      for (final entry in schemes)
-        _SchemePill(
-          scheme: entry.scheme,
-          active: entry.active,
-          total: entry.total,
+                final tiles = [
+                  for (final item in allocations)
+                    _SchemeGridTile(
+                      allocation: item,
+                      accentColor: _segmentColor(
+                        item.scheme,
+                        colors,
+                        financial,
+                      ),
+                      onTap: onSchemeTap == null
+                          ? null
+                          : () => onSchemeTap!(item.scheme),
+                    ),
+                ];
+
+                if (columns == 1) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < tiles.length; i++) ...[
+                        if (i > 0) const SizedBox(height: _gridGap),
+                        tiles[i],
+                      ],
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: [
+                    for (var start = 0; start < tiles.length; start += 2) ...[
+                      if (start > 0) const SizedBox(height: _gridGap),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: tiles[start]),
+                            const SizedBox(width: _gridGap),
+                            if (start + 1 < tiles.length)
+                              Expanded(child: tiles[start + 1])
+                            else
+                              const Expanded(child: SizedBox.shrink()),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
         ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = pills.length;
-        final room = constraints.maxWidth - 2 * AppDimensions.pageMargin;
-
-        if (count * naturalWidth + (count - 1) * _gap <= room) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.pageMargin,
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < count; i++) ...[
-                  if (i > 0) const SizedBox(width: _gap),
-                  Expanded(child: pills[i]),
-                ],
-              ],
-            ),
-          );
-        }
-
-        // As many whole pills as fit beside the part of the next one.
-        var width = naturalWidth;
-        for (var whole = count - 1; whole >= 1; whole--) {
-          final candidate =
-              (constraints.maxWidth - AppDimensions.pageMargin - whole * _gap) /
-              (whole + _peek);
-          if (candidate >= naturalWidth) {
-            width = candidate;
-            break;
-          }
-        }
-
-        return _HorizontalEdgeFade(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.pageMargin,
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < count; i++) ...[
-                  if (i > 0) const SizedBox(width: _gap),
-                  SizedBox(width: width, child: pills[i]),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _HorizontalEdgeFade extends StatefulWidget {
-  final Widget child;
-
-  const _HorizontalEdgeFade({required this.child});
-
-  @override
-  State<_HorizontalEdgeFade> createState() => _HorizontalEdgeFadeState();
-}
-
-class _HorizontalEdgeFadeState extends State<_HorizontalEdgeFade> {
-  static const double _fadeFraction = 0.08;
-
-  bool _fadeStart = false;
-  bool _fadeEnd = true;
-
-  bool _onScrollNotification(ScrollNotification notification) {
-    final metrics = notification.metrics;
-    final nextStart = metrics.pixels > 0.5;
-    final nextEnd = metrics.pixels < metrics.maxScrollExtent - 0.5;
-    if (nextStart != _fadeStart || nextEnd != _fadeEnd) {
-      setState(() {
-        _fadeStart = nextStart;
-        _fadeEnd = nextEnd;
-      });
-    }
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScrollNotification,
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) {
-          final startColor = _fadeStart ? Colors.transparent : Colors.white;
-          final endColor = _fadeEnd ? Colors.transparent : Colors.white;
-          return LinearGradient(
-            begin: AlignmentDirectional.centerStart.resolve(
-              Directionality.of(context),
-            ),
-            end: AlignmentDirectional.centerEnd.resolve(
-              Directionality.of(context),
-            ),
-            colors: [startColor, Colors.white, Colors.white, endColor],
-            stops: const [0.0, _fadeFraction, 1.0 - _fadeFraction, 1.0],
-          ).createShader(bounds);
-        },
-        child: widget.child,
       ),
     );
   }
 }
 
-class _SchemePill extends StatelessWidget {
-  final OneTimeSchemeType scheme;
-  final int active;
-  final int total;
-
-  const _SchemePill({
-    required this.scheme,
-    required this.active,
-    required this.total,
+class _SchemeGridTile extends StatelessWidget {
+  const _SchemeGridTile({
+    required this.allocation,
+    required this.accentColor,
+    this.onTap,
   });
 
-  static const double _leadingInset = AppDimensions.paddingSm;
-  static const double _figureGap = AppDimensions.paddingMd;
-  static const double _trailingInset = AppDimensions.paddingXl;
-
-  /// Everything in a pill but its figure: the insets, the avatar and the gap after it.
-  static const double fixedWidth =
-      _leadingInset + AppDimensions.avatarMd + _figureGap + _trailingInset;
-
-  /// `2 / 3`, the active count leading.
-  static TextSpan figureSpan(BuildContext context, int active, int total) {
-    final theme = Theme.of(context);
-    return TextSpan(
-      text: active.toIndianCount(),
-      style: AppTypography.emphasizedOf(
-        context,
-      ).titleLarge?.copyWith(color: theme.colorScheme.onSurface),
-      children: [
-        TextSpan(
-          text: '${t.format.fractionSeparator}${total.toIndianCount()}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
+  final DashboardSchemeAllocation allocation;
+  final Color accentColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final emphasized = AppTypography.emphasizedOf(context);
+    final strings = t.dashboard.schemeMix;
+    final shape = AppShapes.rounded(AppShapes.large);
+    final shareLabel = strings.sharePercent(
+      percent: allocation.sharePercent.round(),
+    );
 
     return Material(
-      color: colors.raised,
-      shape: AppShapes.pill,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          _leadingInset,
-          AppDimensions.paddingSm,
-          _trailingInset,
-          AppDimensions.paddingSm,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppShapeAvatar(
-              shape: scheme.avatarShape,
-              size: AppDimensions.avatarMd,
-              child: Padding(
-                padding: const EdgeInsets.all(AppDimensions.paddingSm),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(scheme.shortName, style: emphasized.titleSmall),
-                ),
-              ),
+      color: colors.inset,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: shape,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppDimensions.minTapTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.paddingMd,
+              vertical: AppDimensions.paddingSm,
             ),
-            const SizedBox(width: _figureGap),
-            Text.rich(figureSpan(context, active, total), maxLines: 1),
-          ],
+            child: Row(
+              children: [
+                AppShapeAvatar(
+                  shape: allocation.scheme.avatarShape,
+                  size: AppDimensions.iconLg,
+                  backgroundColor: colors.raised,
+                  foregroundColor: accentColor,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.paddingXxs),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        allocation.scheme.shortName,
+                        style: emphasized.labelMedium?.copyWith(
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                AppSpacings.gapSm,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                allocation.activePrincipal
+                                    .toCompactRupeeFormat(),
+                                style: emphasized.titleSmall?.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                                maxLines: 1,
+                              ),
+                            ),
+                          ),
+                          AppSpacings.gapXs,
+                          Text(
+                            shareLabel,
+                            style: emphasized.labelSmall?.copyWith(
+                              color: accentColor,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                      AppSpacings.gapXxs,
+                      Text(
+                        strings.activeOfTotal(
+                          active: allocation.activeCount,
+                          total: allocation.totalCount,
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

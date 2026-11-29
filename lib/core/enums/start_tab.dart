@@ -2,11 +2,11 @@ import 'package:postfolio/core/routing/app_routes.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 enum AppStartTab {
-  customers,
   dashboard,
   oneTimeDeposits,
   recurringDeposits,
-  monthlyHub;
+  monthlyHub,
+  customers;
 
   String get displayName => t.enums.startTab[name] ?? name;
 

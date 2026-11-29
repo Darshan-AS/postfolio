@@ -116,6 +116,17 @@ class RDHubFilters extends _$RDHubFilters {
     sortField: state.sortField,
     sortDirection: state.sortDirection,
   );
+
+  /// Atomically applies a filter/sort preset (clearing search and due window) for Dashboard jumps.
+  void applyPreset({
+    RDMonthlyFilter status = RDMonthlyFilter.all,
+    RDHubSortField sortField = RDHubSortField.serialNo,
+    SortDirection sortDirection = SortDirection.asc,
+  }) => state = RDHubFiltersState(
+    status: status,
+    sortField: sortField,
+    sortDirection: sortDirection,
+  );
 }
 
 // =============================================================================================

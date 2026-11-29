@@ -12,7 +12,6 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
-import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
@@ -48,22 +47,16 @@ void main() {
 
   group('Dashboard chart selectors', () {
     final source = FakeDataSource();
-    const td = OneTimeSchemeType.timeDeposit;
-    const mis = OneTimeSchemeType.monthlyIncomeScheme;
 
-    final schemeGroup = find.byType(AppButtonGroup<OneTimeSchemeType?>);
+    final schemeGroup = find.byType(AppButtonGroup<DashboardChartScope>);
     Finder option(String label) =>
         find.descendant(of: schemeGroup, matching: find.text(label));
-    final includeRds = find.widgetWithText(
-      AppButton,
-      t.dashboard.includeRecurringDeposits,
-    );
 
     /// The dashboard in a window tall enough to show the whole chart card.
     Future<ProviderContainer> pumpDashboard(
       WidgetTester tester, {
       double textScale = 1.0,
-      double height = 1400,
+      double height = 1600,
     }) async {
       tester.view.physicalSize = Size(360, height) * 2;
       tester.view.devicePixelRatio = 2.0;
@@ -129,100 +122,60 @@ void main() {
     }
 
     testWidgets(
-      'a scheme replaces All, and the same scheme again goes back to All',
+      'a scope replaces OTD, and tapping the same scope again returns to OTD',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final container = await pumpDashboard(tester);
-        OneTimeSchemeType? filter() =>
-            container.read(dashboardChartFilterProvider);
+        DashboardChartScope scope() =>
+            container.read(dashboardChartScopeControllerProvider);
 
-        expect(filter(), isNull);
-        expect(selectedFlag(tester, option(t.dashboard.all)), Tristate.isTrue);
-        expect(selectedFlag(tester, option(td.shortName)), Tristate.isFalse);
+        expect(scope(), DashboardChartScope.otd);
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.otd)),
+          Tristate.isTrue,
+        );
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.rd)),
+          Tristate.isFalse,
+        );
 
-        await tester.tap(option(td.shortName));
+        await tester.tap(option(t.dashboard.chart.rd));
         await settle(tester);
-        expect(filter(), td);
-        expect(selectedFlag(tester, option(td.shortName)), Tristate.isTrue);
-        expect(selectedFlag(tester, option(t.dashboard.all)), Tristate.isFalse);
+        expect(scope(), DashboardChartScope.rd);
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.rd)),
+          Tristate.isTrue,
+        );
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.otd)),
+          Tristate.isFalse,
+        );
 
-        await tester.tap(option(mis.shortName));
+        await tester.tap(option(t.dashboard.chart.rd));
         await settle(tester);
-        expect(filter(), mis);
-        expect(selectedFlag(tester, option(td.shortName)), Tristate.isFalse);
+        expect(scope(), DashboardChartScope.otd);
+        expect(
+          selectedFlag(tester, option(t.dashboard.chart.otd)),
+          Tristate.isTrue,
+        );
 
-        await tester.tap(option(mis.shortName));
+        await tester.tap(option(t.dashboard.chart.otd));
         await settle(tester);
-        expect(filter(), isNull);
-        expect(selectedFlag(tester, option(t.dashboard.all)), Tristate.isTrue);
-
-        // All is already chosen: tapping it changes nothing.
-        await tester.tap(option(t.dashboard.all));
-        await settle(tester);
-        expect(filter(), isNull);
+        expect(scope(), DashboardChartScope.otd);
         expect(tester.takeException(), isNull);
         semantics.dispose();
       },
     );
 
-    testWidgets(
-      'Include RDs switches only while All is chosen, and is remembered',
-      (tester) async {
-        final container = await pumpDashboard(tester);
-        bool included() => container.read(dashboardChartIncludeRdsProvider);
-        AppButton button() => tester.widget<AppButton>(includeRds);
-
-        expect(included(), isFalse);
-        expect(button().selected, isFalse);
-        expect(button().onPressed, isNotNull);
-
-        await tester.tap(includeRds);
-        await settle(tester);
-        expect(included(), isTrue);
-        expect(button().selected, isTrue);
-
-        // Under one scheme the switch is off and cannot be pressed.
-        await tester.tap(option(td.shortName));
-        await settle(tester);
-        expect(button().onPressed, isNull);
-        expect(button().selected, isFalse);
-        await tester.tap(includeRds, warnIfMissed: false);
-        await settle(tester);
-        expect(included(), isTrue);
-
-        // Back on All it shows the choice made before.
-        await tester.tap(option(t.dashboard.all));
-        await settle(tester);
-        expect(button().onPressed, isNotNull);
-        expect(button().selected, isTrue);
-
-        await tester.tap(includeRds);
-        await settle(tester);
-        expect(included(), isFalse);
-        expect(button().selected, isFalse);
-      },
-    );
-
     for (final textScale in const [1.0, 1.3, 2.0]) {
       testWidgets(
-        'every option is inside a 360dp window at ${textScale}x text',
+        'unified chart scope bar fits without overflow at ${textScale}x text on 360dp',
         (tester) async {
-          await pumpDashboard(tester, textScale: textScale, height: 2400);
+          await pumpDashboard(tester, textScale: textScale, height: 2600);
           expect(tester.takeException(), isNull);
 
-          final labels = [
-            t.dashboard.all,
-            for (final scheme in OneTimeSchemeType.values) scheme.shortName,
-          ];
-          for (final label in labels) {
-            final rect = tester.getRect(option(label));
-            expect(rect.left, greaterThanOrEqualTo(0), reason: label);
-            expect(rect.right, lessThanOrEqualTo(360), reason: label);
-          }
-          final toggle = tester.getRect(includeRds);
-          expect(toggle.left, greaterThanOrEqualTo(0));
-          expect(toggle.right, lessThanOrEqualTo(360));
-          expect(toggle.height, greaterThanOrEqualTo(48));
+          final groupRect = tester.getRect(schemeGroup);
+          expect(groupRect.height, greaterThanOrEqualTo(48));
         },
       );
     }

@@ -171,10 +171,10 @@ void main() {
         );
         expect(container.read(rDHubMonthProvider), DateTime(2026, 10, 1));
 
-        // Open-redirect guard: external URL in ?redirect= falls back safely to /customers.
+        // Open-redirect guard: external URL in ?redirect= falls back safely to /dashboard.
         router.go('/login?redirect=https://evil.example/phish');
         await tester.pumpAndSettle();
-        expect(router.state.matchedLocation, '/customers');
+        expect(router.state.matchedLocation, '/dashboard');
       },
     );
 
@@ -194,7 +194,7 @@ void main() {
         await tester.pumpWidget(buildApp(container));
         await tester.pumpAndSettle();
 
-        expect(router.state.matchedLocation, '/customers');
+        expect(router.state.matchedLocation, '/dashboard');
 
         // Push CustomerDetailRoute onto root navigator, then push RecurringDepositDetailRoute.
         final rootCtx = router.configuration.navigatorKey.currentContext!;

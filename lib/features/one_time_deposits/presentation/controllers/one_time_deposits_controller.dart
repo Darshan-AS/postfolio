@@ -21,10 +21,11 @@ import 'package:postfolio/core/enums/maturity_urgency.dart';
 
 part 'one_time_deposits_controller.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 class OneTimeListCriteria extends _$OneTimeListCriteria {
   @override
   OTDSearchCriteria build() {
+    ref.watch(activeSessionKeyProvider);
     final storage = ref.watch(storageServiceProvider);
     const defaults = OTDSearchCriteria();
     return defaults.copyWith(
@@ -106,6 +107,21 @@ class OneTimeListCriteria extends _$OneTimeListCriteria {
     ]);
     ref.read(storageServiceProvider).setOTDUrgencyFilters([]);
     ref.read(storageServiceProvider).setOTDSchemeFilters([]);
+  }
+
+  /// Atomically applies an in-memory filter preset (clearing search) for Dashboard jumps
+  /// without overwriting persisted SharedPreferences filters.
+  void applyPreset({
+    List<DepositStatus> statusFilters = const [DepositStatus.active],
+    List<MaturityUrgency> urgencyFilters = const [],
+    List<OneTimeSchemeType> schemeFilters = const [],
+  }) {
+    state = state.copyWith(
+      searchQuery: '',
+      statusFilters: statusFilters,
+      urgencyFilters: urgencyFilters,
+      schemeFilters: schemeFilters,
+    );
   }
 }
 

@@ -55,3 +55,59 @@ class ProgressiveFade extends StatelessWidget {
     );
   }
 }
+
+/// Fades the leading and trailing edges of a horizontally scrollable strip as
+/// content scrolls off-screen.
+class HorizontalEdgeFade extends StatefulWidget {
+  const HorizontalEdgeFade({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<HorizontalEdgeFade> createState() => _HorizontalEdgeFadeState();
+}
+
+class _HorizontalEdgeFadeState extends State<HorizontalEdgeFade> {
+  static const double _fadeFraction = 0.08;
+
+  bool _fadeStart = false;
+  bool _fadeEnd = true;
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    final metrics = notification.metrics;
+    final nextStart = metrics.pixels > 0.5;
+    final nextEnd = metrics.pixels < metrics.maxScrollExtent - 0.5;
+    if (nextStart != _fadeStart || nextEnd != _fadeEnd) {
+      setState(() {
+        _fadeStart = nextStart;
+        _fadeEnd = nextEnd;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) {
+          final startColor = _fadeStart ? Colors.transparent : Colors.white;
+          final endColor = _fadeEnd ? Colors.transparent : Colors.white;
+          return LinearGradient(
+            begin: AlignmentDirectional.centerStart.resolve(
+              Directionality.of(context),
+            ),
+            end: AlignmentDirectional.centerEnd.resolve(
+              Directionality.of(context),
+            ),
+            colors: [startColor, Colors.white, Colors.white, endColor],
+            stops: const [0.0, _fadeFraction, 1.0 - _fadeFraction, 1.0],
+          ).createShader(bounds);
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}

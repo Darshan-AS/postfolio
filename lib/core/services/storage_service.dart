@@ -66,10 +66,10 @@ class StorageService {
     if (tabString != null) {
       return AppStartTab.values.firstWhere(
         (e) => e.name == tabString,
-        orElse: () => AppStartTab.customers,
+        orElse: () => AppStartTab.dashboard,
       );
     }
-    return AppStartTab.customers;
+    return AppStartTab.dashboard;
   }
 
   Future<void> setStartTab(AppStartTab tab) =>
