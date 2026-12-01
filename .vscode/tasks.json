@@ -4,41 +4,38 @@
     {
       "label": "Local stack: start",
       "type": "shell",
-      "command": "supabase start",
+      "command": "bash -c 'if command -v supabase >/dev/null 2>&1; then supabase start; else npx supabase start; fi'",
       "problemMatcher": []
     },
     {
       "label": "Local stack: stop",
       "type": "shell",
-      "command": "supabase stop",
+      "command": "bash -c 'if command -v supabase >/dev/null 2>&1; then supabase stop; else npx supabase stop; fi'",
       "problemMatcher": []
     },
     {
       "label": "Local stack: reset database (migrations + seed)",
       "type": "shell",
-      "command": "supabase db reset",
+      "command": "bash -c 'if command -v supabase >/dev/null 2>&1; then supabase db reset; else npx supabase db reset; fi'",
       "problemMatcher": []
     },
     {
-      // Runs before every "Local" launch entry.
-      "label": "Local stack: check it is running",
+      // Runs before every non-Android "Local" launch entry: auto-starts Supabase if down,
+      // checks migrations & seed freshness, and resets only when needed.
+      "label": "Local stack: ensure running & seeded",
       "type": "shell",
-      "command": "curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:54321/auth/v1/health || { echo 'Local Supabase is not running. Run the task \"Local stack: start\" (supabase start), then launch again.'; exit 1; }",
+      "command": "tool/ensure_local_stack.sh",
       "presentation": {
         "reveal": "silent"
       },
       "problemMatcher": []
     },
     {
-      // Runs before the "Local: Android" launch entries. On Android, 127.0.0.1 is the device
-      // itself, so port 54321 is forwarded to this Mac on every connected phone and
-      // emulator. A device forgets the forwarding when it disconnects.
+      // Runs before the "Local: Android" launch entries: ensures Supabase is running & seeded,
+      // then forwards port 54321 to every connected Android phone or emulator (USB or wireless).
       "label": "Local stack: forward to Android (adb reverse)",
       "type": "shell",
-      "dependsOn": [
-        "Local stack: check it is running"
-      ],
-      "command": "adb devices | awk 'NR > 1 && $2 == \"device\" { print $1 }' | while read -r device; do adb -s \"$device\" reverse tcp:54321 tcp:54321 > /dev/null && echo \"Port 54321 on $device now reaches the local stack on this Mac.\"; done",
+      "command": "tool/ensure_local_stack.sh --android",
       "presentation": {
         "reveal": "silent"
       },

@@ -43,21 +43,23 @@ If you are starting work on a new machine, follow these steps to get fully opera
      dart run build_runner build
      ```
    - A run that passes no config file (`flutter run` on its own) uses these values, so it reaches whichever backend `.env` held when code was last generated.
-3. **Android and the local stack (`adb reverse`)**:
-   - `config/local.json` points the app at `http://127.0.0.1:54321`. On an Android phone or emulator that address is the device itself. Forward the port to this machine first:
+3. **Local Stack Bootstrap & Android Forwarding (`tool/ensure_local_stack.sh`)**:
+   - `config/local.json` points the app at `http://127.0.0.1:54321`. On an Android phone or emulator that address is the device itself, so port 54321 must be forwarded (`adb reverse tcp:54321 tcp:54321`).
+   - Run the idempotent bootstrap script before launching from the CLI (VS Code's `Local: …` launch entries run it automatically as their `preLaunchTask`):
      ```bash
-     adb reverse tcp:54321 tcp:54321
+     tool/ensure_local_stack.sh --android
      ```
-   - The `Local: Android (staging app)` and `Local: Android (staging app, profile)` launch entries run this for every connected device (USB or Wireless Debugging) before each launch. A device forgets the forwarding when it disconnects.
-   - The iOS Simulator shares this machine's network and needs nothing. A physical iPhone or iPad cannot use `adb reverse`; it would need this machine's network address passed as `--dart-define=SUPABASE_URL=http://<address>:54321`, which has not been tried.
+     It resolves `supabase` (or falls back to `npx supabase`), starts the local stack if it is down, resets & reseeds automatically when migrations are missing or seed data rolled over from a previous IST month (pass `--no-reset` to skip), and runs `adb reverse tcp:54321 tcp:54321` for every connected USB or Wireless Debugging device. A device forgets the forwarding when it disconnects.
+   - The iOS Simulator shares this machine's network and needs nothing (`tool/ensure_local_stack.sh` without `--android`). A physical iPhone or iPad cannot use `adb reverse`; it would need this machine's network address passed as `--dart-define=SUPABASE_URL=http://<address>:54321`, which has not been tried.
 4. **Flavor Isolation (`staging` vs `prod`)**:
    - The Android `staging` flavor (`dev.darshanas.postfolio.staging`, "Postfolio Staging", its own icon) installs beside the production app.
    - `Env.assertFlavorSafe(flavor: appFlavor)` stops it from connecting to production Supabase. It runs against the local stack:
      ```bash
-     adb reverse tcp:54321 tcp:54321
+     tool/ensure_local_stack.sh --android
      flutter run --flavor staging --dart-define-from-file=config/local.json
      ```
    - Add `--profile` (or use `Local: Android (staging app, profile)`) for smooth AOT animations, or `--release` for a standalone release build that stays installed on a phone. It reaches the local stack only while connected over ADB (USB or Wireless Debugging) with port 54321 forwarded; Demo Mode works without either.
+   - **Switching laptops (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)**: Each machine generates its own `~/.android/debug.keystore`. If `staging` was previously installed from another laptop, uninstall it once (`adb uninstall dev.darshanas.postfolio.staging`) before installing from the new machine.
    - For a remote staging Supabase project, copy `config/staging.json.example` to `config/staging.json` (git-ignored) and pass `--dart-define-from-file=config/staging.json`.
 
 ### D. Google Sign-In (Debug)

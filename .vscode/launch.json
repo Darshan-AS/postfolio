@@ -1,13 +1,12 @@
 {
   // Every entry names its backend with a file in config/, so the name is always true:
-  //   config/local.json  the Supabase stack in Docker on this Mac (seed data)
+  //   config/local.json  the Supabase stack in Docker on this machine (seed data)
   //   config/prod.json   the hosted project with real customer data (git-ignored; copy
   //                      config/prod.json.example and fill it in)
   // .env is not consulted by these entries.
   //
-  // "Local" entries first check that the local stack is running. The Android entries also
-  // forward port 54321 from the phone or emulator to this Mac (adb reverse): on Android,
-  // 127.0.0.1 is the device itself.
+  // "Local" entries run tool/ensure_local_stack.sh to auto-start local Supabase if needed,
+  // sync migrations/seed data, and (on Android) forward port 54321 via adb reverse.
   "version": "0.2.0",
   "configurations": [
     {
@@ -45,7 +44,7 @@
         "--web-port=3000",
         "--dart-define-from-file=config/local.json"
       ],
-      "preLaunchTask": "Local stack: check it is running"
+      "preLaunchTask": "Local stack: ensure running & seeded"
     },
     {
       "name": "Local: macOS",
@@ -56,7 +55,7 @@
       "toolArgs": [
         "--dart-define-from-file=config/local.json"
       ],
-      "preLaunchTask": "Local stack: check it is running"
+      "preLaunchTask": "Local stack: ensure running & seeded"
     },
     {
       "name": "Local: iOS Simulator",
@@ -67,7 +66,7 @@
       "toolArgs": [
         "--dart-define-from-file=config/local.json"
       ],
-      "preLaunchTask": "Local stack: check it is running"
+      "preLaunchTask": "Local stack: ensure running & seeded"
     },
     {
       "name": "PRODUCTION: Android (prod app)",
