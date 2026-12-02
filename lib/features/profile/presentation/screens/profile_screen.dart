@@ -306,22 +306,27 @@ class ProfileScreen extends ConsumerWidget {
 
     // When arriving via an avatar Hero flight, `EntityHeroFollower` holds opacity at 0
     // until landing; skip the competing entrance stagger so motion does not race.
-    final disableAnimations =
-        heroTag != null || MediaQuery.disableAnimationsOf(context);
-    final animatedSections = disableAnimations
-        ? sections
-        : sections
-              .animate(interval: AppMotion.stagger)
+    final staggerEntrance =
+        heroTag == null && !MediaQuery.disableAnimationsOf(context);
+    var staggerIndex = 0;
+    final animatedSections = <Widget>[
+      for (final section in sections)
+        if (!staggerEntrance || (section is SizedBox && section.child == null))
+          section
+        else
+          section
+              .animate(delay: AppMotion.stagger * staggerIndex++)
               .fade(
                 duration: AppMotion.effectsDuration,
                 curve: AppMotion.effectsCurve,
               )
-              .slideY(
-                begin: AppMotion.slideOffset,
+              .moveY(
+                begin: AppMotion.slideDistance,
                 end: 0,
                 duration: AppMotion.spatialFastDuration,
                 curve: AppMotion.spatialFastCurve,
-              );
+              ),
+    ];
 
     return Scaffold(
       appBar: _buildAppBar(context, scheme),

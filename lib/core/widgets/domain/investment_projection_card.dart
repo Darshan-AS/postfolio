@@ -48,8 +48,8 @@ class InvestmentProjectionCard extends StatelessWidget {
         curve: AppMotion.effectsCurve,
       );
       return slide
-          ? faded.slideY(
-              begin: AppMotion.slideOffset,
+          ? faded.moveY(
+              begin: AppMotion.slideDistance / 2,
               end: 0,
               duration: AppMotion.spatialFastDuration,
               curve: AppMotion.spatialFastCurve,
@@ -186,8 +186,8 @@ class InvestmentProjectionCard extends StatelessWidget {
                 duration: AppMotion.effectsDuration,
                 curve: AppMotion.effectsCurve,
               )
-              .slideY(
-                begin: AppMotion.slideOffset / 2,
+              .moveY(
+                begin: AppMotion.slideDistance / 2,
                 end: 0,
                 duration: AppMotion.spatialFastDuration,
                 curve: AppMotion.spatialFastCurve,

@@ -1,12 +1,16 @@
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/expressive/app_removal_collapse.dart';
 import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 
 void main() {
   tearDown(() {
@@ -224,5 +228,85 @@ void main() {
       await tester.pumpAndSettle();
       expect(removed, isTrue);
     });
+  });
+
+  group('Motion consistency regressions', () {
+    testWidgets(
+      'AppAdaptiveSheet on wide screens opens and dismisses a Dialog cleanly',
+      (tester) async {
+        tester.view.physicalSize = const Size(1024, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => AppAdaptiveSheet.show<void>(
+                    context,
+                    builder: (_) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Desktop Dialog Sheet'),
+                    ),
+                  ),
+                  child: const Text('Open Wide'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Wide'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.text('Desktop Dialog Sheet'), findsOneWidget);
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('Desktop Dialog Sheet'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'EntityDetailScaffold skips flutter_animate when arriving via Hero and skips spacers without Hero',
+      (tester) async {
+        Widget buildDetail({Object? heroTag}) => MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: EntityDetailScaffold(
+            appBarTitle: 'Details',
+            onEdit: () {},
+            onDelete: () async => null,
+            deleteDialogTitle: 'Delete',
+            deleteDialogContent: 'Delete?',
+            header: EntityDetailHeader(
+              heroTag: heroTag,
+              avatarText: 'RD',
+              title: 'Bruce Wayne',
+            ),
+            body: const [
+              Text('Section 1'),
+              AppSpacings.gapLg,
+              Text('Section 2'),
+            ],
+          ),
+        );
+
+        // Hero arrival: EntityHeroFollower owns the reveal; zero Animate wrappers.
+        await tester.pumpWidget(
+          buildDetail(heroTag: EntityHero.tagFrom(EntityHero.ownList, 'rd-1')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Animate), findsNothing);
+
+        // Deep-link / non-Hero arrival: only the 2 real sections are staggered,
+        // never the header or the spacer SizedBox.
+        await tester.pumpWidget(buildDetail(heroTag: null));
+        await tester.pumpAndSettle();
+        expect(find.byType(Animate), findsNWidgets(2));
+      },
+    );
   });
 }

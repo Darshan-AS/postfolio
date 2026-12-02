@@ -157,36 +157,47 @@ class EntityDetailScaffold extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context, ThemeData theme) {
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final header = this.header;
     // The sections wait, with the rest of the head, for the parts that travel to it: from
     // a row low on the screen those parts would cross the sections as they fade in.
     final heroTag = header is EntityDetailHeader ? header.heroTag : null;
+    // When arriving via a Hero flight, `EntityHeroFollower` owns the arrival; skip the
+    // competing entrance stagger so motion does not race or break back-swipe symmetry.
+    final staggerEntrance =
+        heroTag == null && !MediaQuery.disableAnimationsOf(context);
+    var staggerIndex = 0;
     final items = <Widget>[
       header,
       AppSpacings.gapXl,
       for (final section in body)
-        EntityHeroFollower(
-          tag: heroTag,
-          child: bodyLoading
-              ? Skeletonizer(enabled: true, child: section)
-              : section,
-        ),
+        if (section is SizedBox && section.child == null)
+          section
+        else
+          () {
+            Widget wrapped = EntityHeroFollower(
+              tag: heroTag,
+              child: bodyLoading
+                  ? Skeletonizer(enabled: true, child: section)
+                  : section,
+            );
+            if (staggerEntrance) {
+              final delay = AppMotion.stagger * staggerIndex++;
+              wrapped = wrapped
+                  .animate(delay: delay)
+                  .fade(
+                    duration: AppMotion.effectsDuration,
+                    curve: AppMotion.effectsCurve,
+                  )
+                  .moveY(
+                    begin: AppMotion.slideDistance,
+                    end: 0,
+                    duration: AppMotion.spatialFastDuration,
+                    curve: AppMotion.spatialFastCurve,
+                  );
+            }
+            return wrapped;
+          }(),
     ];
-    final animatedItems = disableAnimations
-        ? items
-        : items
-              .animate(interval: AppMotion.stagger)
-              .fade(
-                duration: AppMotion.effectsDuration,
-                curve: AppMotion.effectsCurve,
-              )
-              .slideY(
-                begin: AppMotion.slideOffset,
-                end: 0,
-                duration: AppMotion.spatialFastDuration,
-                curve: AppMotion.spatialFastCurve,
-              );
 
     final onRefresh = this.onRefresh;
     final list = ListView(
@@ -209,7 +220,7 @@ class EntityDetailScaffold extends StatelessWidget {
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: animatedItems,
+              children: items,
             ),
           ),
         ),

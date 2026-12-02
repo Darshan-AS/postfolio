@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
@@ -451,6 +452,7 @@ class _DepositCategorySection<T> extends HookWidget {
     }
 
     final showClosed = useState(false);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     List<Widget> rows(List<T> deposits) => [
       for (var i = 0; i < deposits.length; i++) ...[
@@ -458,6 +460,16 @@ class _DepositCategorySection<T> extends HookWidget {
         itemBuilder(deposits[i], AppGroupPosition.at(i, deposits.length)),
       ],
     ];
+
+    final closedContent = showClosed.value
+        ? Opacity(
+            opacity: AppDimensions.opacityMuted,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows(closedDeposits),
+            ),
+          )
+        : const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -479,14 +491,14 @@ class _DepositCategorySection<T> extends HookWidget {
               onPressed: () => showClosed.value = !showClosed.value,
             ),
           ),
-          if (showClosed.value)
-            Opacity(
-              opacity: AppDimensions.opacityMuted,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rows(closedDeposits),
-              ),
-            ),
+          disableAnimations
+              ? closedContent
+              : AnimatedSize(
+                  duration: AppMotion.effectsSlowDuration,
+                  curve: AppMotion.effectsSlowCurve,
+                  alignment: Alignment.topCenter,
+                  child: closedContent,
+                ),
         ],
         AppSpacings.gapLg,
       ],

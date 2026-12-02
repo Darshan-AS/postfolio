@@ -81,19 +81,30 @@ class LoginScreen extends ConsumerWidget {
                 children: [
                   Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: disableAnimations
-                        ? heroItems
-                        : heroItems
-                              .animate(interval: AppMotion.stagger)
-                              .fadeIn(
-                                duration: AppMotion.effectsDuration,
-                                curve: AppMotion.effectsCurve,
-                              )
-                              .slideY(
-                                begin: AppMotion.slideOffset,
-                                curve: AppMotion.spatialFastCurve,
-                                duration: AppMotion.spatialFastDuration,
-                              ),
+                    children: () {
+                      if (disableAnimations) return heroItems;
+                      var staggerIndex = 0;
+                      return <Widget>[
+                        for (final item in heroItems)
+                          if (item is SizedBox && item.child == null)
+                            item
+                          else
+                            item
+                                .animate(
+                                  delay: AppMotion.stagger * staggerIndex++,
+                                )
+                                .fadeIn(
+                                  duration: AppMotion.effectsDuration,
+                                  curve: AppMotion.effectsCurve,
+                                )
+                                .moveY(
+                                  begin: AppMotion.slideDistance,
+                                  end: 0,
+                                  curve: AppMotion.spatialFastCurve,
+                                  duration: AppMotion.spatialFastDuration,
+                                ),
+                      ];
+                    }(),
                   ),
                   AppSpacings.gapXxl,
                   // While signing in, the main button carries the loading indicator and the

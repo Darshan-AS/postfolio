@@ -50,7 +50,10 @@ abstract final class AppMotion {
   static const Duration keyboardInsetDuration = Duration(milliseconds: 100);
   static const Duration copyConfirmationDuration = Duration(milliseconds: 2600);
   static const Duration snackDuration = Duration(seconds: 4);
-  static const double slideOffset = 0.1;
+
+  /// Fixed vertical entrance distance in logical pixels (used with `moveY`).
+  /// Prefer fixed dp over fractional `slideY`, which scales with child height.
+  static const double slideDistance = 16.0;
 
   /// For position, size and scale. Overshoots: do not use for opacity or radii.
   static const Curve spatialCurve = SpringCurve(
