@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postfolio/core/enums/agency_type.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
@@ -29,7 +31,7 @@ void main() {
             .toList()
           ..sort((a, b) => a.path.compareTo(b.path));
     final definition = RegExp(
-      r'ADD CONSTRAINT (\w+)\s+CHECK \(\s*(?:\w+\s+IS\s+NULL\s+OR\s+)?\w+\s+(?:IN\s*\(([^)]*)\)|<@\s*ARRAY\[([^\]]*)\](?:::text\[\])?)\s*\)',
+      r'(?:ADD\s+)?CONSTRAINT (\w+)\s+CHECK \(\s*(?:\w+\s+IS\s+NULL\s+OR\s+)?\w+\s+(?:IN\s*\(([^)]*)\)|<@\s*ARRAY\[([^\]]*)\](?:::text\[\])?)\s*\)',
       multiLine: true,
     );
     final token = RegExp("'([^']+)'");
@@ -134,6 +136,18 @@ void main() {
         (AgentProfile(id: 'a', agencyTypes: [a]).toJson()['agency_types']
                     as List)
                 .first
+            as String,
+    },
+    'deposit_extensions_rd_mode_check': () => {
+      for (final m in RDExtensionMode.values)
+        DepositExtension(
+              id: 'ext',
+              extensionNo: 1,
+              extendedFromDate: day,
+              addedYears: 5,
+              interestRate: 6.7,
+              rdMode: m,
+            ).toJson()['rd_mode']
             as String,
     },
   };

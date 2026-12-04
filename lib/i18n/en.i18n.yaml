@@ -674,6 +674,9 @@ enums:
     matured: "Matured"
     premature: "Premature"
     handedOff: "Handed Off"
+  rdExtensionMode(map):
+    withDeposits: "With Deposits"
+    withoutDeposits: "Without Deposits"
   oneTimeSchemeType(map):
     timeDeposit: "Time Deposit"
     monthlyIncomeScheme: "Monthly Income Scheme"
@@ -844,6 +847,7 @@ whatsNew:
   gotIt: "Got it"
 
 lifecycle:
+  extendDeposit: "Extend deposit"
   discontinueDeposit: "Discontinue deposit"
   reviveDeposit: "Revive deposit"
   discontinueRd: "Discontinue RD"
@@ -895,3 +899,21 @@ lifecycle:
     misBeforeOneYear: "Post Office MIS accounts generally cannot be closed before 1 year from opening."
     kvpBeforeThirtyMonths: "Kisan Vikas Patra generally allows premature encashment only after 2 years 6 months."
     nscNotPermittedVoluntarily: "NSC generally does not permit voluntary premature closure before maturity (except on death, court order, or forfeiture by pledgee)."
+  extensions:
+    title: "Extensions"
+    extendAction: "Extend"
+    extendTitle: "Extend Deposit"
+    extendedBadge: "Extended"
+    extensionNumber: "Extension #${number}"
+    extendedFromLabel: "Extended From"
+    addedTenureLabel: "Added Tenure"
+    interestRateLabel: "Interest Rate"
+    rdModeLabel: "Extension Mode"
+    notesLabel: "Notes"
+    notesHint: "Optional notes about this extension"
+    saveSuccess: "Deposit extension recorded"
+    deleteSuccess: "Deposit extension removed"
+    deleteConfirmTitle: "Remove extension?"
+    deleteConfirmContent: "Remove Extension #${number} and restore the prior maturity projection?"
+    withDepositsDescription: "Continue paying monthly installments for 5 more years at the original opening rate."
+    withoutDepositsDescription: "Keep the accumulated maturity corpus invested for 5 more years with no further monthly installments."

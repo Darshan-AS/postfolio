@@ -4,6 +4,7 @@ import 'package:postfolio/core/constants/supabase_constants.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
@@ -48,7 +49,7 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
       'serial_no,installment_amount,interest_rate,term_years,term_months,'
       'start_date,initial_paid_installments,opening_receivable,'
       'discontinued_at,closed_at,closure_reason,closure_notes,'
-      'created_at,updated_at';
+      'extensions,created_at,updated_at';
 
   @override
   Stream<Result<List<RecurringDeposit>, String>> watchRecurringDeposits() {
@@ -152,6 +153,54 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           .delete()
           .eq('id', id)
           .eq('agent_id', _agentId);
+      if (!_localMutations.isClosed) _localMutations.add(null);
+      return const Success(null);
+    } catch (e) {
+      return Failure(SupabaseErrorMapper.describe(e));
+    }
+  }
+
+  @override
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) async {
+    try {
+      await _supabaseClient.rpc<dynamic>(
+        SupabaseRpcs.saveDepositExtension,
+        params: {
+          'p_id': extension.id,
+          'p_account_id': accountId,
+          'p_extension_no': extension.extensionNo,
+          'p_extended_from_date': extension.extendedFromDate.toDateOnlyString(),
+          'p_added_years': extension.addedYears,
+          'p_added_months': extension.addedMonths,
+          'p_interest_rate': extension.interestRate,
+          'p_rd_mode': extension.rdMode?.toJson(),
+          'p_notes': extension.notes,
+          if (_isActingAsOther) 'p_agent_id': _agentId,
+        },
+      );
+      if (!_localMutations.isClosed) _localMutations.add(null);
+      return const Success(null);
+    } catch (e) {
+      return Failure(SupabaseErrorMapper.describe(e));
+    }
+  }
+
+  @override
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) async {
+    try {
+      await _supabaseClient.rpc<dynamic>(
+        SupabaseRpcs.deleteDepositExtension,
+        params: {
+          'p_id': extensionId,
+          if (_isActingAsOther) 'p_agent_id': _agentId,
+        },
+      );
       if (!_localMutations.isClosed) _localMutations.add(null);
       return const Success(null);
     } catch (e) {

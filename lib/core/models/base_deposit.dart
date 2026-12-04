@@ -1,4 +1,5 @@
 import 'package:postfolio/core/constants/app_constants.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
@@ -18,6 +19,8 @@ abstract interface class BaseDeposit {
   double get maturityAmount;
   DateTime get maturityDate;
   List<Nominee> get nominees;
+  List<DepositExtension> get extensions;
+  bool get isExtended => extensions.isNotEmpty;
   bool get isActive;
   bool get isClosed;
   bool get isDiscontinued;

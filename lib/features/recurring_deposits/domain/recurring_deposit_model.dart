@@ -3,8 +3,10 @@ import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
@@ -33,6 +35,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     required RecurringSchemeType schemeType,
     @DateOnlyConverter() required DateTime startDate,
     @Default([]) List<Nominee> nominees,
+    @Default([]) List<DepositExtension> extensions,
     @Default(RecurringDepositStatus.active) RecurringDepositStatus status,
     @NullableDateOnlyConverter() DateTime? discontinuedAt,
     @NullableDateOnlyConverter() DateTime? closedAt,
@@ -55,7 +58,16 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     startDate: startDate,
     termYears: termYears,
     termMonths: termMonths,
+    extensions: extensions,
   );
+
+  @override
+  bool get isExtended => extensions.isNotEmpty;
+
+  bool get isCollectingMonthly =>
+      status == RecurringDepositStatus.active &&
+      !(extensions.isNotEmpty &&
+          extensions.last.rdMode == RDExtensionMode.withoutDeposits);
 
   @override
   double get maturityAmount => projection.maturityAmount;
@@ -86,8 +98,21 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     return schemeType.shortName;
   }
 
-  /// Total tenure in months derived from termYears and termMonths.
-  int get totalMonths => (termYears * 12) + termMonths;
+  /// Base opening tenure in months derived from termYears and termMonths.
+  int get baseTotalMonths => (termYears * 12) + termMonths;
+
+  /// Total installment-collecting months (base tenure + `withDeposits` extensions).
+  /// `withoutDeposits` extensions do not add monthly installments.
+  int get totalMonths =>
+      baseTotalMonths +
+      extensions
+          .where((e) => e.rdMode == RDExtensionMode.withDeposits)
+          .fold<int>(0, (sum, e) => sum + e.totalMonths);
+
+  /// Effective total tenure in months across base tenure and all extensions.
+  int get effectiveTermMonths =>
+      baseTotalMonths +
+      extensions.fold<int>(0, (sum, e) => sum + e.totalMonths);
 
   /// Total principal committed across the full tenure.
   double get totalScheduledAmount => installmentAmount * totalMonths;
@@ -175,6 +200,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     int? termMonths,
     double? interestRate,
     List<Nominee> nominees = const [],
+    List<DepositExtension> extensions = const [],
     RecurringDepositStatus status = RecurringDepositStatus.active,
     DateTime? discontinuedAt,
     DateTime? closedAt,
@@ -243,6 +269,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
         schemeType: schemeType,
         startDate: startDate,
         nominees: Nominee.sanitizeAll(nominees),
+        extensions: extensions,
         status: status,
         discontinuedAt: discontinuedAt?.toDateOnly(),
         closedAt: closedAt?.toDateOnly(),
@@ -294,6 +321,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     required DateTime startDate,
     required bool hasPayments,
     List<Nominee> nominees = const [],
+    List<DepositExtension>? extensions,
     RecurringDepositStatus status = RecurringDepositStatus.active,
     DateTime? discontinuedAt,
     DateTime? closedAt,
@@ -314,6 +342,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
       schemeType: schemeType,
       startDate: startDate,
       nominees: nominees,
+      extensions: extensions ?? existing.extensions,
       status: status,
       discontinuedAt: status == RecurringDepositStatus.active
           ? null

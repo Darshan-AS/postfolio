@@ -1,6 +1,8 @@
 import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
+import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
@@ -97,7 +99,64 @@ abstract final class DepositLifecyclePolicy {
 
     return null;
   }
+
+  /// Whether [deposit] is eligible for a scheme extension (active RD or active TD).
+  static bool canExtend(BaseDeposit deposit) =>
+      deposit.isActive &&
+      (deposit is RecurringDeposit ||
+          (deposit is OneTimeDeposit &&
+              deposit.schemeType == OneTimeSchemeType.timeDeposit));
+
+  /// Pre-fills the next extension's statutory defaults for an RD (+5Y at original opening rate)
+  /// or TD (+same tenure at the India Post TD rate applicable on the current maturity date).
+  static DepositExtensionDefaults buildNextExtensionDefaults(
+    BaseDeposit deposit, {
+    PostalRateService postalRateService = const PostalRateService(),
+  }) {
+    final extensionNo = deposit.extensions.length + 1;
+    final extendedFromDate = deposit.maturityDate.toDateOnly();
+
+    if (deposit is RecurringDeposit) {
+      return (
+        extensionNo: extensionNo,
+        extendedFromDate: extendedFromDate,
+        addedYears: 5,
+        addedMonths: 0,
+        interestRate: deposit.interestRate,
+        defaultRdMode: RDExtensionMode.withDeposits,
+      );
+    }
+
+    if (deposit is OneTimeDeposit &&
+        deposit.schemeType == OneTimeSchemeType.timeDeposit) {
+      final resolvedTerms = postalRateService.resolveOneTimeSchemeTerms(
+        schemeType: OneTimeSchemeType.timeDeposit,
+        startDate: extendedFromDate,
+        tdTenureYears: deposit.termYears,
+      );
+      return (
+        extensionNo: extensionNo,
+        extendedFromDate: extendedFromDate,
+        addedYears: deposit.termYears,
+        addedMonths: 0,
+        interestRate: resolvedTerms.interestRate,
+        defaultRdMode: null,
+      );
+    }
+
+    throw ArgumentError('Deposit does not support scheme extensions: $deposit');
+  }
 }
+
+/// Pre-filled statutory defaults for recording the next extension on an RD or TD.
+typedef DepositExtensionDefaults = ({
+  int extensionNo,
+  DateTime extendedFromDate,
+  int addedYears,
+  int addedMonths,
+  double interestRate,
+  RDExtensionMode? defaultRdMode,
+});
 
 /// Result of checking an RD's projected ledger balances before closing or discontinuing.
 typedef RDClosureCheckResult = ({

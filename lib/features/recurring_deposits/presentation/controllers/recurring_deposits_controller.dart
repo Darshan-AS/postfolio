@@ -9,6 +9,7 @@ import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
@@ -408,6 +409,24 @@ class RecurringDepositsController extends _$RecurringDepositsController {
           closureReason: closureReason,
           closureNotes: closureNotes,
         );
+  }
+
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) {
+    return ref
+        .read(recurringDepositRepositoryProvider)
+        .saveDepositExtension(accountId, extension);
+  }
+
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) {
+    return ref
+        .read(recurringDepositRepositoryProvider)
+        .deleteDepositExtension(accountId, extensionId);
   }
 }
 

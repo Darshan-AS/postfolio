@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/mocks/demo_data_source_provider.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
@@ -32,6 +33,14 @@ abstract class RecurringDepositRepository {
     String? closureNotes,
   });
   Future<Result<void, String>> deleteRecurringDeposit(String id);
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  );
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  );
 }
 
 /// In-memory deposits store for demo mode and tests. Ledger facts live in
@@ -155,6 +164,47 @@ class FakeRecurringDepositRepository implements RecurringDepositRepository {
     if (_deposits.length == before) {
       return Failure(t.errors.recurringDepositNotFound);
     }
+    _emit();
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) async {
+    final index = _deposits.indexWhere((d) => d.id == accountId);
+    if (index == -1) return Failure(t.errors.recurringDepositNotFound);
+    final existing = _deposits[index];
+    final normalized = extension.copyWith(
+      id: extension.id.isEmpty ? const Uuid().v7() : extension.id,
+      extendedFromDate: extension.extendedFromDate.toDateOnly(),
+    );
+    final updated = [
+      for (final e in existing.extensions)
+        if (e.id != normalized.id && e.extensionNo != normalized.extensionNo) e,
+      normalized,
+    ]..sort((a, b) => a.extensionNo.compareTo(b.extensionNo));
+    _deposits[index] = existing.copyWith(extensions: updated);
+    _emit();
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) async {
+    final index = _deposits.indexWhere((d) => d.id == accountId);
+    if (index == -1) return Failure(t.errors.recurringDepositNotFound);
+    final existing = _deposits[index];
+    final updated = existing.extensions
+        .where((e) => e.id != extensionId)
+        .toList();
+    if (updated.length == existing.extensions.length) {
+      return Failure(t.errors.recordNotFound);
+    }
+    _deposits[index] = existing.copyWith(extensions: updated);
     _emit();
     return const Success(null);
   }

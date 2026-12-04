@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:postfolio/core/enums/payout_frequency.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
@@ -25,6 +27,7 @@ class ProjectionCalculator {
     int? termYears,
     int? termMonths,
     int defaultedMonths = 0,
+    List<DepositExtension> extensions = const [],
     PostalRateService postalRateService = _postalRateService,
   }) {
     final postalTerms = postalRateService.resolveRecurringSchemeTerms(
@@ -39,16 +42,26 @@ class ProjectionCalculator {
         : postalTerms.termYears;
     final resolvedMonths = termMonths ?? postalTerms.termMonths;
 
-    final totalMonths = (resolvedYears * _monthsInYear) + resolvedMonths;
+    final baseMonths = (resolvedYears * _monthsInYear) + resolvedMonths;
+    final withDepositMonths =
+        baseMonths +
+        extensions
+            .where((e) => e.rdMode == RDExtensionMode.withDeposits)
+            .fold<int>(0, (sum, e) => sum + e.totalMonths);
+    final withoutDepositMonths = extensions
+        .where((e) => e.rdMode == RDExtensionMode.withoutDeposits)
+        .fold<int>(0, (sum, e) => sum + e.totalMonths);
+    final effectiveMonths = withDepositMonths + withoutDepositMonths;
+
     final decimalInterestRate = resolvedRate / _percentageDivisor;
     final quarterlyInterestRate = decimalInterestRate / _quartersInYear;
 
     // RD Compounding Formula: M = sum(P * (1 + r/n)^(n*t_i))
     // t_i is the time in quarters the i-th deposit stays in the account
-    final maturityAmount =
-        List.generate(totalMonths, (index) {
-          // totalMonths - index gives us months remaining for this deposit
-          final monthsRemaining = totalMonths - index;
+    final accumulatedWithDeposits =
+        List.generate(withDepositMonths, (index) {
+          // withDepositMonths - index gives us months remaining for this deposit
+          final monthsRemaining = withDepositMonths - index;
           final quartersRemaining = monthsRemaining / _monthsInQuarter;
           return monthlyInstallment *
               pow(1 + quarterlyInterestRate, quartersRemaining);
@@ -58,13 +71,23 @@ class ProjectionCalculator {
               accumulatedTotal + installmentMaturity,
         );
 
-    final totalInvested = monthlyInstallment * totalMonths;
+    // India Post RD continuation without deposits compounds the accumulated
+    // corpus quarterly at the original opening rate for the retention period.
+    final maturityAmount = withoutDepositMonths > 0
+        ? accumulatedWithDeposits *
+              pow(
+                1 + quarterlyInterestRate,
+                withoutDepositMonths / _monthsInQuarter,
+              )
+        : accumulatedWithDeposits;
+
+    final totalInvested = monthlyInstallment * withDepositMonths;
     final totalInterestEarned = maturityAmount - totalInvested;
 
     // RD maturity date is extended by defaults and clamped to calendar month-end.
     final maturityDate = startDate
         .toLocalDate()
-        .addMonths(totalMonths + defaultedMonths)
+        .addMonths(effectiveMonths + defaultedMonths)
         .toDateTime();
 
     return InvestmentProjection.wealthAccumulation(
@@ -73,8 +96,8 @@ class ProjectionCalculator {
       totalInterestEarned: totalInterestEarned,
       maturityDate: maturityDate,
       interestRate: resolvedRate,
-      termYears: resolvedYears,
-      termMonths: resolvedMonths,
+      termYears: effectiveMonths ~/ _monthsInYear,
+      termMonths: effectiveMonths % _monthsInYear,
     );
   }
 
@@ -85,6 +108,7 @@ class ProjectionCalculator {
     required DateTime startDate,
     required int termYears,
     double? interestRate,
+    List<DepositExtension> extensions = const [],
     PostalRateService postalRateService = _postalRateService,
   }) {
     final postalTerms = postalRateService.resolveOneTimeSchemeTerms(
@@ -96,17 +120,35 @@ class ProjectionCalculator {
         ? interestRate
         : postalTerms.interestRate;
 
-    final decimalInterestRate = resolvedRate / _percentageDivisor;
-    final quarterlyInterestRate = decimalInterestRate / _quartersInYear;
+    final baseQuarterlyRate =
+        (resolvedRate / _percentageDivisor) / _quartersInYear;
 
     // Annual Payout: P * [ (1 + r/n)^n - 1 ]
-    final annualPayout =
-        principal * (pow(1 + quarterlyInterestRate, _quartersInYear) - 1);
-    final totalInterestEarned = annualPayout * termYears;
+    final baseAnnual =
+        principal * (pow(1 + baseQuarterlyRate, _quartersInYear) - 1);
+    final baseInterest = baseAnnual * termYears;
 
+    var extensionInterest = 0.0;
+    var activeAnnualPayout = baseAnnual;
+    var activeRate = resolvedRate;
+    var addedMonths = 0;
+
+    for (final ext in extensions) {
+      final extQuarterlyRate =
+          (ext.interestRate / _percentageDivisor) / _quartersInYear;
+      final extAnnual =
+          principal * (pow(1 + extQuarterlyRate, _quartersInYear) - 1);
+      extensionInterest += extAnnual * (ext.totalMonths / _monthsInYear);
+      activeAnnualPayout = extAnnual;
+      activeRate = ext.interestRate;
+      addedMonths += ext.totalMonths;
+    }
+
+    final totalInterestEarned = baseInterest + extensionInterest;
+    final effectiveMonths = (termYears * _monthsInYear) + addedMonths;
     final maturityDate = startDate
         .toLocalDate()
-        .addYears(termYears)
+        .addMonths(effectiveMonths)
         .toDateTime();
 
     return InvestmentProjection.incomeGeneration(
@@ -114,10 +156,11 @@ class ProjectionCalculator {
       maturityAmount: principal, // Principal is returned at maturity
       totalInterestEarned: totalInterestEarned,
       maturityDate: maturityDate,
-      periodicPayoutAmount: annualPayout,
+      periodicPayoutAmount: activeAnnualPayout,
       payoutFrequency: PayoutFrequency.annually,
-      interestRate: resolvedRate,
-      termYears: termYears,
+      interestRate: activeRate,
+      termYears: effectiveMonths ~/ _monthsInYear,
+      termMonths: effectiveMonths % _monthsInYear,
     );
   }
 
@@ -281,6 +324,7 @@ class ProjectionCalculator {
     double? interestRate,
     int? termYears,
     int? termMonths,
+    List<DepositExtension> extensions = const [],
     PostalRateService postalRateService = _postalRateService,
   }) => switch (schemeType) {
     OneTimeSchemeType.timeDeposit => calculateTD(
@@ -288,6 +332,7 @@ class ProjectionCalculator {
       interestRate: interestRate,
       startDate: startDate,
       termYears: termYears ?? OneTimeSchemeType.timeDeposit.defaultTenureYears,
+      extensions: extensions,
       postalRateService: postalRateService,
     ),
     OneTimeSchemeType.monthlyIncomeScheme => calculateMIS(

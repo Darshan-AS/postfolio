@@ -166,7 +166,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
   final items = <RDMonthlyOperationItem>[];
 
   for (var deposit in deposits) {
-    if (deposit.status != RecurringDepositStatus.active) continue;
+    if (!deposit.isCollectingMonthly) continue;
     final liveName = customerNames[deposit.customerId];
     if (liveName != null && liveName != deposit.customerName) {
       deposit = deposit.copyWith(customerName: liveName);
@@ -524,7 +524,7 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
 
     final deposits = <RecurringDeposit>[
       for (final d in allDeposits)
-        if (d.status == RecurringDepositStatus.active)
+        if (d.isCollectingMonthly)
           if (_isActiveInMonth(d, targetMonth) &&
               (rebuildAll || !summaries.containsKey(d.id)))
             d,

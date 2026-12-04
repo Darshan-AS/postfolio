@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
@@ -31,6 +32,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     required OneTimeSchemeType schemeType,
     @DateOnlyConverter() required DateTime startDate,
     @Default([]) List<Nominee> nominees,
+    @Default([]) List<DepositExtension> extensions,
     @Default(OneTimeDepositStatus.active) OneTimeDepositStatus status,
     @NullableDateOnlyConverter() DateTime? closedAt,
     ClosureReason? closureReason,
@@ -49,7 +51,11 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         startDate: startDate,
         termYears: termYears,
         termMonths: termMonths,
+        extensions: extensions,
       );
+
+  @override
+  bool get isExtended => extensions.isNotEmpty;
 
   @override
   double get maturityAmount => projection.maturityAmount;
@@ -120,6 +126,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     int? termMonths,
     double? interestRate,
     List<Nominee> nominees = const [],
+    List<DepositExtension> extensions = const [],
     OneTimeDepositStatus status = OneTimeDepositStatus.active,
     DateTime? closedAt,
     ClosureReason? closureReason,
@@ -195,6 +202,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         schemeType: schemeType,
         startDate: startDate,
         nominees: Nominee.sanitizeAll(nominees),
+        extensions: extensions,
         status: status,
         closedAt: closedAt?.toDateOnly(),
         closureReason: closureReason,

@@ -142,7 +142,9 @@ abstract final class DashboardCalculator {
     var activeRdTotalCommitted = 0.0;
     for (final rd in activeRds) {
       activeCustomerIds.add(rd.customerId);
-      activeRdMonthlyInstallment += rd.installmentAmount;
+      if (rd.isCollectingMonthly) {
+        activeRdMonthlyInstallment += rd.installmentAmount;
+      }
       activeRdTotalCommitted += rd.totalScheduledAmount;
     }
     for (final rd in rds) {
@@ -229,7 +231,7 @@ abstract final class DashboardCalculator {
     var overdueCount = 0;
 
     for (final rd in rds) {
-      if (rd.status != RecurringDepositStatus.active) continue;
+      if (!rd.isCollectingMonthly) continue;
       final no = RDScheduleFactory.installmentNoFor(rd.startDate, month);
       if (no < 1 || no > rd.totalMonths) continue;
 
