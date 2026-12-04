@@ -72,6 +72,7 @@ class RDTransactionsSection extends HookConsumerWidget {
     final passbook = ledger.passbook;
     final isActive = deposit.isActive;
     final isClosed = deposit.isClosed;
+    final showLifecycleBanner = !isActive || !deposit.isCollectingMonthly;
     final receivableAmount = projection?.summary.receivable ?? 0.0;
 
     Future<void> handleCollect() async {
@@ -132,7 +133,7 @@ class RDTransactionsSection extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!isActive) ...[
+          if (showLifecycleBanner) ...[
             RDLifecycleBanner(
               deposit: deposit,
               receivableAmount: receivableAmount,
@@ -210,7 +211,7 @@ class RDTransactionsSection extends HookConsumerWidget {
           ),
         ),
         if (isOpen) ...[
-          if (!isActive) ...[
+          if (showLifecycleBanner) ...[
             AppSpacings.gapSm,
             RDLifecycleBanner(
               deposit: deposit,

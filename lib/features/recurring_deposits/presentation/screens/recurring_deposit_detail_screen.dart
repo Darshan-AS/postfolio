@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
@@ -16,6 +17,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
+import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
@@ -129,6 +131,16 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
             // In the menu, with its label, as on the deposit's row in the list. It was a bare
             // seal icon in the app bar.
             menuActions: [
+              if (DepositLifecyclePolicy.canExtend(deposit))
+                EntityAction(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendarAdd01,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: t.lifecycle.extendDeposit,
+                  onTap: () =>
+                      showExtendRecurringDepositSheet(context, ref, deposit),
+                ),
               if (deposit.isActive)
                 EntityAction(
                   icon: const AppIcon(
@@ -383,6 +395,15 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                         ),
                       ],
                     ),
+                    if (deposit.extensions.isNotEmpty) ...[
+                      AppSpacings.gapLg,
+                      DepositExtensionsSection(
+                        extensions: deposit.extensions,
+                        onRemoveExtension: (extension) => ref
+                            .read(recurringDepositsControllerProvider.notifier)
+                            .deleteDepositExtension(deposit.id, extension.id),
+                      ),
+                    ],
                     if (DepositLifecycleSection(
                       isClosed: deposit.isClosed,
                       isDiscontinued: deposit.isDiscontinued,

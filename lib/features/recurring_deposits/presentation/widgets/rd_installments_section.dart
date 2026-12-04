@@ -175,6 +175,14 @@ class _Passbook extends StatelessWidget {
             isBusy: isBusy,
           )
         else ...[
+          if (!deposit.isCollectingMonthly) ...[
+            RDLifecycleBanner(
+              deposit: deposit,
+              receivableAmount: summary.receivable,
+              isBusy: isBusy,
+            ),
+            AppSpacings.gapMd,
+          ],
           RDPassbookNextDueLine(
             nextDue: nextDue,
             now: now,

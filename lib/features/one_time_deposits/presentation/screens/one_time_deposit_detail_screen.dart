@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -12,6 +13,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
@@ -85,6 +87,16 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
             // In the menu, with its label, as on the deposit's row in the list. It was a bare
             // seal icon in the app bar.
             menuActions: [
+              if (DepositLifecyclePolicy.canExtend(deposit))
+                EntityAction(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendarAdd01,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: t.lifecycle.extendDeposit,
+                  onTap: () =>
+                      showExtendOneTimeDepositSheet(context, ref, deposit),
+                ),
               EntityAction(
                 icon: AppIcon(
                   deposit.status == OneTimeDepositStatus.active
@@ -293,6 +305,15 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (deposit.extensions.isNotEmpty) ...[
+                AppSpacings.gapLg,
+                DepositExtensionsSection(
+                  extensions: deposit.extensions,
+                  onRemoveExtension: (extension) => ref
+                      .read(oneTimeDepositsControllerProvider.notifier)
+                      .deleteDepositExtension(deposit.id, extension.id),
+                ),
+              ],
               if (DepositLifecycleSection(
                 isClosed: deposit.isClosed,
                 closedAt: deposit.closedAt,

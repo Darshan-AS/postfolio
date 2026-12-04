@@ -14,6 +14,7 @@ import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/domain/close_deposit_sheet.dart';
+import 'package:postfolio/core/widgets/domain/extend_deposit_sheet.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
@@ -33,6 +34,24 @@ String? _rdSubtitle(RecurringDeposit deposit) {
     if (accountNo.isNotEmpty) accountNo,
   ];
   return parts.isEmpty ? null : parts.join(t.format.bulletSeparator);
+}
+
+/// Opens the shared Extend Deposit sheet configured for an active RD [deposit].
+Future<bool?> showExtendRecurringDepositSheet(
+  BuildContext context,
+  WidgetRef ref,
+  RecurringDeposit deposit,
+) {
+  final defaults = DepositLifecyclePolicy.buildNextExtensionDefaults(deposit);
+  return showExtendDepositSheet(
+    context,
+    deposit: deposit,
+    defaults: defaults,
+    subtitle: _rdSubtitle(deposit),
+    onConfirmExtend: (extension) => ref
+        .read(recurringDepositsControllerProvider.notifier)
+        .saveDepositExtension(deposit.id, extension),
+  );
 }
 
 /// Opens the shared Close Account sheet configured for [deposit], with live RD

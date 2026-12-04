@@ -6,11 +6,42 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/domain/close_deposit_sheet.dart';
+import 'package:postfolio/core/widgets/domain/extend_deposit_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
+
+String? _otdSubtitle(OneTimeDeposit deposit) {
+  final customerName = deposit.customerName?.trim() ?? '';
+  final accountNo = deposit.accountNo?.trim() ?? '';
+  final subtitleParts = <String>[
+    if (customerName.isNotEmpty) customerName,
+    if (accountNo.isNotEmpty) accountNo,
+  ];
+  return subtitleParts.isEmpty
+      ? null
+      : subtitleParts.join(t.format.bulletSeparator);
+}
+
+/// Opens the shared Extend Deposit sheet configured for an active TD [deposit].
+Future<bool?> showExtendOneTimeDepositSheet(
+  BuildContext context,
+  WidgetRef ref,
+  OneTimeDeposit deposit,
+) {
+  final defaults = DepositLifecyclePolicy.buildNextExtensionDefaults(deposit);
+  return showExtendDepositSheet(
+    context,
+    deposit: deposit,
+    defaults: defaults,
+    subtitle: _otdSubtitle(deposit),
+    onConfirmExtend: (extension) => ref
+        .read(oneTimeDepositsControllerProvider.notifier)
+        .saveDepositExtension(deposit.id, extension),
+  );
+}
 
 /// Opens the shared Close Account sheet configured for [deposit].
 Future<bool?> showCloseOneTimeDepositSheet(
@@ -19,19 +50,10 @@ Future<bool?> showCloseOneTimeDepositSheet(
   OneTimeDeposit deposit,
 ) {
   final today = ref.read(currentDateProvider);
-  final customerName = deposit.customerName?.trim() ?? '';
-  final accountNo = deposit.accountNo?.trim() ?? '';
-  final subtitleParts = <String>[
-    if (customerName.isNotEmpty) customerName,
-    if (accountNo.isNotEmpty) accountNo,
-  ];
-  final subtitle = subtitleParts.isEmpty
-      ? null
-      : subtitleParts.join(t.format.bulletSeparator);
 
   return showCloseDepositSheet(
     context,
-    subtitle: subtitle,
+    subtitle: _otdSubtitle(deposit),
     initialReason: DepositLifecyclePolicy.suggestedClosureReason(
       deposit,
       asOf: today,

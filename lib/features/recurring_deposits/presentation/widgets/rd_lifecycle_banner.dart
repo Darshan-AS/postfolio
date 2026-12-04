@@ -17,8 +17,9 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_pa
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// Calm tonal banner displayed in RD Passbook and Transactions tabs when an RD is
-/// `closed` (read-only notice + Reopen) or `discontinued` (maturity tracking notice +
-/// Settle Receivable / Revive / Close actions).
+/// `closed` (read-only notice + Reopen), `discontinued` (maturity tracking notice +
+/// Settle Receivable / Revive / Close actions), or active but extended without monthly
+/// deposits (calm info notice explaining exclusion from Monthly Hub).
 class RDLifecycleBanner extends ConsumerWidget {
   const RDLifecycleBanner({
     super.key,
@@ -34,6 +35,8 @@ class RDLifecycleBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return switch (deposit.status) {
+      RecurringDepositStatus.active when !deposit.isCollectingMonthly =>
+        _ExtendedWithoutDepositsBanner(deposit: deposit),
       RecurringDepositStatus.active => const SizedBox.shrink(),
       RecurringDepositStatus.closed => _ClosedBanner(
         deposit: deposit,
@@ -45,6 +48,64 @@ class RDLifecycleBanner extends ConsumerWidget {
         isBusy: isBusy,
       ),
     };
+  }
+}
+
+class _ExtendedWithoutDepositsBanner extends StatelessWidget {
+  const _ExtendedWithoutDepositsBanner({required this.deposit});
+
+  final RecurringDeposit deposit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final emphasized = AppTypography.emphasizedOf(context);
+    final banners = t.lifecycle.banners;
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.secondaryContainer,
+        shape: AppShapes.rounded(AppShapes.groupOuter),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.paddingLg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIcon(
+              HugeIcons.strokeRoundedInformationCircle,
+              size: AppDimensions.iconMd,
+              color: scheme.onSecondaryContainer,
+            ),
+            AppSpacings.gapMd,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    banners.extendedWithoutDepositsTitle(
+                      maturityDate: deposit.maturityDate.toAppFormat(),
+                    ),
+                    style: emphasized.titleSmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                  AppSpacings.gapXxs,
+                  Text(
+                    banners.extendedWithoutDepositsSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
