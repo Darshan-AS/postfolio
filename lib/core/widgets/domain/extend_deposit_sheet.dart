@@ -187,7 +187,7 @@ class _ExtendDepositSheet extends HookConsumerWidget {
           : double.parse(rateController.text.trim());
       final trimmedNotes = notesController.text.trim();
       final extension = DepositExtension(
-        id: const Uuid().v4(),
+        id: const Uuid().v7(),
         extensionNo: defaults.extensionNo,
         extendedFromDate: extendedFromDate.value,
         addedYears: defaults.addedYears,

@@ -399,9 +399,17 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                       AppSpacings.gapLg,
                       DepositExtensionsSection(
                         extensions: deposit.extensions,
-                        onRemoveExtension: (extension) => ref
-                            .read(recurringDepositsControllerProvider.notifier)
-                            .deleteDepositExtension(deposit.id, extension.id),
+                        onRemoveExtension: deposit.isActive
+                            ? (extension) => ref
+                                  .read(
+                                    recurringDepositsControllerProvider
+                                        .notifier,
+                                  )
+                                  .deleteDepositExtension(
+                                    deposit.id,
+                                    extension.id,
+                                  )
+                            : null,
                       ),
                     ],
                     if (DepositLifecycleSection(

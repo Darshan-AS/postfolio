@@ -309,9 +309,11 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                 AppSpacings.gapLg,
                 DepositExtensionsSection(
                   extensions: deposit.extensions,
-                  onRemoveExtension: (extension) => ref
-                      .read(oneTimeDepositsControllerProvider.notifier)
-                      .deleteDepositExtension(deposit.id, extension.id),
+                  onRemoveExtension: deposit.isActive
+                      ? (extension) => ref
+                            .read(oneTimeDepositsControllerProvider.notifier)
+                            .deleteDepositExtension(deposit.id, extension.id)
+                      : null,
                 ),
               ],
               if (DepositLifecycleSection(

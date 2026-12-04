@@ -568,6 +568,75 @@ void main() {
 
       expect(harness.otdRepo.deposits.single.extensions, isEmpty);
     });
+
+    testWidgets('hides Remove action on closed TD extension history', (
+      tester,
+    ) async {
+      final ext1 = DepositExtension(
+        id: 'td-ext-closed',
+        extensionNo: 1,
+        extendedFromDate: DateTime(2026, 1, 10),
+        addedYears: 5,
+        interestRate: 7.5,
+      );
+      final td = makeOtd(
+        id: 'td-closed-hist',
+        status: OneTimeDepositStatus.closed,
+        extensions: [ext1],
+      );
+
+      await pumpHarness(
+        tester,
+        otds: [td],
+        home: const OneTimeDepositDetailScreen(depositId: 'td-closed-hist'),
+      );
+
+      final sectionTitle = find.text(t.lifecycle.extensions.title);
+      await tester.scrollUntilVisible(
+        sectionTitle,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(sectionTitle, findsOneWidget);
+      expect(find.text(t.lifecycle.extensions.removeAction), findsNothing);
+    });
+
+    testWidgets('hides Remove action on discontinued RD extension history', (
+      tester,
+    ) async {
+      final ext1 = DepositExtension(
+        id: 'rd-ext-disc',
+        extensionNo: 1,
+        extendedFromDate: DateTime(2026, 1, 10),
+        addedYears: 5,
+        interestRate: 6.7,
+        rdMode: RDExtensionMode.withDeposits,
+      );
+      final rd = makeRd(
+        id: 'rd-disc-hist',
+        status: RecurringDepositStatus.discontinued,
+        extensions: [ext1],
+      );
+
+      await pumpHarness(
+        tester,
+        rds: [rd],
+        home: const RecurringDepositDetailScreen(depositId: 'rd-disc-hist'),
+      );
+
+      final sectionTitle = find.text(t.lifecycle.extensions.title);
+      await tester.scrollUntilVisible(
+        sectionTitle,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(sectionTitle, findsOneWidget);
+      expect(find.text(t.lifecycle.extensions.removeAction), findsNothing);
+    });
   });
 
   group('Extended RD Passbook & Transactions support', () {
