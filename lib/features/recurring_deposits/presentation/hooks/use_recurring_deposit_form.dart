@@ -250,6 +250,8 @@ RecurringDepositFormState useRecurringDepositForm({
           ? cleanedAmountStr
           : amountFormatter.getUnformattedValue().toString();
 
+      final isClosed = selectedStatus.value == RecurringDepositStatus.closed;
+      final isActive = selectedStatus.value == RecurringDepositStatus.active;
       isSaving.value = true;
       final result = await ref
           .read(recurringDepositsControllerProvider.notifier)
@@ -264,6 +266,10 @@ RecurringDepositFormState useRecurringDepositForm({
             customerId: selectedCustomerId.value ?? '',
             schemeType: selectedScheme.value,
             status: selectedStatus.value,
+            discontinuedAt: isActive ? null : deposit?.discontinuedAt,
+            closedAt: isClosed ? deposit?.closedAt : null,
+            closureReason: isClosed ? deposit?.closureReason : null,
+            closureNotes: isClosed ? deposit?.closureNotes : null,
             startDate: startDate.value,
             nominees: nominees.value,
             initialPaidInstallments: initialPaidInstallmentsController.text,

@@ -50,6 +50,7 @@ class StorageService {
   static const _rdSortFieldKey = 'rd_sort_field';
   static const _rdSortDirectionKey = 'rd_sort_direction';
   static const _rdStatusFiltersKey = 'rd_status_filters_v2';
+  static const _legacyRdStatusFiltersKey = 'rd_status_filters';
   static const _rdUrgencyFiltersKey = 'rd_urgency_filters';
 
   bool get isDemoMode => _prefs.getBool(_demoModeKey) ?? false;
@@ -107,6 +108,7 @@ class StorageService {
       _prefs.remove(_rdSortFieldKey),
       _prefs.remove(_rdSortDirectionKey),
       _prefs.remove(_rdStatusFiltersKey),
+      _prefs.remove(_legacyRdStatusFiltersKey),
       _prefs.remove(_rdUrgencyFiltersKey),
     ]);
   }

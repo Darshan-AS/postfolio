@@ -315,10 +315,18 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
       startDate: startDate,
       nominees: nominees,
       status: status,
-      discontinuedAt: discontinuedAt ?? existing.discontinuedAt,
-      closedAt: closedAt ?? existing.closedAt,
-      closureReason: closureReason ?? existing.closureReason,
-      closureNotes: closureNotes ?? existing.closureNotes,
+      discontinuedAt: status == RecurringDepositStatus.active
+          ? null
+          : (discontinuedAt ?? existing.discontinuedAt),
+      closedAt: status == RecurringDepositStatus.closed
+          ? (closedAt ?? existing.closedAt)
+          : null,
+      closureReason: status == RecurringDepositStatus.closed
+          ? (closureReason ?? existing.closureReason)
+          : null,
+      closureNotes: status == RecurringDepositStatus.closed
+          ? (closureNotes ?? existing.closureNotes)
+          : null,
       initialPaidInstallments: initialPaidInstallments,
       openingReceivable: openingReceivable,
     );

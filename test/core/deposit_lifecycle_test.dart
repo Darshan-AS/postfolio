@@ -7,6 +7,7 @@ import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/services/storage_service.dart';
+import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/dashboard/domain/dashboard_models.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
@@ -31,6 +32,7 @@ RecurringDeposit _rd({
   DateTime? discontinuedAt,
   DateTime? closedAt,
   ClosureReason? closureReason,
+  String? closureNotes,
 }) => RecurringDeposit(
   id: id,
   customerId: customerId,
@@ -45,6 +47,7 @@ RecurringDeposit _rd({
   discontinuedAt: discontinuedAt,
   closedAt: closedAt,
   closureReason: closureReason,
+  closureNotes: closureNotes,
 );
 
 OneTimeDeposit _otd({
@@ -532,6 +535,88 @@ void main() {
           RecurringDepositStatus.discontinued,
           RecurringDepositStatus.closed,
         ]);
+
+        await storage.clearListCriteria();
+        expect(prefs.containsKey('rd_status_filters_v2'), isFalse);
+        expect(prefs.containsKey('rd_status_filters'), isFalse);
+      },
+    );
+  });
+
+  group('RecurringDeposit.update lifecycle metadata', () {
+    test(
+      'preserves closure metadata when remaining closed and clears when reopened',
+      () {
+        final closed = _rd(
+          startDate: DateTime(2020, 1, 10),
+          status: RecurringDepositStatus.closed,
+          discontinuedAt: DateTime(2023, 5, 1),
+          closedAt: DateTime(2025, 1, 10),
+          closureReason: ClosureReason.matured,
+          closureNotes: 'Withdrawn at branch',
+        );
+
+        final stillClosed = RecurringDeposit.update(
+          existing: closed,
+          serialNo: closed.serialNo,
+          accountNo: closed.accountNo,
+          installmentAmount: closed.installmentAmount,
+          termYears: closed.termYears,
+          termMonths: closed.termMonths,
+          interestRate: closed.interestRate,
+          customerId: closed.customerId,
+          schemeType: closed.schemeType,
+          startDate: closed.startDate,
+          hasPayments: false,
+          status: RecurringDepositStatus.closed,
+        );
+        expect(stillClosed, isA<Success<RecurringDeposit, String>>());
+        final kept = (stillClosed as Success<RecurringDeposit, String>).value;
+        expect(kept.closedAt, DateTime(2025, 1, 10));
+        expect(kept.closureReason, ClosureReason.matured);
+        expect(kept.closureNotes, 'Withdrawn at branch');
+        expect(kept.discontinuedAt, DateTime(2023, 5, 1));
+
+        final toDiscontinued = RecurringDeposit.update(
+          existing: closed,
+          serialNo: closed.serialNo,
+          accountNo: closed.accountNo,
+          installmentAmount: closed.installmentAmount,
+          termYears: closed.termYears,
+          termMonths: closed.termMonths,
+          interestRate: closed.interestRate,
+          customerId: closed.customerId,
+          schemeType: closed.schemeType,
+          startDate: closed.startDate,
+          hasPayments: false,
+          status: RecurringDepositStatus.discontinued,
+        );
+        final disc =
+            (toDiscontinued as Success<RecurringDeposit, String>).value;
+        expect(disc.discontinuedAt, DateTime(2023, 5, 1));
+        expect(disc.closedAt, isNull);
+        expect(disc.closureReason, isNull);
+        expect(disc.closureNotes, isNull);
+
+        final toActive = RecurringDeposit.update(
+          existing: closed,
+          serialNo: closed.serialNo,
+          accountNo: closed.accountNo,
+          installmentAmount: closed.installmentAmount,
+          termYears: closed.termYears,
+          termMonths: closed.termMonths,
+          interestRate: closed.interestRate,
+          customerId: closed.customerId,
+          schemeType: closed.schemeType,
+          startDate: closed.startDate,
+          hasPayments: false,
+          status: RecurringDepositStatus.active,
+        );
+        final reopened = (toActive as Success<RecurringDeposit, String>).value;
+        expect(reopened.discontinuedAt, isNull);
+        expect(reopened.closedAt, isNull);
+        expect(reopened.closureReason, isNull);
+        expect(reopened.closureNotes, isNull);
       },
     );
   });

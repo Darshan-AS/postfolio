@@ -258,6 +258,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
           ? cleanedAmountStr
           : amountFormatter.getUnformattedValue().toString();
 
+      final isClosed = selectedStatus.value == OneTimeDepositStatus.closed;
       isSaving.value = true;
       final result = await ref
           .read(oneTimeDepositsControllerProvider.notifier)
@@ -271,6 +272,9 @@ OneTimeDepositFormState useOneTimeDepositForm({
             customerId: selectedCustomerId.value ?? '',
             schemeType: selectedScheme.value,
             status: selectedStatus.value,
+            closedAt: isClosed ? deposit?.closedAt : null,
+            closureReason: isClosed ? deposit?.closureReason : null,
+            closureNotes: isClosed ? deposit?.closureNotes : null,
             startDate: startDate.value,
             nominees: nominees.value,
           );
