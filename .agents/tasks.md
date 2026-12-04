@@ -2,6 +2,15 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🔄 Deposit Lifecycle & Scheme Extensions (2026-12-04)
+*Phase 1 implemented & verified on branch `feat/deposit-lifecycle-phase-1`; log: `.agents/session_logs/2026-12-04_session_1.md`.*
+- [x] **Phase 1 — Deposit Lifecycle, Discontinuation & Safe Closure (`f7e8620`, `6db2ee7`, `32ed17f`, `f029508`)**:
+  - Added `supabase/migrations/20261204000000_deposit_lifecycle.sql` (`discontinued_at`, `closed_at`, `closure_reason`, `closure_notes`, `recurring_deposits_status_check`, `security_invoker` views, RPC updates + overload drops), updated `supabase/seed.sql`, and verified **24/24** SQL contract assertions (`rd_ledger_facts_rls.sql` `CASE 24a–24e`).
+  - Split `DepositStatus` into `RecurringDepositStatus` (`active`/`discontinued`/`closed`), `OneTimeDepositStatus` (`active`/`closed`), and `ClosureReason` (`matured`/`premature`/`handedOff`); added `DepositLifecyclePolicy` & `RDClosureCheck.evaluate`; froze closed/discontinued RD ledgers with revival fallback in `RDLedgerProjector`; preserved/cleared lifecycle metadata across form edits (`useOneTimeDepositForm`, `useRecurringDepositForm`, `RecurringDeposit.update`).
+  - Shipped `CloseDepositSheet` with live RD receivable/PO warning (`Settle ₹X now` + `Close anyway`), Discontinue/Revive/Reopen flows, `DepositLifecycleSection`, and closed/discontinued ledger banners & read-only guards; verified `dart format` (`390` files), `dart analyze --fatal-infos` (`0` issues), **669/669** fast tests, and **87.1%** hand-written coverage (`90.1/86.3/79.9/87.0`).
+- [ ] **Hosted DB Migration Before Production Release**: Run `supabase db push` to apply `supabase/migrations/20261204000000_deposit_lifecycle.sql` to hosted production Supabase before deploying this client build.
+- [ ] **Phase 2 — Scheme Extensions (Planned)**: Add `deposit_extensions` table + `DepositExtension` domain model + `RDExtensionMode` supporting RD +5Y extension (with or without further monthly deposits) and TD +tenure extension, backed by a segmented-rate `ProjectionCalculator` and extension UI flows.
+
 ## 🚀 Production Release `v3.1.0+25` (Play Store + Firebase Web Hosting — 2026-11-30)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-11-30_session_2.md`. Zero Supabase migrations required since `v3.0.0+24`.*
 - [x] **Version Bump, Changelogs & Local Builds (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.0.0+24` -> `3.1.0+25`, verified `tool/export_play_whatsnew.dart` (`429/500` chars), **645/645** fast tests (including holistic Riverpod 3 `UnmountedRefException` fix + 8th static CI guard), **86.5%** coverage, local prod `.aab`, and `flutter build web --wasm`.
