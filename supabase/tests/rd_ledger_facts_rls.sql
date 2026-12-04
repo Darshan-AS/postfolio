@@ -418,7 +418,7 @@ DECLARE
 BEGIN
   v_caught := FALSE;
   BEGIN
-    UPDATE public.recurring_deposits SET status = 'discontinued' WHERE id = v_rd_id;
+    UPDATE public.recurring_deposits SET status = 'suspended' WHERE id = v_rd_id;
   EXCEPTION WHEN check_violation THEN v_caught := TRUE;
   END;
   ASSERT v_caught, 'CASE 13f FAILED: an unknown RD status was stored';
@@ -1438,4 +1438,196 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 23 SQL CONTRACT ASSERTIONS PASSED =='
+\echo '== CASE 24: Deposit lifecycle (discontinued RD, closure audit metadata, legacy 3-arg RPC) =='
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_owner UUID := auth.uid();
+  v_customer_id UUID := (SELECT id FROM public.customers WHERE agent_id = auth.uid() LIMIT 1);
+  v_rd_id UUID := gen_random_uuid();
+  v_otd_id UUID := gen_random_uuid();
+  v_rd_row RECORD;
+  v_otd_row RECORD;
+  v_caught BOOLEAN;
+BEGIN
+  PERFORM public.save_recurring_deposit(
+    v_rd_id, v_customer_id, 'active', 'recurringDeposit',
+    'RD-LIFE-24', '924', 1000, 6.70, 5, 0, '2026-01-10', '[]'::jsonb, 0, 0
+  );
+  PERFORM public.save_one_time_deposit(
+    v_otd_id, v_customer_id, 'active', 'timeDeposit',
+    'OTD-LIFE-24', 50000, 7.50, 5, 0, '2026-01-10', '[]'::jsonb
+  );
+
+  -- 24a. RD can be set to 'discontinued' with discontinued_at and revived to 'active' clearing it.
+  PERFORM public.set_deposit_status(
+    p_id => v_rd_id,
+    p_status => 'discontinued',
+    p_discontinued_at => DATE '2026-06-15'
+  );
+  SELECT status, discontinued_at, closed_at, closure_reason, closure_notes
+  INTO v_rd_row
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+  ASSERT v_rd_row.status = 'discontinued'
+    AND v_rd_row.discontinued_at = DATE '2026-06-15'
+    AND v_rd_row.closed_at IS NULL
+    AND v_rd_row.closure_reason IS NULL
+    AND v_rd_row.closure_notes IS NULL,
+    'CASE 24a FAILED: RD discontinued status or discontinued_at not persisted in view';
+
+  PERFORM public.set_deposit_status(p_id => v_rd_id, p_status => 'active');
+  SELECT status, discontinued_at
+  INTO v_rd_row
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+  ASSERT v_rd_row.status = 'active' AND v_rd_row.discontinued_at IS NULL,
+    'CASE 24a FAILED: reviving RD to active did not clear discontinued_at';
+
+  -- 24b. OTD rejects 'discontinued' with check_violation (23514).
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.set_deposit_status(v_otd_id, 'discontinued');
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 24b FAILED: OTD accepted discontinued status';
+
+  -- 24c. 'closed' persists closed_at, closure_reason, closure_notes (and keeps discontinued_at on RD),
+  --      and rejects invalid closure_reason with check_violation (23514).
+  PERFORM public.set_deposit_status(
+    p_id => v_rd_id,
+    p_status => 'discontinued',
+    p_discontinued_at => DATE '2026-07-01'
+  );
+  PERFORM public.set_deposit_status(
+    p_id => v_rd_id,
+    p_status => 'closed',
+    p_closed_at => DATE '2026-08-20',
+    p_closure_reason => 'premature',
+    p_closure_notes => 'Closed after discontinuation'
+  );
+  SELECT status, discontinued_at, closed_at, closure_reason, closure_notes
+  INTO v_rd_row
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+  ASSERT v_rd_row.status = 'closed'
+    AND v_rd_row.discontinued_at = DATE '2026-07-01'
+    AND v_rd_row.closed_at = DATE '2026-08-20'
+    AND v_rd_row.closure_reason = 'premature'
+    AND v_rd_row.closure_notes = 'Closed after discontinuation',
+    'CASE 24c FAILED: RD closure columns or preserved discontinued_at mismatch';
+
+  PERFORM public.set_deposit_status(
+    p_id => v_otd_id,
+    p_status => 'closed',
+    p_closed_at => DATE '2026-08-25',
+    p_closure_reason => 'handedOff',
+    p_closure_notes => 'Transferred to another agent'
+  );
+  SELECT status, closed_at, closure_reason, closure_notes
+  INTO v_otd_row
+  FROM public.one_time_deposit_details_view
+  WHERE id = v_otd_id;
+  ASSERT v_otd_row.status = 'closed'
+    AND v_otd_row.closed_at = DATE '2026-08-25'
+    AND v_otd_row.closure_reason = 'handedOff'
+    AND v_otd_row.closure_notes = 'Transferred to another agent',
+    'CASE 24c FAILED: OTD closure columns not persisted in view';
+
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.set_deposit_status(
+      p_id => v_rd_id,
+      p_status => 'closed',
+      p_closed_at => DATE '2026-08-20',
+      p_closure_reason => 'unknownReason'
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 24c FAILED: invalid RD closure_reason was stored';
+
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.set_deposit_status(
+      p_id => v_otd_id,
+      p_status => 'closed',
+      p_closed_at => DATE '2026-08-25',
+      p_closure_reason => 'unknownReason'
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 24c FAILED: invalid OTD closure_reason was stored';
+
+  -- 24d. Reopening 'closed' -> 'active' clears closure columns (and discontinued_at on RD).
+  PERFORM public.set_deposit_status(v_rd_id, 'active');
+  SELECT status, discontinued_at, closed_at, closure_reason, closure_notes
+  INTO v_rd_row
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+  ASSERT v_rd_row.status = 'active'
+    AND v_rd_row.discontinued_at IS NULL
+    AND v_rd_row.closed_at IS NULL
+    AND v_rd_row.closure_reason IS NULL
+    AND v_rd_row.closure_notes IS NULL,
+    'CASE 24d FAILED: reopening RD to active did not clear lifecycle/closure columns';
+
+  PERFORM public.set_deposit_status(v_otd_id, 'active');
+  SELECT status, closed_at, closure_reason, closure_notes
+  INTO v_otd_row
+  FROM public.one_time_deposit_details_view
+  WHERE id = v_otd_id;
+  ASSERT v_otd_row.status = 'active'
+    AND v_otd_row.closed_at IS NULL
+    AND v_otd_row.closure_reason IS NULL
+    AND v_otd_row.closure_notes IS NULL,
+    'CASE 24d FAILED: reopening OTD to active did not clear closure columns';
+
+  -- 24e. Legacy 3-arg set_deposit_status(id, 'closed', owner) still works, and save_* RPCs persist lifecycle fields.
+  PERFORM public.set_deposit_status(v_rd_id, 'closed', v_owner);
+  ASSERT (SELECT status FROM public.recurring_deposits WHERE id = v_rd_id) = 'closed',
+    'CASE 24e FAILED: legacy 3-arg set_deposit_status(id, closed, owner) did not close RD';
+
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd_id, p_customer_id => v_customer_id, p_status => 'closed',
+    p_scheme_type => 'recurringDeposit', p_account_no => 'RD-LIFE-24', p_serial_no => '924',
+    p_installment_amount => 1000, p_interest_rate => 6.70, p_term_years => 5, p_term_months => 0,
+    p_start_date => DATE '2026-01-10', p_nominees => '[]'::jsonb,
+    p_initial_paid_installments => 0, p_opening_receivable => 0, p_agent_id => v_owner,
+    p_discontinued_at => DATE '2026-06-10', p_closed_at => DATE '2026-09-01',
+    p_closure_reason => 'matured', p_closure_notes => 'Saved via RPC'
+  );
+  SELECT discontinued_at, closed_at, closure_reason, closure_notes
+  INTO v_rd_row
+  FROM public.recurring_deposits
+  WHERE id = v_rd_id;
+  ASSERT v_rd_row.discontinued_at = DATE '2026-06-10'
+    AND v_rd_row.closed_at = DATE '2026-09-01'
+    AND v_rd_row.closure_reason = 'matured'
+    AND v_rd_row.closure_notes = 'Saved via RPC',
+    'CASE 24e FAILED: save_recurring_deposit did not persist lifecycle columns';
+
+  PERFORM public.save_one_time_deposit(
+    p_id => v_otd_id, p_customer_id => v_customer_id, p_status => 'closed',
+    p_scheme_type => 'timeDeposit', p_account_no => 'OTD-LIFE-24',
+    p_principal_amount => 50000, p_interest_rate => 7.50, p_term_years => 5, p_term_months => 0,
+    p_start_date => DATE '2026-01-10', p_nominees => '[]'::jsonb, p_agent_id => v_owner,
+    p_closed_at => DATE '2026-09-02', p_closure_reason => 'matured',
+    p_closure_notes => 'OTD saved via RPC'
+  );
+  SELECT closed_at, closure_reason, closure_notes
+  INTO v_otd_row
+  FROM public.one_time_deposits
+  WHERE id = v_otd_id;
+  ASSERT v_otd_row.closed_at = DATE '2026-09-02'
+    AND v_otd_row.closure_reason = 'matured'
+    AND v_otd_row.closure_notes = 'OTD saved via RPC',
+    'CASE 24e FAILED: save_one_time_deposit did not persist closure columns';
+END $$;
+ROLLBACK;
+
+\echo '== ALL 24 SQL CONTRACT ASSERTIONS PASSED =='
