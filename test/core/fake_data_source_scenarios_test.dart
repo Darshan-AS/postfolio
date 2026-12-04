@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
@@ -294,10 +295,10 @@ void main() {
 
     // 20. Pamela Isley: closed RD, TD, and MIS
     final pamela = customer('Pamela Isley');
-    expect(rd(21, pamela.name).status, DepositStatus.closed);
+    expect(rd(21, pamela.name).status, RecurringDepositStatus.closed);
     expect(otdsOf(pamela), hasLength(2));
     expect(
-      otdsOf(pamela).every((d) => d.status == DepositStatus.closed),
+      otdsOf(pamela).every((d) => d.status == OneTimeDepositStatus.closed),
       isTrue,
     );
 

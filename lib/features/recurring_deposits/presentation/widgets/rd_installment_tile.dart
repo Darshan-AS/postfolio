@@ -62,7 +62,8 @@ class RDInstallmentTile extends StatelessWidget {
       ),
       RDInstallmentDisplayStatus.baseline ||
       RDInstallmentDisplayStatus.dueToday ||
-      RDInstallmentDisplayStatus.upcoming => null,
+      RDInstallmentDisplayStatus.upcoming ||
+      RDInstallmentDisplayStatus.stopped => null,
     };
 
     final String amountLabel;
@@ -98,7 +99,8 @@ class RDInstallmentTile extends StatelessWidget {
       amountLabel = inst.dueAmount.toRupeeFormat();
       amountColor = switch (status) {
         RDInstallmentDisplayStatus.overdue => visual.foreground,
-        RDInstallmentDisplayStatus.upcoming => scheme.onSurfaceVariant,
+        RDInstallmentDisplayStatus.upcoming ||
+        RDInstallmentDisplayStatus.stopped => scheme.onSurfaceVariant,
         _ => scheme.onSurface,
       };
     }

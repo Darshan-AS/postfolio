@@ -28,11 +28,14 @@ enum RDInstallmentDisplayStatus {
   dueToday,
 
   /// Unpaid and not yet due.
-  upcoming;
+  upcoming,
+
+  /// Unpaid month on or after discontinuation/closure; no longer due or accruing fees.
+  stopped;
 
   /// Customer still owes money on this month.
   bool get isCustomerPending => switch (this) {
-    baseline || settled || collectedPendingPo => false,
+    baseline || settled || collectedPendingPo || stopped => false,
     partiallyPaid || paidFromPocket || overdue || dueToday || upcoming => true,
   };
 
@@ -47,6 +50,7 @@ enum RDInstallmentDisplayStatus {
     partiallyPaid ||
     overdue ||
     dueToday ||
-    upcoming => false,
+    upcoming ||
+    stopped => false,
   };
 }

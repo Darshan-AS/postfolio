@@ -45,6 +45,9 @@ sealed class RDInstallment with _$RDInstallment {
     /// Set when the month has been deposited at the Post Office.
     @NullableDateOnlyConverter() DateTime? poDepositedOn,
     String? poBatchId,
+
+    /// Set when the parent RD is discontinued or closed, freezing evaluation at this date.
+    @NullableDateOnlyConverter() DateTime? frozenAt,
   }) = _RDInstallment;
 
   factory RDInstallment.fromJson(Map<String, dynamic> json) =>
@@ -102,34 +105,53 @@ sealed class RDInstallment with _$RDInstallment {
   /// Collected in full but not yet at the PO.
   bool get isReadyForPo => isCustomerSettled && !isPoDeposited;
 
+  /// Effective evaluation day, clamped to [frozenAt] for discontinued/closed RDs.
+  DateTime _effectiveDate(DateTime evaluationDate) {
+    final day = evaluationDate.toDateOnly();
+    final frozen = frozenAt?.toDateOnly();
+    if (frozen != null && day.isAfter(frozen)) return frozen;
+    return day;
+  }
+
+  /// Whether this month is stopped because the account was discontinued/closed on or before
+  /// its due date and no payment or PO deposit occurred on it.
+  bool get isStopped =>
+      frozenAt != null &&
+      !isOpeningBaseline &&
+      !isPoDeposited &&
+      !isCustomerSettled &&
+      !isPartiallyPaid &&
+      !dueDate.toDateOnly().isBefore(frozenAt!.toDateOnly());
+
   /// Whether this month is in default on calendar day [evaluationDate].
-  /// Deposited months are never overdue; paying on the due date itself is never late.
+  /// Deposited or stopped months are never overdue; paying on the due date itself is never late.
   bool isOverdueAt(DateTime evaluationDate) {
-    if (isPoDeposited || isCustomerSettled) return false;
-    return _rules.isInDefault(dueDate, evaluationDate);
+    if (isPoDeposited || isCustomerSettled || isStopped) return false;
+    return _rules.isInDefault(dueDate, _effectiveDate(evaluationDate));
   }
 
   bool isDueOn(DateTime evaluationDate) =>
-      evaluationDate.toDateOnly() == dueDate.toDateOnly();
+      _effectiveDate(evaluationDate) == dueDate.toDateOnly();
 
   int overdueDaysAt(DateTime evaluationDate) {
-    final diff = evaluationDate
-        .toDateOnly()
-        .difference(dueDate.toDateOnly())
-        .inDays;
+    if (isStopped) return 0;
+    final diff = _effectiveDate(
+      evaluationDate,
+    ).difference(dueDate.toDateOnly()).inDays;
     return diff > 0 ? diff : 0;
   }
 
   int daysUntilDueAt(DateTime evaluationDate) {
     final diff = dueDate
         .toDateOnly()
-        .difference(evaluationDate.toDateOnly())
+        .difference(_effectiveDate(evaluationDate))
         .inDays;
     return diff > 0 ? diff : 0;
   }
 
-  int defaultedMonthsAt(DateTime evaluationDate) =>
-      _rules.defaultedMonths(dueDate, evaluationDate);
+  int defaultedMonthsAt(DateTime evaluationDate) => isStopped
+      ? 0
+      : _rules.defaultedMonths(dueDate, _effectiveDate(evaluationDate));
 
   /// The single source of truth for how this month is labelled and coloured.
   RDInstallmentDisplayStatus displayStatusAt(DateTime evaluationDate) {
@@ -141,6 +163,7 @@ sealed class RDInstallment with _$RDInstallment {
     }
     if (isCustomerSettled) return RDInstallmentDisplayStatus.collectedPendingPo;
     if (isPartiallyPaid) return RDInstallmentDisplayStatus.partiallyPaid;
+    if (isStopped) return RDInstallmentDisplayStatus.stopped;
     if (isOverdueAt(evaluationDate)) return RDInstallmentDisplayStatus.overdue;
     if (isDueOn(evaluationDate)) return RDInstallmentDisplayStatus.dueToday;
     return RDInstallmentDisplayStatus.upcoming;
@@ -165,6 +188,10 @@ sealed class RDInstallment with _$RDInstallment {
       ),
       RDInstallmentDisplayStatus.upcoming => const RDHubTwoStepTrack(
         customer: RDCustomerUpcoming(),
+        po: RDPoStep.pending,
+      ),
+      RDInstallmentDisplayStatus.stopped => const RDHubTwoStepTrack(
+        customer: RDCustomerStopped(),
         po: RDPoStep.pending,
       ),
       RDInstallmentDisplayStatus.partiallyPaid => const RDHubTwoStepTrack(

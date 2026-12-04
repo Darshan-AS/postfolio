@@ -80,6 +80,12 @@ class RDHubStageCapsule extends StatelessWidget {
             HugeIcons.strokeRoundedTick02,
             card.stepPaid,
           ),
+          RDCustomerStopped() => (
+            mutedBg,
+            mutedFg,
+            HugeIcons.strokeRoundedPauseCircle,
+            t.lifecycle.stoppedInstallment,
+          ),
         };
 
         final (s2Bg, s2Fg, s2Icon) = switch (po) {

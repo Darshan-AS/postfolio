@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/payout_frequency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
@@ -338,7 +338,9 @@ void main() {
         final now = DateTime(2026, 4, 20);
         expect(td5.maturityUrgencyAt(now), MaturityUrgency.matured);
         expect(
-          td5.copyWith(status: DepositStatus.closed).maturityUrgencyAt(now),
+          td5
+              .copyWith(status: OneTimeDepositStatus.closed)
+              .maturityUrgencyAt(now),
           MaturityUrgency.closed,
         );
       },

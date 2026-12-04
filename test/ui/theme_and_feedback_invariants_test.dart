@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
@@ -226,16 +225,13 @@ void main() {
     );
 
     testWidgets(
-      'StatusBadge uses DepositStatus enum without uppercasing non-Latin scripts',
+      'StatusBadge uses isClosed without uppercasing non-Latin scripts',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.lightTheme,
             home: const Scaffold(
-              body: StatusBadge(
-                status: 'ಮುಕ್ತಾಯ',
-                depositStatus: DepositStatus.closed,
-              ),
+              body: StatusBadge(status: 'ಮುಕ್ತಾಯ', isClosed: true),
             ),
           ),
         );

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -77,8 +77,8 @@ void main() {
                     title: '1002',
                     subtitle: const Text('RD', key: subtitleKey),
                     badge: StatusBadge(
-                      status: DepositStatus.active.displayName,
-                      depositStatus: DepositStatus.active,
+                      status: RecurringDepositStatus.active.displayName,
+                      isClosed: false,
                     ),
                     footer: const SizedBox(key: footerKey, height: 8),
                     bottomActions: [

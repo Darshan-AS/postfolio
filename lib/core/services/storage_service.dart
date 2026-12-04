@@ -3,7 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:postfolio/core/enums/start_tab.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/features/customers/domain/customer_search_criteria.dart';
@@ -48,7 +49,7 @@ class StorageService {
 
   static const _rdSortFieldKey = 'rd_sort_field';
   static const _rdSortDirectionKey = 'rd_sort_direction';
-  static const _rdStatusFiltersKey = 'rd_status_filters';
+  static const _rdStatusFiltersKey = 'rd_status_filters_v2';
   static const _rdUrgencyFiltersKey = 'rd_urgency_filters';
 
   bool get isDemoMode => _prefs.getBool(_demoModeKey) ?? false;
@@ -165,16 +166,19 @@ class StorageService {
   Future<void> setOTDSortDirection(SortDirection direction) =>
       _prefs.setString(_otdSortDirectionKey, direction.name);
 
-  List<DepositStatus>? getOTDStatusFilters() {
+  List<OneTimeDepositStatus>? getOTDStatusFilters() {
     final strings = _prefs.getStringList(_otdStatusFiltersKey);
     if (strings == null) return null;
     return strings
-        .map((s) => DepositStatus.values.where((e) => e.name == s).firstOrNull)
+        .map(
+          (s) =>
+              OneTimeDepositStatus.values.where((e) => e.name == s).firstOrNull,
+        )
         .nonNulls
         .toList();
   }
 
-  Future<void> setOTDStatusFilters(List<DepositStatus> filters) => _prefs
+  Future<void> setOTDStatusFilters(List<OneTimeDepositStatus> filters) => _prefs
       .setStringList(_otdStatusFiltersKey, filters.map((e) => e.name).toList());
 
   List<MaturityUrgency>? getOTDUrgencyFilters() {
@@ -227,17 +231,24 @@ class StorageService {
   Future<void> setRDSortDirection(SortDirection direction) =>
       _prefs.setString(_rdSortDirectionKey, direction.name);
 
-  List<DepositStatus>? getRDStatusFilters() {
+  List<RecurringDepositStatus>? getRDStatusFilters() {
     final strings = _prefs.getStringList(_rdStatusFiltersKey);
     if (strings == null) return null;
     return strings
-        .map((s) => DepositStatus.values.where((e) => e.name == s).firstOrNull)
+        .map(
+          (s) => RecurringDepositStatus.values
+              .where((e) => e.name == s)
+              .firstOrNull,
+        )
         .nonNulls
         .toList();
   }
 
-  Future<void> setRDStatusFilters(List<DepositStatus> filters) => _prefs
-      .setStringList(_rdStatusFiltersKey, filters.map((e) => e.name).toList());
+  Future<void> setRDStatusFilters(List<RecurringDepositStatus> filters) =>
+      _prefs.setStringList(
+        _rdStatusFiltersKey,
+        filters.map((e) => e.name).toList(),
+      );
 
   List<MaturityUrgency>? getRDUrgencyFilters() {
     final strings = _prefs.getStringList(_rdUrgencyFiltersKey);

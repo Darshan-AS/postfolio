@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/mocks/demo_data_source_provider.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -22,8 +24,11 @@ abstract class OneTimeDepositRepository {
   Future<Result<void, String>> updateOneTimeDeposit(OneTimeDeposit deposit);
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  );
+    OneTimeDepositStatus status, {
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  });
   Future<Result<void, String>> deleteOneTimeDeposit(String id);
 }
 
@@ -111,12 +116,21 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
   @override
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  ) async {
+    OneTimeDepositStatus status, {
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  }) async {
     if (delay > Duration.zero) await Future.delayed(delay);
     final index = _deposits.indexWhere((d) => d.id == id);
     if (index != -1) {
-      _deposits[index] = _deposits[index].copyWith(status: status);
+      final isClosing = status == OneTimeDepositStatus.closed;
+      _deposits[index] = _deposits[index].copyWith(
+        status: status,
+        closedAt: isClosing ? closedAt?.toDateOnly() : null,
+        closureReason: isClosing ? closureReason : null,
+        closureNotes: isClosing ? closureNotes : null,
+      );
       _emit();
       return const Success(null);
     }

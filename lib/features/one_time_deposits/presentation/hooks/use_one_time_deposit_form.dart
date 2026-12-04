@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -30,7 +30,7 @@ class OneTimeDepositFormState {
   final ValueNotifier<OneTimeSchemeType> selectedScheme;
   final ValueNotifier<int> selectedTermYears;
   final ValueNotifier<int> selectedTermMonths;
-  final ValueNotifier<DepositStatus> selectedStatus;
+  final ValueNotifier<OneTimeDepositStatus> selectedStatus;
   final ValueNotifier<DateTime> startDate;
   final ValueNotifier<List<Nominee>> nominees;
   final ValueNotifier<bool> isSaving;
@@ -120,8 +120,8 @@ OneTimeDepositFormState useOneTimeDepositForm({
   final selectedTermMonths = useState<int>(
     deposit?.termMonths ?? initialTerms.termMonths,
   );
-  final selectedStatus = useState<DepositStatus>(
-    deposit?.status ?? DepositStatus.active,
+  final selectedStatus = useState<OneTimeDepositStatus>(
+    deposit?.status ?? OneTimeDepositStatus.active,
   );
   final startDate = useState<DateTime>(initialStartDate);
   final nominees = useState<List<Nominee>>(deposit?.nominees.toList() ?? []);

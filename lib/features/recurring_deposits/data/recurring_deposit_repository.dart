@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/mocks/demo_data_source_provider.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -23,8 +25,12 @@ abstract class RecurringDepositRepository {
   Future<Result<void, String>> saveRecurringDeposit(RecurringDeposit deposit);
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  );
+    RecurringDepositStatus status, {
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  });
   Future<Result<void, String>> deleteRecurringDeposit(String id);
 }
 
@@ -103,11 +109,38 @@ class FakeRecurringDepositRepository implements RecurringDepositRepository {
   @override
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  ) async {
+    RecurringDepositStatus status, {
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  }) async {
     final index = _deposits.indexWhere((d) => d.id == id);
     if (index == -1) return Failure(t.errors.recurringDepositNotFound);
-    _deposits[index] = _deposits[index].copyWith(status: status);
+    final existing = _deposits[index];
+    _deposits[index] = switch (status) {
+      RecurringDepositStatus.active => existing.copyWith(
+        status: status,
+        discontinuedAt: null,
+        closedAt: null,
+        closureReason: null,
+        closureNotes: null,
+      ),
+      RecurringDepositStatus.discontinued => existing.copyWith(
+        status: status,
+        discontinuedAt: discontinuedAt?.toDateOnly(),
+        closedAt: null,
+        closureReason: null,
+        closureNotes: null,
+      ),
+      RecurringDepositStatus.closed => existing.copyWith(
+        status: status,
+        discontinuedAt: discontinuedAt?.toDateOnly() ?? existing.discontinuedAt,
+        closedAt: closedAt?.toDateOnly(),
+        closureReason: closureReason,
+        closureNotes: closureNotes,
+      ),
+    };
     _emit();
     return const Success(null);
   }

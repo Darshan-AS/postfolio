@@ -3,8 +3,9 @@ import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/core/models/nominee.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/services/projection_calculator.dart';
@@ -30,7 +31,10 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     required OneTimeSchemeType schemeType,
     @DateOnlyConverter() required DateTime startDate,
     @Default([]) List<Nominee> nominees,
-    @Default(DepositStatus.active) DepositStatus status,
+    @Default(OneTimeDepositStatus.active) OneTimeDepositStatus status,
+    @NullableDateOnlyConverter() DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? createdAt,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? updatedAt,
     @JsonKey(includeIfNull: false) String? migrationSource,
@@ -52,6 +56,18 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
 
   @override
   DateTime get maturityDate => projection.maturityDate;
+
+  @override
+  bool get isActive => status == OneTimeDepositStatus.active;
+
+  @override
+  bool get isClosed => status == OneTimeDepositStatus.closed;
+
+  @override
+  bool get isDiscontinued => false;
+
+  @override
+  String get statusDisplayName => status.displayName;
 
   /// Optional term sub-label for list avatars (e.g., `5Y` for TD, `null` otherwise).
   String? get schemeTermLabel => schemeType == OneTimeSchemeType.timeDeposit
@@ -104,7 +120,10 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     int? termMonths,
     double? interestRate,
     List<Nominee> nominees = const [],
-    DepositStatus status = DepositStatus.active,
+    OneTimeDepositStatus status = OneTimeDepositStatus.active,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     PostalRateService postalRateService = const PostalRateService(),
   }) {
     final postalTerms = postalRateService.resolveOneTimeSchemeTerms(
@@ -177,6 +196,11 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         startDate: startDate,
         nominees: Nominee.sanitizeAll(nominees),
         status: status,
+        closedAt: closedAt?.toDateOnly(),
+        closureReason: closureReason,
+        closureNotes: closureNotes?.trim().isEmpty == true
+            ? null
+            : closureNotes?.trim(),
       ),
     );
   }

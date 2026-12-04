@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -96,19 +96,19 @@ class RecurringDepositCard extends ConsumerWidget {
         }
       },
       onToggleStatus: () async {
-        final isActive = deposit.status == DepositStatus.active;
+        final isClosing = !deposit.isClosed;
         final confirmed = await AppDialogs.confirmAction(
           context,
-          title: isActive ? t.common.closeDeposit : t.common.reopenDeposit,
-          content: isActive
+          title: isClosing ? t.common.closeDeposit : t.common.reopenDeposit,
+          content: isClosing
               ? t.recurringDeposits.closeDepositConfirmation
               : t.recurringDeposits.reopenDepositConfirmation,
-          confirmText: isActive ? t.common.close : t.common.reopen,
+          confirmText: isClosing ? t.common.close : t.common.reopen,
         );
         if (confirmed == true && context.mounted) {
-          final newStatus = isActive
-              ? DepositStatus.closed
-              : DepositStatus.active;
+          final newStatus = isClosing
+              ? RecurringDepositStatus.closed
+              : RecurringDepositStatus.active;
           final result = await ref
               .read(recurringDepositsControllerProvider.notifier)
               .toggleDepositStatus(deposit.id, newStatus);
@@ -171,7 +171,10 @@ class _RecurringDepositTile extends StatelessWidget {
       avatarForegroundColor: scheme.onSecondaryContainer,
       amount: deposit.installmentAmount,
       amountColor: scheme.secondary,
-      status: deposit.status,
+      statusLabel: deposit.statusDisplayName,
+      isActive: deposit.isActive,
+      isClosed: deposit.isClosed,
+      isDiscontinued: deposit.isDiscontinued,
       urgency: urgency,
       relativeTimeText: relativeTimeText,
       maturityDate: deposit.maturityDate,

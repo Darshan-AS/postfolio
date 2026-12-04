@@ -3,6 +3,7 @@ import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
@@ -139,6 +140,8 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     );
     if (base.isOpeningBaseline) return base;
 
+    final effectiveAsOf = RDLedgerProjector.effectiveAsOfFor(deposit, asOf);
+    final frozenAt = deposit.isActive ? null : effectiveAsOf;
     final item = openItemFor(installmentNo);
     final deposited = item?.poDepositedOn;
     double feeAt(DateTime d) => rules.defaultFeeFor(
@@ -146,10 +149,10 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
       rules.defaultedMonths(base.dueDate, d),
     );
 
-    final poFee = deposited != null ? item!.poFee : feeAt(asOf);
+    final poFee = deposited != null ? item!.poFee : feeAt(effectiveAsOf);
     final customerFee = (item?.isSettled ?? false)
         ? item!.customerFee
-        : (deposited != null ? item!.poFee : feeAt(asOf));
+        : (deposited != null ? item!.poFee : feeAt(effectiveAsOf));
 
     return base.copyWith(
       lateFee: customerFee,
@@ -158,6 +161,7 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
       customerPaidAmount: item?.paid ?? 0.0,
       poDepositedOn: deposited,
       poBatchId: item?.poBatchId,
+      frozenAt: frozenAt,
     );
   }
 
@@ -169,7 +173,7 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     DateTime asOf, {
     RDLedgerRules rules = RDLedgerRules.standard,
   }) {
-    final day = asOf.toDateOnly();
+    final day = RDLedgerProjector.effectiveAsOfFor(deposit, asOf);
     var count = 0;
     for (var no = paidThroughNo + 1; no <= deposit.totalMonths; no++) {
       if (no <= deposit.initialPaidInstallments) continue;

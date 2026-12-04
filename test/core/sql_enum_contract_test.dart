@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postfolio/core/enums/agency_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
@@ -27,7 +29,7 @@ void main() {
             .toList()
           ..sort((a, b) => a.path.compareTo(b.path));
     final definition = RegExp(
-      r'ADD CONSTRAINT (\w+)\s+CHECK \(\s*\w+\s+(?:IN\s*\(([^)]*)\)|<@\s*ARRAY\[([^\]]*)\](?:::text\[\])?)\s*\)',
+      r'ADD CONSTRAINT (\w+)\s+CHECK \(\s*(?:\w+\s+IS\s+NULL\s+OR\s+)?\w+\s+(?:IN\s*\(([^)]*)\)|<@\s*ARRAY\[([^\]]*)\](?:::text\[\])?)\s*\)',
       multiLine: true,
     );
     final token = RegExp("'([^']+)'");
@@ -46,7 +48,8 @@ void main() {
   String otdWire(
     String key, {
     OneTimeSchemeType? scheme,
-    DepositStatus? status,
+    OneTimeDepositStatus? status,
+    ClosureReason? closureReason,
   }) =>
       OneTimeDeposit(
             id: 'x',
@@ -57,14 +60,16 @@ void main() {
             customerId: 'c',
             schemeType: scheme ?? OneTimeSchemeType.timeDeposit,
             startDate: day,
-            status: status ?? DepositStatus.active,
+            status: status ?? OneTimeDepositStatus.active,
+            closureReason: closureReason,
           ).toJson()[key]
           as String;
 
   String rdWire(
     String key, {
     RecurringSchemeType? scheme,
-    DepositStatus? status,
+    RecurringDepositStatus? status,
+    ClosureReason? closureReason,
   }) =>
       RecurringDeposit(
             id: 'x',
@@ -75,16 +80,26 @@ void main() {
             customerId: 'c',
             schemeType: scheme ?? RecurringSchemeType.recurringDeposit,
             startDate: day,
-            status: status ?? DepositStatus.active,
+            status: status ?? RecurringDepositStatus.active,
+            closureReason: closureReason,
           ).toJson()[key]
           as String;
 
   final cases = <String, Set<String> Function()>{
     'one_time_deposits_status_check': () => {
-      for (final s in DepositStatus.values) otdWire('status', status: s),
+      for (final s in OneTimeDepositStatus.values) otdWire('status', status: s),
     },
     'recurring_deposits_status_check': () => {
-      for (final s in DepositStatus.values) rdWire('status', status: s),
+      for (final s in RecurringDepositStatus.values)
+        rdWire('status', status: s),
+    },
+    'one_time_deposits_closure_reason_check': () => {
+      for (final r in ClosureReason.values)
+        otdWire('closure_reason', closureReason: r),
+    },
+    'recurring_deposits_closure_reason_check': () => {
+      for (final r in ClosureReason.values)
+        rdWire('closure_reason', closureReason: r),
     },
     'one_time_deposits_scheme_type_check': () => {
       for (final s in OneTimeSchemeType.values)

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -157,7 +157,7 @@ void main() {
           find.text(OneTimeSchemeType.monthlyIncomeScheme.shortName),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(DepositStatus.closed.displayName));
+        await tester.tap(find.text(OneTimeDepositStatus.closed.displayName));
         await tester.pumpAndSettle();
         await tester.tap(find.text(t.common.clear));
         await tester.pumpAndSettle();

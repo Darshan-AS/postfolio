@@ -4,7 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
@@ -241,7 +241,7 @@ Widget _buildAccountInformation(
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController serialNoController,
   required TextEditingController accountNoController,
-  required ValueNotifier<DepositStatus> selectedStatus,
+  required ValueNotifier<RecurringDepositStatus> selectedStatus,
 }) {
   final stacked = AppDimensions.isLargeText(context);
   return FormSection(
@@ -282,10 +282,10 @@ Widget _buildAccountInformation(
         ),
       ),
       AppSpacings.gapLg,
-      AppSegmentedButtonField<DepositStatus>(
+      AppSegmentedButtonField<RecurringDepositStatus>(
         value: selectedStatus.value,
         labelText: t.recurringDeposits.fields.status,
-        segments: DepositStatus.values
+        segments: RecurringDepositStatus.values
             .map(
               (status) => AppSegment(value: status, label: status.displayName),
             )

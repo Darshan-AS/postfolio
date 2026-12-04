@@ -1,6 +1,6 @@
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/models/nominee.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -18,7 +18,13 @@ abstract interface class BaseDeposit {
   double get maturityAmount;
   DateTime get maturityDate;
   List<Nominee> get nominees;
-  DepositStatus get status;
+  bool get isActive;
+  bool get isClosed;
+  bool get isDiscontinued;
+  String get statusDisplayName;
+  DateTime? get closedAt;
+  ClosureReason? get closureReason;
+  String? get closureNotes;
 
   static String? validateAccountNo(String? accountNo) {
     return null;
@@ -47,7 +53,7 @@ abstract interface class BaseDeposit {
 
 extension BaseDepositMaturityUrgency on BaseDeposit {
   MaturityUrgency maturityUrgencyAt(DateTime now) {
-    if (status == DepositStatus.closed) {
+    if (isClosed) {
       return MaturityUrgency.closed;
     }
 

@@ -663,9 +663,17 @@ enums:
     monthly: 'Monthly'
     quarterly: 'Quarterly'
     annually: 'Annually'
-  depositStatus(map):
+  recurringDepositStatus(map):
+    active: "Active"
+    discontinued: "Discontinued"
+    closed: "Closed"
+  oneTimeDepositStatus(map):
     active: "Active"
     closed: "Closed"
+  closureReason(map):
+    matured: "Matured"
+    premature: "Premature"
+    handedOff: "Handed Off"
   oneTimeSchemeType(map):
     timeDeposit: "Time Deposit"
     monthlyIncomeScheme: "Monthly Income Scheme"
@@ -834,3 +842,21 @@ settings:
 whatsNew:
   title: "What's New"
   gotIt: "Got it"
+
+lifecycle:
+  discontinueDeposit: "Discontinue deposit"
+  reviveDeposit: "Revive deposit"
+  discontinuedOn: "Discontinued on ${date}"
+  closedOn: "Closed on ${date}"
+  closureReasonLabel: "Closure Reason"
+  closureNotesLabel: "Closure Notes"
+  closureNotesHint: "Optional notes about this closure"
+  discontinuedDateLabel: "Discontinued Date"
+  closedDateLabel: "Closure Date"
+  stoppedInstallment: "Stopped"
+  advisories:
+    rdBeforeThreeYears: "Post Office RD accounts generally allow premature closure only after 3 years from opening."
+    tdBeforeSixMonths: "Post Office Time Deposits generally cannot be closed before 6 months from opening."
+    misBeforeOneYear: "Post Office MIS accounts generally cannot be closed before 1 year from opening."
+    kvpBeforeThirtyMonths: "Kisan Vikas Patra generally allows premature encashment only after 2 years 6 months."
+    nscNotPermittedVoluntarily: "NSC generally does not permit voluntary premature closure before maturity (except on death, court order, or forfeiture by pledgee)."

@@ -1,4 +1,6 @@
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/models/savings_account.dart';
@@ -133,7 +135,11 @@ class FakeDataSource {
       DateTime start,
       int baseline, {
       String? customerKey,
-      DepositStatus status = DepositStatus.active,
+      RecurringDepositStatus status = RecurringDepositStatus.active,
+      DateTime? discontinuedAt,
+      DateTime? closedAt,
+      ClosureReason? closureReason,
+      String? closureNotes,
       double rate = 6.7,
       double openingReceivable = 0,
       List<Nominee> nominees = const [],
@@ -154,6 +160,10 @@ class FakeDataSource {
         initialPaidInstallments: baseline,
         openingReceivable: openingReceivable,
         status: status,
+        discontinuedAt: discontinuedAt,
+        closedAt: closedAt,
+        closureReason: closureReason,
+        closureNotes: closureNotes,
         nominees: nominees,
       );
       rdList.add(rd);
@@ -170,7 +180,10 @@ class FakeDataSource {
       int years,
       int months,
       DateTime start, {
-      DepositStatus status = DepositStatus.active,
+      OneTimeDepositStatus status = OneTimeDepositStatus.active,
+      DateTime? closedAt,
+      ClosureReason? closureReason,
+      String? closureNotes,
       List<Nominee> nominees = const [],
     }) {
       final holder = customerByKey[customerKey]!;
@@ -187,6 +200,9 @@ class FakeDataSource {
           schemeType: scheme,
           startDate: start,
           status: status,
+          closedAt: closedAt,
+          closureReason: closureReason,
+          closureNotes: closureNotes,
           nominees: nominees,
         ),
       );
@@ -1127,7 +1143,9 @@ class FakeDataSource {
       3000,
       _dt(66, 10),
       60,
-      status: DepositStatus.closed,
+      status: RecurringDepositStatus.closed,
+      closedAt: _dt(6, 10),
+      closureReason: ClosureReason.matured,
       rate: 5.8,
       nominees: harleenNominee,
     );
@@ -1141,7 +1159,9 @@ class FakeDataSource {
       2,
       0,
       _dt(27, 14),
-      status: DepositStatus.closed,
+      status: OneTimeDepositStatus.closed,
+      closedAt: _dt(3, 14),
+      closureReason: ClosureReason.matured,
       nominees: harleenNominee,
     );
     addOtd(
@@ -1154,7 +1174,9 @@ class FakeDataSource {
       5,
       0,
       _dt(64, 8),
-      status: DepositStatus.closed,
+      status: OneTimeDepositStatus.closed,
+      closedAt: _dt(4, 8),
+      closureReason: ClosureReason.matured,
       nominees: harleenNominee,
     );
 

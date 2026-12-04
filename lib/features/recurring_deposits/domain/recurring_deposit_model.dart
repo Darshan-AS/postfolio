@@ -4,8 +4,9 @@ import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/core/models/nominee.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/services/projection_calculator.dart';
@@ -32,7 +33,11 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     required RecurringSchemeType schemeType,
     @DateOnlyConverter() required DateTime startDate,
     @Default([]) List<Nominee> nominees,
-    @Default(DepositStatus.active) DepositStatus status,
+    @Default(RecurringDepositStatus.active) RecurringDepositStatus status,
+    @NullableDateOnlyConverter() DateTime? discontinuedAt,
+    @NullableDateOnlyConverter() DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     @Default(0) int initialPaidInstallments,
 
     /// Amount the customer already owed the agent at onboarding (months the agent had
@@ -57,6 +62,18 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
 
   @override
   DateTime get maturityDate => projection.maturityDate;
+
+  @override
+  bool get isActive => status == RecurringDepositStatus.active;
+
+  @override
+  bool get isClosed => status == RecurringDepositStatus.closed;
+
+  @override
+  bool get isDiscontinued => status == RecurringDepositStatus.discontinued;
+
+  @override
+  String get statusDisplayName => status.displayName;
 
   /// Leading label for list avatars (`#<serialNo>` when present, otherwise `RD`).
   String get avatarLabel {
@@ -158,7 +175,11 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     int? termMonths,
     double? interestRate,
     List<Nominee> nominees = const [],
-    DepositStatus status = DepositStatus.active,
+    RecurringDepositStatus status = RecurringDepositStatus.active,
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     PostalRateService postalRateService = const PostalRateService(),
     int initialPaidInstallments = 0,
     double openingReceivable = 0.0,
@@ -223,6 +244,12 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
         startDate: startDate,
         nominees: Nominee.sanitizeAll(nominees),
         status: status,
+        discontinuedAt: discontinuedAt?.toDateOnly(),
+        closedAt: closedAt?.toDateOnly(),
+        closureReason: closureReason,
+        closureNotes: closureNotes?.trim().isEmpty == true
+            ? null
+            : closureNotes?.trim(),
         initialPaidInstallments: initialPaidInstallments,
         openingReceivable: openingReceivable,
       ),
@@ -267,7 +294,11 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     required DateTime startDate,
     required bool hasPayments,
     List<Nominee> nominees = const [],
-    DepositStatus status = DepositStatus.active,
+    RecurringDepositStatus status = RecurringDepositStatus.active,
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     int initialPaidInstallments = 0,
     double openingReceivable = 0.0,
   }) {
@@ -284,6 +315,10 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
       startDate: startDate,
       nominees: nominees,
       status: status,
+      discontinuedAt: discontinuedAt ?? existing.discontinuedAt,
+      closedAt: closedAt ?? existing.closedAt,
+      closureReason: closureReason ?? existing.closureReason,
+      closureNotes: closureNotes ?? existing.closureNotes,
       initialPaidInstallments: initialPaidInstallments,
       openingReceivable: openingReceivable,
     );

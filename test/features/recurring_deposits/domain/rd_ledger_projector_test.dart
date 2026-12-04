@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_fee_absorption_model.dart';
@@ -31,7 +31,7 @@ RecurringDeposit deposit({
   id: _rdId,
   customerId: 'cust-1',
   schemeType: RecurringSchemeType.recurringDeposit,
-  status: DepositStatus.active,
+  status: RecurringDepositStatus.active,
   installmentAmount: amount,
   interestRate: 6.7,
   termYears: termYears,

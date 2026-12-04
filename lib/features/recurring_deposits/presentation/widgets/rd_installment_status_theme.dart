@@ -89,6 +89,13 @@ extension RDInstallmentDisplayStatusTheme on RDInstallmentDisplayStatus {
         icon: HugeIcons.strokeRoundedCalendar02,
         label: s.upcoming,
       ),
+      RDInstallmentDisplayStatus.stopped => (
+        foreground: scheme.onSurfaceVariant,
+        background: scheme.surfaceContainerHighest,
+        emphasized: false,
+        icon: HugeIcons.strokeRoundedPauseCircle,
+        label: t.lifecycle.stoppedInstallment,
+      ),
     };
   }
 
@@ -105,7 +112,8 @@ extension RDInstallmentDisplayStatusTheme on RDInstallmentDisplayStatus {
       RDInstallmentDisplayStatus.overdue => palette.overdue.accent,
       RDInstallmentDisplayStatus.dueToday => scheme.primary,
       RDInstallmentDisplayStatus.baseline => scheme.outline,
-      RDInstallmentDisplayStatus.upcoming => scheme.outlineVariant,
+      RDInstallmentDisplayStatus.upcoming ||
+      RDInstallmentDisplayStatus.stopped => scheme.outlineVariant,
     };
   }
 

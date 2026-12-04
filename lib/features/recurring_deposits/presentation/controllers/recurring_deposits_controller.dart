@@ -10,7 +10,8 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/models/nominee.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
@@ -52,7 +53,7 @@ class RecurringListCriteria extends _$RecurringListCriteria {
     ref.read(storageServiceProvider).setRDSortDirection(direction);
   }
 
-  void toggleFilter(DepositStatus status) {
+  void toggleFilter(RecurringDepositStatus status) {
     final newFilters = state.statusFilters.contains(status)
         ? state.statusFilters.where((s) => s != status).toList()
         : [...state.statusFilters, status];
@@ -90,18 +91,25 @@ class RecurringListCriteria extends _$RecurringListCriteria {
   }
 
   void clearFilters() {
+    const defaultStatuses = [
+      RecurringDepositStatus.active,
+      RecurringDepositStatus.discontinued,
+    ];
     state = state.copyWith(
-      statusFilters: const [DepositStatus.active],
+      statusFilters: defaultStatuses,
       urgencyFilters: const [],
     );
-    ref.read(storageServiceProvider).setRDStatusFilters([DepositStatus.active]);
+    ref.read(storageServiceProvider).setRDStatusFilters(defaultStatuses);
     ref.read(storageServiceProvider).setRDUrgencyFilters([]);
   }
 
   /// Atomically applies an in-memory filter preset (clearing search) for Dashboard jumps
   /// without overwriting persisted SharedPreferences filters.
   void applyPreset({
-    List<DepositStatus> statusFilters = const [DepositStatus.active],
+    List<RecurringDepositStatus> statusFilters = const [
+      RecurringDepositStatus.active,
+      RecurringDepositStatus.discontinued,
+    ],
     List<MaturityUrgency> urgencyFilters = const [],
   }) {
     state = state.copyWith(
@@ -245,7 +253,11 @@ class RecurringDepositsController extends _$RecurringDepositsController {
     int? termYears,
     int? termMonths,
     String? interestRate,
-    DepositStatus status = DepositStatus.active,
+    RecurringDepositStatus status = RecurringDepositStatus.active,
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     List<Nominee> nominees = const [],
     String initialPaidInstallments = '0',
     String openingReceivable = '0',
@@ -274,6 +286,10 @@ class RecurringDepositsController extends _$RecurringDepositsController {
         customerId: customerId,
         schemeType: schemeType,
         status: status,
+        discontinuedAt: discontinuedAt,
+        closedAt: closedAt,
+        closureReason: closureReason,
+        closureNotes: closureNotes,
         startDate: startDate,
         nominees: nominees,
         postalRateService: postalRateService,
@@ -375,12 +391,23 @@ class RecurringDepositsController extends _$RecurringDepositsController {
 
   Future<Result<void, String>> toggleDepositStatus(
     String id,
-    DepositStatus newStatus, {
+    RecurringDepositStatus newStatus, {
     RecurringDeposit? deposit,
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
   }) {
     return ref
         .read(recurringDepositRepositoryProvider)
-        .updateDepositStatus(id, newStatus);
+        .updateDepositStatus(
+          id,
+          newStatus,
+          discontinuedAt: discontinuedAt,
+          closedAt: closedAt,
+          closureReason: closureReason,
+          closureNotes: closureNotes,
+        );
   }
 }
 

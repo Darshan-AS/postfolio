@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
@@ -166,7 +166,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
   final items = <RDMonthlyOperationItem>[];
 
   for (var deposit in deposits) {
-    if (deposit.status == DepositStatus.closed) continue;
+    if (deposit.status != RecurringDepositStatus.active) continue;
     final liveName = customerNames[deposit.customerId];
     if (liveName != null && liveName != deposit.customerName) {
       deposit = deposit.copyWith(customerName: liveName);
@@ -354,7 +354,9 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
 
   for (final summary in summaries.values) {
     final deposit = byId[summary.rdId];
-    if (deposit == null || deposit.status == DepositStatus.closed) continue;
+    if (deposit == null || deposit.status != RecurringDepositStatus.active) {
+      continue;
+    }
     if (summary.cashInHand > 0) {
       cashInHandCash += summary.cashInHandCash;
       cashInHandDigital += summary.cashInHandDigital;
@@ -522,7 +524,7 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
 
     final deposits = <RecurringDeposit>[
       for (final d in allDeposits)
-        if (d.status != DepositStatus.closed)
+        if (d.status == RecurringDepositStatus.active)
           if (_isActiveInMonth(d, targetMonth) &&
               (rebuildAll || !summaries.containsKey(d.id)))
             d,

@@ -2,7 +2,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
@@ -481,7 +481,7 @@ class _DepositCategorySection<T> extends HookWidget {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton.text(
               label: t.common.countWithLabel(
-                label: DepositStatus.closed.displayName,
+                label: OneTimeDepositStatus.closed.displayName,
                 count: closedDeposits.length,
               ),
               icon: showClosed.value

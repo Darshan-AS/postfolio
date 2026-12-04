@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
@@ -95,7 +95,7 @@ class OneTimeDepositCard extends ConsumerWidget {
         }
       },
       onToggleStatus: () async {
-        final isActive = deposit.status == DepositStatus.active;
+        final isActive = deposit.status == OneTimeDepositStatus.active;
         final confirmed = await AppDialogs.confirmAction(
           context,
           title: isActive ? t.common.closeDeposit : t.common.reopenDeposit,
@@ -106,8 +106,8 @@ class OneTimeDepositCard extends ConsumerWidget {
         );
         if (confirmed == true && context.mounted) {
           final newStatus = isActive
-              ? DepositStatus.closed
-              : DepositStatus.active;
+              ? OneTimeDepositStatus.closed
+              : OneTimeDepositStatus.active;
           final result = await ref
               .read(oneTimeDepositsControllerProvider.notifier)
               .toggleDepositStatus(deposit.id, newStatus);
@@ -171,7 +171,9 @@ class _OneTimeDepositTile extends StatelessWidget {
       avatarForegroundColor: scheme.onPrimaryContainer,
       amount: deposit.principalAmount,
       amountColor: scheme.primary,
-      status: deposit.status,
+      statusLabel: deposit.statusDisplayName,
+      isActive: deposit.isActive,
+      isClosed: deposit.isClosed,
       urgency: urgency,
       relativeTimeText: relativeTimeText,
       maturityDate: deposit.maturityDate,

@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -37,7 +37,7 @@ void main() {
 
       const initial = OTDSearchCriteria();
       expect(initial.sortField, OTDSortField.maturityDate);
-      expect(initial.statusFilters, [DepositStatus.active]);
+      expect(initial.statusFilters, [OneTimeDepositStatus.active]);
       final updated = initial.copyWith(
         searchQuery: 'Bruce',
         sortField: OTDSortField.amount,

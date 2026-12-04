@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -37,7 +37,7 @@ void main() {
     serialNo: '10',
     accountNo: '1002030405',
     schemeType: RecurringSchemeType.recurringDeposit,
-    status: DepositStatus.active,
+    status: RecurringDepositStatus.active,
     installmentAmount: 1000,
     interestRate: 6.7,
     termYears: 5,

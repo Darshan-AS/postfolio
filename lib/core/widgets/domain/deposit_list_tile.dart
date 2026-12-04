@@ -1,6 +1,5 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
@@ -49,7 +48,10 @@ class DepositListTile extends StatelessWidget {
     required this.avatarForegroundColor,
     required this.amount,
     required this.amountColor,
-    required this.status,
+    required this.statusLabel,
+    required this.isActive,
+    required this.isClosed,
+    this.isDiscontinued = false,
     required this.urgency,
     required this.relativeTimeText,
     required this.maturityDate,
@@ -79,7 +81,10 @@ class DepositListTile extends StatelessWidget {
   final Color avatarForegroundColor;
   final double amount;
   final Color amountColor;
-  final DepositStatus status;
+  final String statusLabel;
+  final bool isActive;
+  final bool isClosed;
+  final bool isDiscontinued;
   final MaturityUrgency urgency;
   final String relativeTimeText;
   final DateTime maturityDate;
@@ -205,11 +210,12 @@ class DepositListTile extends StatelessWidget {
             // Only a status that is not the usual one. The lists open filtered to Active,
             // so the badge was on every row; what is close to maturity is said by the
             // row's bar and the line under its title.
-            if (status != DepositStatus.active) ...[
+            if (!isActive) ...[
               AppSpacings.gapXs,
               StatusBadge(
-                status: status.displayName,
-                depositStatus: status,
+                status: statusLabel,
+                isClosed: isClosed,
+                isDiscontinued: isDiscontinued,
                 compact: true,
                 urgency: urgency,
               ),
@@ -219,7 +225,7 @@ class DepositListTile extends StatelessWidget {
       ),
       actions: [
         if (onToggleStatus != null)
-          if (status == DepositStatus.active)
+          if (!isClosed)
             EntityAction(
               label: t.common.closeDeposit,
               icon: const AppIcon(
@@ -228,7 +234,7 @@ class DepositListTile extends StatelessWidget {
               ),
               onTap: onToggleStatus!,
             )
-          else if (status == DepositStatus.closed)
+          else
             EntityAction(
               label: t.common.reopenDeposit,
               icon: const AppIcon(

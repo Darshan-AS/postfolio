@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -222,7 +223,7 @@ void main() {
         expect(
           await c
               .read(oneTimeDepositsControllerProvider.notifier)
-              .toggleDepositStatus('otd1', DepositStatus.closed),
+              .toggleDepositStatus('otd1', OneTimeDepositStatus.closed),
           isA<Success<void, String>>(),
         );
         list = await c.read(filteredOneTimeDepositsProvider.future);
@@ -366,7 +367,7 @@ void main() {
               termYears: 5,
               termMonths: 0,
               startDate: DateTime(2025, 6, 15), // FY 25-26
-              status: DepositStatus.closed,
+              status: OneTimeDepositStatus.closed,
             ),
           ],
           rds: [
@@ -379,7 +380,7 @@ void main() {
               termYears: 5,
               termMonths: 0,
               startDate: DateTime(2020, 1, 10),
-              status: DepositStatus.closed,
+              status: RecurringDepositStatus.closed,
             ),
           ],
         );

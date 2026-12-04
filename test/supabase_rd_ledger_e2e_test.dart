@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/supabase_provider.dart';
@@ -510,7 +510,7 @@ void main() {
       expect(
         await container
             .read(recurringDepositsControllerProvider.notifier)
-            .toggleDepositStatus(rd1, DepositStatus.closed),
+            .toggleDepositStatus(rd1, RecurringDepositStatus.closed),
         isA<Success<void, String>>(),
       );
       expect(
@@ -520,7 +520,7 @@ void main() {
       expect(
         await container
             .read(recurringDepositsControllerProvider.notifier)
-            .toggleDepositStatus(rd1, DepositStatus.active),
+            .toggleDepositStatus(rd1, RecurringDepositStatus.active),
         isA<Success<void, String>>(),
       );
 

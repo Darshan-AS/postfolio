@@ -3,7 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
@@ -131,31 +131,31 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
             menuActions: [
               EntityAction(
                 icon: AppIcon(
-                  deposit.status == DepositStatus.active
+                  !deposit.isClosed
                       ? HugeIcons.strokeRoundedCheckmarkBadge01
                       : HugeIcons.strokeRoundedArrowTurnBackward,
                   size: AppDimensions.iconSm,
                 ),
-                label: deposit.status == DepositStatus.active
+                label: !deposit.isClosed
                     ? t.common.closeDeposit
                     : t.common.reopenDeposit,
                 onTap: () async {
-                  final isActive = deposit.status == DepositStatus.active;
+                  final isClosing = !deposit.isClosed;
                   final confirmed = await AppDialogs.confirmAction(
                     context,
-                    title: isActive
+                    title: isClosing
                         ? t.common.closeDeposit
                         : t.common.reopenDeposit,
-                    content: isActive
+                    content: isClosing
                         ? t.recurringDeposits.closeDepositConfirmation
                         : t.recurringDeposits.reopenDepositConfirmation,
-                    confirmText: isActive ? t.common.close : t.common.reopen,
+                    confirmText: isClosing ? t.common.close : t.common.reopen,
                   );
                   if (confirmed != true || !context.mounted) return;
 
-                  final newStatus = isActive
-                      ? DepositStatus.closed
-                      : DepositStatus.active;
+                  final newStatus = isClosing
+                      ? RecurringDepositStatus.closed
+                      : RecurringDepositStatus.active;
                   final result = await ref
                       .read(recurringDepositsControllerProvider.notifier)
                       .toggleDepositStatus(
@@ -237,8 +237,9 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                 totalMonths: deposit.totalMonths,
               ),
               badge: StatusBadge(
-                status: deposit.status.displayName,
-                depositStatus: deposit.status,
+                status: deposit.statusDisplayName,
+                isClosed: deposit.isClosed,
+                isDiscontinued: deposit.isDiscontinued,
                 urgency: deposit.maturityUrgencyAt(today),
                 relativeTimeText: deposit.maturityRelativeTimeAt(today),
               ),

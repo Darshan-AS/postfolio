@@ -21,7 +21,7 @@ import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
@@ -87,16 +87,17 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
             menuActions: [
               EntityAction(
                 icon: AppIcon(
-                  deposit.status == DepositStatus.active
+                  deposit.status == OneTimeDepositStatus.active
                       ? HugeIcons.strokeRoundedCheckmarkBadge01
                       : HugeIcons.strokeRoundedArrowTurnBackward,
                   size: AppDimensions.iconSm,
                 ),
-                label: deposit.status == DepositStatus.active
+                label: deposit.status == OneTimeDepositStatus.active
                     ? t.common.closeDeposit
                     : t.common.reopenDeposit,
                 onTap: () async {
-                  final isActive = deposit.status == DepositStatus.active;
+                  final isActive =
+                      deposit.status == OneTimeDepositStatus.active;
                   final confirmed = await AppDialogs.confirmAction(
                     context,
                     title: isActive
@@ -109,8 +110,8 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                   );
                   if (confirmed == true && context.mounted) {
                     final newStatus = isActive
-                        ? DepositStatus.closed
-                        : DepositStatus.active;
+                        ? OneTimeDepositStatus.closed
+                        : OneTimeDepositStatus.active;
                     final result = await ref
                         .read(oneTimeDepositsControllerProvider.notifier)
                         .toggleDepositStatus(
@@ -191,8 +192,8 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                 ],
               ),
               badge: StatusBadge(
-                status: deposit.status.displayName,
-                depositStatus: deposit.status,
+                status: deposit.statusDisplayName,
+                isClosed: deposit.isClosed,
                 urgency: deposit.maturityUrgencyAt(today),
                 relativeTimeText: deposit.maturityRelativeTimeAt(today),
               ),
@@ -343,7 +344,7 @@ class _MaturityLine extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final financial = AppFinancialColors.of(context);
-    final isActive = deposit.status == DepositStatus.active;
+    final isActive = deposit.status == OneTimeDepositStatus.active;
     final urgency = deposit.maturityUrgencyAt(now);
     final date = deposit.maturityDate.toAppFormat();
 

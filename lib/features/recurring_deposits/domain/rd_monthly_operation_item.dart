@@ -238,6 +238,7 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
             ),
             RDInstallmentDisplayStatus.dueToday => const RDCustomerDueToday(),
             RDInstallmentDisplayStatus.upcoming => const RDCustomerUpcoming(),
+            RDInstallmentDisplayStatus.stopped => const RDCustomerStopped(),
             RDInstallmentDisplayStatus.partiallyPaid =>
               const RDCustomerPartial(),
             RDInstallmentDisplayStatus.paidFromPocket =>
