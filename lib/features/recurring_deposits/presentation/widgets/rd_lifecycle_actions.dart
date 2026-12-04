@@ -8,7 +8,6 @@ import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
-import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -19,7 +18,9 @@ import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_closure_check.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
@@ -41,9 +42,9 @@ Future<bool?> showExtendRecurringDepositSheet(
   BuildContext context,
   WidgetRef ref,
   RecurringDeposit deposit,
-) {
+) async {
   final defaults = DepositLifecyclePolicy.buildNextExtensionDefaults(deposit);
-  return showExtendDepositSheet(
+  final result = await showExtendDepositSheet(
     context,
     deposit: deposit,
     defaults: defaults,
@@ -52,6 +53,10 @@ Future<bool?> showExtendRecurringDepositSheet(
         .read(recurringDepositsControllerProvider.notifier)
         .saveDepositExtension(deposit.id, extension),
   );
+  if (result == true && context.mounted) {
+    AppFeedback.showSuccess(context, t.lifecycle.extensions.saveSuccess);
+  }
+  return result;
 }
 
 /// Opens the shared Close Account sheet configured for [deposit], with live RD
@@ -60,7 +65,7 @@ Future<bool?> showCloseRecurringDepositSheet(
   BuildContext context,
   WidgetRef ref,
   RecurringDeposit deposit,
-) {
+) async {
   final today = ref.read(currentDateProvider);
   final paidInstallments = ref
       .read(rdLedgerProjectionProvider(deposit.id))
@@ -68,7 +73,7 @@ Future<bool?> showCloseRecurringDepositSheet(
       ?.summary
       .paidThroughNo;
 
-  return showCloseDepositSheet(
+  final result = await showCloseDepositSheet(
     context,
     subtitle: _rdSubtitle(deposit),
     initialReason: DepositLifecyclePolicy.suggestedClosureReason(
@@ -79,12 +84,9 @@ Future<bool?> showCloseRecurringDepositSheet(
     initialDate: today,
     advisoryForDate: (closedAt) =>
         DepositLifecyclePolicy.prematureAdvisory(deposit, asOf: closedAt),
-    watchRdClosureCheck: (sheetRef) {
-      final projection = sheetRef
-          .watch(rdLedgerProjectionProvider(deposit.id))
-          .value;
-      return projection != null ? RDClosureCheck.evaluate(projection) : null;
-    },
+    watchRdClosureCheck: (sheetRef) => sheetRef
+        .watch(rdLedgerProjectionProvider(deposit.id))
+        .whenData(RDClosureCheck.evaluate),
     onSettleReceivable: (sheetContext, receivableAmount) async {
       await showRDLogPaymentSheet(
         sheetContext,
@@ -105,6 +107,10 @@ Future<bool?> showCloseRecurringDepositSheet(
           );
     },
   );
+  if (result == true && context.mounted) {
+    AppFeedback.showSuccess(context, t.lifecycle.feedback.closedSuccess);
+  }
+  return result;
 }
 
 /// Opens the Discontinue RD sheet for an active [deposit].
@@ -112,17 +118,17 @@ Future<bool?> showDiscontinueRecurringDepositSheet(
   BuildContext context,
   WidgetRef ref,
   RecurringDeposit deposit,
-) {
+) async {
   final today = ref.read(currentDateProvider);
-  return AppAdaptiveSheet.show<bool>(
+  final result = await AppAdaptiveSheet.show<bool>(
     context,
     isScrollable: true,
-    builder: (_) => _DiscontinueRDSheet(
-      hostContext: context,
-      deposit: deposit,
-      initialDate: today,
-    ),
+    builder: (_) => _DiscontinueRDSheet(deposit: deposit, initialDate: today),
   );
+  if (result == true && context.mounted) {
+    AppFeedback.showSuccess(context, t.lifecycle.feedback.discontinuedSuccess);
+  }
+  return result;
 }
 
 /// Prompts for confirmation and revives a discontinued [RecurringDeposit] back to `active`.
@@ -188,13 +194,8 @@ Future<void> confirmReopenRecurringDeposit(
 }
 
 class _DiscontinueRDSheet extends HookConsumerWidget {
-  const _DiscontinueRDSheet({
-    required this.hostContext,
-    required this.deposit,
-    required this.initialDate,
-  });
+  const _DiscontinueRDSheet({required this.deposit, required this.initialDate});
 
-  final BuildContext hostContext;
   final RecurringDeposit deposit;
   final DateTime initialDate;
 
@@ -208,7 +209,6 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final emphasized = AppTypography.emphasizedOf(context);
     final subtitle = _rdSubtitle(deposit);
 
     final projection = ref.watch(rdLedgerProjectionProvider(deposit.id)).value;
@@ -248,12 +248,6 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
         case Success():
           AppHaptics.success(context);
           Navigator.of(context).pop(true);
-          if (hostContext.mounted) {
-            AppFeedback.showSuccess(
-              hostContext,
-              t.lifecycle.feedback.discontinuedSuccess,
-            );
-          }
         case Failure(:final error):
           isSaving.value = false;
           AppFeedback.showError(context, error);
@@ -267,50 +261,16 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppDimensions.pageMargin,
-              AppAdaptiveSheet.isCompact(context)
-                  ? AppDimensions.paddingNone
-                  : AppDimensions.paddingLg,
+              AppDimensions.paddingNone,
               AppDimensions.paddingSm,
               AppDimensions.paddingSm,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          t.lifecycle.discontinueRd,
-                          style: emphasized.titleLarge,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                AppSpacings.gapSm,
-                IconButton(
-                  tooltip: t.common.close,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCancel01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  onPressed: isSaving.value
-                      ? null
-                      : () => Navigator.of(context).maybePop(),
-                ),
-              ],
+            child: AppSheetHeader(
+              title: t.lifecycle.discontinueRd,
+              subtitle: subtitle,
+              closeEnabled: !isSaving.value,
             ),
           ),
           Flexible(

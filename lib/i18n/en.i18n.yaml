@@ -878,6 +878,7 @@ lifecycle:
     closeNote: "Closing records the account as closed without erasing ledger history."
     discontinueNote: "Receivable remains tracked until revival or 5-year maturity."
     settleNow: "Settle ${amount} now"
+    checkingBalances: "Checking unsettled RD balances..."
   discontinueInfo: "Pauses future monthly installments while continuing to track this account until its 5-year maturity date (${maturityDate})."
   banners:
     closedTitle: "Closed on ${date} · ${reason}"

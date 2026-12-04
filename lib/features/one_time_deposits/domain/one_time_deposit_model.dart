@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
@@ -74,6 +77,83 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
 
   @override
   String get statusDisplayName => status.displayName;
+
+  @override
+  ClosureReason suggestedClosureReason({
+    required DateTime asOf,
+    int? paidInstallments,
+  }) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    return !asOfDay.isBefore(maturityDay)
+        ? ClosureReason.matured
+        : ClosureReason.premature;
+  }
+
+  @override
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    if (!asOfDay.isBefore(maturityDay)) return null;
+    final start = startDate.toLocalDate();
+    return switch (schemeType) {
+      OneTimeSchemeType.timeDeposit =>
+        asOfDay.isBefore(start.addMonths(6).toDateTime())
+            ? PrematureClosureAdvisory.tdBeforeSixMonths
+            : null,
+      OneTimeSchemeType.monthlyIncomeScheme =>
+        asOfDay.isBefore(start.addYears(1).toDateTime())
+            ? PrematureClosureAdvisory.misBeforeOneYear
+            : null,
+      OneTimeSchemeType.kisanVikasPatra =>
+        asOfDay.isBefore(start.addMonths(30).toDateTime())
+            ? PrematureClosureAdvisory.kvpBeforeThirtyMonths
+            : null,
+      OneTimeSchemeType.nationalSavingsCertificate =>
+        PrematureClosureAdvisory.nscNotPermittedVoluntarily,
+    };
+  }
+
+  @override
+  bool get canExtend => isActive && schemeType == OneTimeSchemeType.timeDeposit;
+
+  @override
+  DepositExtensionDefaults buildNextExtensionDefaults({
+    PostalRateService postalRateService = const PostalRateService(),
+  }) {
+    if (schemeType != OneTimeSchemeType.timeDeposit) {
+      throw ArgumentError('Deposit does not support scheme extensions: $this');
+    }
+    final maxExtensionNo = extensions.isEmpty
+        ? 0
+        : extensions.map((e) => e.extensionNo).reduce(math.max);
+    final extendedFromDate = maturityDate.toDateOnly();
+    final resolvedTerms = postalRateService.resolveOneTimeSchemeTerms(
+      schemeType: OneTimeSchemeType.timeDeposit,
+      startDate: extendedFromDate,
+      tdTenureYears: termYears,
+    );
+    return (
+      extensionNo: maxExtensionNo + 1,
+      extendedFromDate: extendedFromDate,
+      addedYears: termYears,
+      addedMonths: 0,
+      interestRate: resolvedTerms.interestRate,
+      defaultRdMode: null,
+    );
+  }
+
+  @override
+  InvestmentProjection projectWithExtension(DepositExtension draft) =>
+      ProjectionCalculator.calculateOneTimeDeposit(
+        schemeType: schemeType,
+        principalAmount: principalAmount,
+        interestRate: interestRate,
+        startDate: startDate,
+        termYears: termYears,
+        termMonths: termMonths,
+        extensions: [...extensions, draft],
+      );
 
   /// Optional term sub-label for list avatars (e.g., `5Y` for TD, `null` otherwise).
   String? get schemeTermLabel => schemeType == OneTimeSchemeType.timeDeposit

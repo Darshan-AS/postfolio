@@ -42,13 +42,16 @@ class ProjectionCalculator {
         : postalTerms.termYears;
     final resolvedMonths = termMonths ?? postalTerms.termMonths;
 
+    final sortedExtensions = [...extensions]
+      ..sort((a, b) => a.extensionNo.compareTo(b.extensionNo));
+
     final baseMonths = (resolvedYears * _monthsInYear) + resolvedMonths;
     final withDepositMonths =
         baseMonths +
-        extensions
+        sortedExtensions
             .where((e) => e.rdMode == RDExtensionMode.withDeposits)
             .fold<int>(0, (sum, e) => sum + e.totalMonths);
-    final withoutDepositMonths = extensions
+    final withoutDepositMonths = sortedExtensions
         .where((e) => e.rdMode == RDExtensionMode.withoutDeposits)
         .fold<int>(0, (sum, e) => sum + e.totalMonths);
     final effectiveMonths = withDepositMonths + withoutDepositMonths;
@@ -128,12 +131,15 @@ class ProjectionCalculator {
         principal * (pow(1 + baseQuarterlyRate, _quartersInYear) - 1);
     final baseInterest = baseAnnual * termYears;
 
+    final sortedExtensions = [...extensions]
+      ..sort((a, b) => a.extensionNo.compareTo(b.extensionNo));
+
     var extensionInterest = 0.0;
     var activeAnnualPayout = baseAnnual;
     var activeRate = resolvedRate;
     var addedMonths = 0;
 
-    for (final ext in extensions) {
+    for (final ext in sortedExtensions) {
       final extQuarterlyRate =
           (ext.interestRate / _percentageDivisor) / _quartersInYear;
       final extAnnual =

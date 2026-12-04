@@ -30,9 +30,9 @@ Future<bool?> showExtendOneTimeDepositSheet(
   BuildContext context,
   WidgetRef ref,
   OneTimeDeposit deposit,
-) {
+) async {
   final defaults = DepositLifecyclePolicy.buildNextExtensionDefaults(deposit);
-  return showExtendDepositSheet(
+  final result = await showExtendDepositSheet(
     context,
     deposit: deposit,
     defaults: defaults,
@@ -41,6 +41,10 @@ Future<bool?> showExtendOneTimeDepositSheet(
         .read(oneTimeDepositsControllerProvider.notifier)
         .saveDepositExtension(deposit.id, extension),
   );
+  if (result == true && context.mounted) {
+    AppFeedback.showSuccess(context, t.lifecycle.extensions.saveSuccess);
+  }
+  return result;
 }
 
 /// Opens the shared Close Account sheet configured for [deposit].
@@ -48,10 +52,10 @@ Future<bool?> showCloseOneTimeDepositSheet(
   BuildContext context,
   WidgetRef ref,
   OneTimeDeposit deposit,
-) {
+) async {
   final today = ref.read(currentDateProvider);
 
-  return showCloseDepositSheet(
+  final result = await showCloseDepositSheet(
     context,
     subtitle: _otdSubtitle(deposit),
     initialReason: DepositLifecyclePolicy.suggestedClosureReason(
@@ -74,6 +78,10 @@ Future<bool?> showCloseOneTimeDepositSheet(
           );
     },
   );
+  if (result == true && context.mounted) {
+    AppFeedback.showSuccess(context, t.lifecycle.feedback.closedSuccess);
+  }
+  return result;
 }
 
 /// Prompts for confirmation and reopens a closed [OneTimeDeposit] back to `active`.

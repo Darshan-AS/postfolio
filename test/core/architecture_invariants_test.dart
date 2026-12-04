@@ -62,6 +62,59 @@ void main() {
     expect(checkedFiles, greaterThan(0));
   });
 
+  test('pure lib/core/ subdirectories never import lib/features/', () {
+    const pureCoreRoots = [
+      'lib/core/bootstrap',
+      'lib/core/constants',
+      'lib/core/domain',
+      'lib/core/enums',
+      'lib/core/env',
+      'lib/core/extensions',
+      'lib/core/models',
+      'lib/core/services',
+      'lib/core/theme',
+      'lib/core/utils',
+      'lib/core/widgets',
+    ];
+    // Pre-existing narrow wiring exceptions outside the lifecycle/domain layer.
+    const allowedLegacyFiles = {
+      'lib/core/services/storage_service.dart',
+      'lib/core/widgets/layout/shell_app_bar.dart',
+    };
+
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final root in pureCoreRoots) {
+      for (final file in handWrittenDartFiles(root)) {
+        final path = file.path.replaceAll(r'\', '/');
+        if (allowedLegacyFiles.contains(path)) continue;
+        checkedFiles++;
+
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i].trim();
+          if (!line.startsWith('import ') && !line.startsWith('export ')) {
+            continue;
+          }
+          if (line.contains('package:postfolio/features/')) {
+            offenders.add('$path:${i + 1}: $line');
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Core domain/model/enum/service/widget layers must never import '
+          'package:postfolio/features/ (use polymorphic BaseDeposit or core '
+          'record types instead).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
   test('only lib/core/widgets/common/app_icon.dart constructs HugeIcon(', () {
     const allowedPath = 'lib/core/widgets/common/app_icon.dart';
     final offenders = <String>[];

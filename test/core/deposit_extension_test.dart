@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/payout_frequency.dart';
@@ -108,6 +109,113 @@ void main() {
       final decoded = DepositExtension.fromJson(json);
       expect(decoded, ext);
     });
+
+    test(
+      'DepositExtension.create validates invariants and normalizes fields',
+      () {
+        final valid = DepositExtension.create(
+          id: 'ext-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10, 14, 30),
+          addedYears: 5,
+          addedMonths: 0,
+          interestRate: 7.5,
+          rdMode: RDExtensionMode.withDeposits,
+          notes: '  Counter renewal  ',
+        );
+        expect(valid, isA<Success<DepositExtension, String>>());
+        final ext = (valid as Success<DepositExtension, String>).value;
+        expect(ext.extendedFromDate, DateTime(2025, 1, 10));
+        expect(ext.notes, 'Counter renewal');
+
+        // Blank notes become null; months-only tenure is allowed.
+        final monthsOnly = DepositExtension.create(
+          id: 'ext-2',
+          extensionNo: 2,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 0,
+          addedMonths: 6,
+          interestRate: 6.7,
+          notes: '   ',
+        );
+        expect(monthsOnly, isA<Success<DepositExtension, String>>());
+        expect(
+          (monthsOnly as Success<DepositExtension, String>).value.notes,
+          isNull,
+        );
+
+        // Invalid extensionNo
+        expect(
+          DepositExtension.create(
+            id: 'bad-no',
+            extensionNo: 0,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: 5,
+            interestRate: 6.7,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+
+        // Negative years / months
+        expect(
+          DepositExtension.create(
+            id: 'neg-yr',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: -1,
+            addedMonths: 6,
+            interestRate: 6.7,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+        expect(
+          DepositExtension.create(
+            id: 'neg-mo',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: 5,
+            addedMonths: -1,
+            interestRate: 6.7,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+
+        // Zero tenure
+        expect(
+          DepositExtension.create(
+            id: 'zero-term',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: 0,
+            addedMonths: 0,
+            interestRate: 6.7,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+
+        // Interest rate bounds
+        expect(
+          DepositExtension.create(
+            id: 'zero-rate',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: 5,
+            interestRate: 0,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+        expect(
+          DepositExtension.create(
+            id: 'over-max-rate',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 10),
+            addedYears: 5,
+            interestRate: AppConstants.maxInterestRate + 0.1,
+          ),
+          isA<Failure<DepositExtension, String>>(),
+        );
+      },
+    );
   });
 
   group('RD extension — withDeposits', () {
@@ -348,6 +456,100 @@ void main() {
         expect(proj.termYears, 15);
         expect(proj.termMonths, 0);
         expect(proj.maturityDate, DateTime(2035, 1, 10));
+      },
+    );
+
+    test(
+      'ProjectionCalculator is order-invariant when extensions are passed unsorted',
+      () {
+        final ext1 = DepositExtension(
+          id: 'ext-td-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          addedMonths: 0,
+          interestRate: 7.1,
+        );
+        final ext2 = DepositExtension(
+          id: 'ext-td-2',
+          extensionNo: 2,
+          extendedFromDate: DateTime(2030, 1, 10),
+          addedYears: 5,
+          addedMonths: 0,
+          interestRate: 7.5,
+        );
+
+        final orderedTd =
+            ProjectionCalculator.calculateTD(
+                  principal: 100000,
+                  startDate: DateTime(2020, 1, 10),
+                  termYears: 5,
+                  interestRate: 6.7,
+                  extensions: [ext1, ext2],
+                )
+                as IncomeGeneration;
+        final reversedTd =
+            ProjectionCalculator.calculateTD(
+                  principal: 100000,
+                  startDate: DateTime(2020, 1, 10),
+                  termYears: 5,
+                  interestRate: 6.7,
+                  extensions: [ext2, ext1],
+                )
+                as IncomeGeneration;
+
+        expect(reversedTd.interestRate, 7.5);
+        expect(reversedTd.interestRate, orderedTd.interestRate);
+        expect(
+          reversedTd.periodicPayoutAmount,
+          closeTo(orderedTd.periodicPayoutAmount, 0.001),
+        );
+        expect(
+          reversedTd.totalInterestEarned,
+          closeTo(orderedTd.totalInterestEarned, 0.001),
+        );
+        expect(reversedTd.maturityDate, orderedTd.maturityDate);
+
+        final rdExt1 = DepositExtension(
+          id: 'ext-rd-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        final rdExt2 = DepositExtension(
+          id: 'ext-rd-2',
+          extensionNo: 2,
+          extendedFromDate: DateTime(2030, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withoutDeposits,
+        );
+
+        final orderedRd = ProjectionCalculator.calculateRD(
+          monthlyInstallment: 1000,
+          startDate: DateTime(2020, 1, 10),
+          interestRate: 6.7,
+          termYears: 5,
+          termMonths: 0,
+          extensions: [rdExt1, rdExt2],
+        );
+        final reversedRd = ProjectionCalculator.calculateRD(
+          monthlyInstallment: 1000,
+          startDate: DateTime(2020, 1, 10),
+          interestRate: 6.7,
+          termYears: 5,
+          termMonths: 0,
+          extensions: [rdExt2, rdExt1],
+        );
+
+        expect(
+          reversedRd.maturityAmount,
+          closeTo(orderedRd.maturityAmount, 0.001),
+        );
+        expect(reversedRd.totalInvested, orderedRd.totalInvested);
+        expect(reversedRd.maturityDate, orderedRd.maturityDate);
       },
     );
   });

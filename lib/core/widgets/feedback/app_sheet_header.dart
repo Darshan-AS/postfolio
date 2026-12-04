@@ -2,20 +2,35 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
-import 'package:postfolio/core/widgets/common/app_icon.dart';
 
-/// Header shared by the sort and filter sheets: title, a "clear" action and close.
+/// Header shared by adaptive sheets: title, optional subtitle, optional "clear" action, and close button.
 class AppSheetHeader extends StatelessWidget {
-  const AppSheetHeader({super.key, required this.title, this.onClear});
+  const AppSheetHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.onClear,
+    this.onClose,
+    this.closeEnabled = true,
+  });
 
   final String title;
+  final String? subtitle;
   final VoidCallback? onClear;
+  final VoidCallback? onClose;
+  final bool closeEnabled;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final emphasized = AppTypography.emphasizedOf(context);
+    final hasSubtitle = subtitle != null && subtitle!.isNotEmpty;
+
     return Padding(
       // A bottom sheet's drag handle already sets the title off from the top edge; the
       // dialog these sheets become on wide windows has no handle.
@@ -27,21 +42,40 @@ class AppSheetHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppTypography.emphasizedOf(context).titleLarge,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            child: hasSubtitle
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(title, style: emphasized.titleLarge),
+                      ),
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  )
+                : Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: emphasized.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
           ),
           if (onClear != null)
             AppButton.text(label: t.common.clear, onPressed: onClear),
           IconButton(
             tooltip: t.common.close,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: closeEnabled
+                ? (onClose ?? () => Navigator.of(context).maybePop())
+                : null,
             icon: const AppIcon(
               HugeIcons.strokeRoundedCancel01,
               size: AppDimensions.iconMd,

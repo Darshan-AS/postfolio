@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
@@ -86,6 +89,66 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
 
   @override
   String get statusDisplayName => status.displayName;
+
+  @override
+  ClosureReason suggestedClosureReason({
+    required DateTime asOf,
+    int? paidInstallments,
+  }) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    if (!asOfDay.isBefore(maturityDay)) {
+      return ClosureReason.matured;
+    }
+    if (paidInstallments != null &&
+        totalMonths > 0 &&
+        paidInstallments >= totalMonths) {
+      return ClosureReason.matured;
+    }
+    return ClosureReason.premature;
+  }
+
+  @override
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    if (!asOfDay.isBefore(maturityDay)) return null;
+    final lockInEnd = startDate.toLocalDate().addYears(3).toDateTime();
+    return asOfDay.isBefore(lockInEnd)
+        ? PrematureClosureAdvisory.rdBeforeThreeYears
+        : null;
+  }
+
+  @override
+  bool get canExtend => isActive;
+
+  @override
+  DepositExtensionDefaults buildNextExtensionDefaults({
+    PostalRateService postalRateService = const PostalRateService(),
+  }) {
+    final maxExtensionNo = extensions.isEmpty
+        ? 0
+        : extensions.map((e) => e.extensionNo).reduce(math.max);
+    return (
+      extensionNo: maxExtensionNo + 1,
+      extendedFromDate: maturityDate.toDateOnly(),
+      addedYears: 5,
+      addedMonths: 0,
+      interestRate: interestRate,
+      defaultRdMode: RDExtensionMode.withDeposits,
+    );
+  }
+
+  @override
+  InvestmentProjection projectWithExtension(DepositExtension draft) =>
+      ProjectionCalculator.calculateRD(
+        monthlyInstallment: installmentAmount,
+        interestRate: interestRate,
+        startDate: startDate,
+        termYears: termYears,
+        termMonths: termMonths,
+        extensions: [...extensions, draft],
+      );
 
   /// Leading label for list avatars (`#<serialNo>` when present, otherwise `RD`).
   String get avatarLabel {

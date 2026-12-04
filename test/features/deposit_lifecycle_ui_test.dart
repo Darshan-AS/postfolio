@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/one_time_deposits/data/one_time_deposit_repository.dart';
@@ -25,6 +28,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dar
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installments_section.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_actions.dart';
@@ -212,12 +216,12 @@ void main() {
           find.text(t.lifecycle.advisories.tdBeforeSixMonths),
           findsOneWidget,
         );
-        expect(find.text(t.lifecycle.closureReasons.matured), findsOneWidget);
-        expect(find.text(t.lifecycle.closureReasons.premature), findsOneWidget);
-        expect(find.text(t.lifecycle.closureReasons.handedOff), findsOneWidget);
+        expect(find.text(ClosureReason.matured.displayName), findsOneWidget);
+        expect(find.text(ClosureReason.premature.displayName), findsOneWidget);
+        expect(find.text(ClosureReason.handedOff.displayName), findsOneWidget);
 
-        // Switch to No Longer Servicing -> advisory disappears
-        final handedOffFinder = find.text(t.lifecycle.closureReasons.handedOff);
+        // Switch to Handed Off -> advisory disappears
+        final handedOffFinder = find.text(ClosureReason.handedOff.displayName);
         await tester.ensureVisible(handedOffFinder);
         await tester.tap(handedOffFinder);
         await tester.pumpAndSettle();
@@ -227,7 +231,7 @@ void main() {
         );
 
         // Switch back to Premature and enter closure notes
-        final prematureFinder = find.text(t.lifecycle.closureReasons.premature);
+        final prematureFinder = find.text(ClosureReason.premature.displayName);
         await tester.ensureVisible(prematureFinder);
         await tester.tap(prematureFinder);
         await tester.pumpAndSettle();
@@ -387,6 +391,117 @@ void main() {
                     as Success<List<RDTransaction>, String>)
                 .value;
         expect(txs, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'RD Close Sheet disables Close while RD ledger projection is AsyncLoading and reveals warning once loaded',
+      (tester) async {
+        usePhone(tester);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final rd = makeRd(
+          id: 'rd-loading',
+          startDate: DateTime(2024, 1, 10),
+          openingReceivable: 1800,
+          initialPaidInstallments: 12,
+        );
+        final txController = StreamController<List<RDTransaction>>.broadcast();
+        addTearDown(txController.close);
+
+        final otdRepo = FakeOneTimeDepositRepository();
+        final rdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+        final ledgerRepo = FakeRDLedgerRepository();
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(
+              FakeCustomerRepository(customers: const [customer]),
+            ),
+            oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
+            recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+            rdTransactionsStreamProvider(
+              rd.id,
+            ).overrideWith((_) => txController.stream),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              builder: (context, child) => MediaQuery(
+                data: const MediaQueryData(
+                  size: phone,
+                  disableAnimations: true,
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => Center(
+                    child: FilledButton(
+                      onPressed: () =>
+                          showCloseRecurringDepositSheet(context, ref, rd),
+                      child: const Text('Open Cold RD Close'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Open Cold RD Close'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // While ledger projection is AsyncLoading, calm loading banner is shown
+        // and the primary Close button is disabled.
+        expect(
+          find.text(t.lifecycle.rdWarnings.checkingBalances),
+          findsOneWidget,
+        );
+        expect(find.text(t.lifecycle.rdWarnings.title), findsNothing);
+        final closeButtonFinder = find.widgetWithText(
+          AppButton,
+          t.common.closeDeposit,
+        );
+        expect(closeButtonFinder, findsOneWidget);
+        expect(tester.widget<AppButton>(closeButtonFinder).onPressed, isNull);
+
+        // Emit ledger transactions so projection resolves with the ₹1,800 receivable.
+        txController.add(const []);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(t.lifecycle.rdWarnings.checkingBalances),
+          findsNothing,
+        );
+        expect(find.text(t.lifecycle.rdWarnings.title), findsOneWidget);
+        expect(
+          find.text(
+            t.lifecycle.rdWarnings.receivableLine(
+              amount: 1800.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+        final closeAnywayFinder = find.widgetWithText(
+          AppButton,
+          t.lifecycle.closeAnyway,
+        );
+        expect(closeAnywayFinder, findsOneWidget);
+        expect(
+          tester.widget<AppButton>(closeAnywayFinder).onPressed,
+          isNotNull,
+        );
       },
     );
   });

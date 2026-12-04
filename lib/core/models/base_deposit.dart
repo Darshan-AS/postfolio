@@ -1,9 +1,11 @@
 import 'package:postfolio/core/constants/app_constants.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
+import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 abstract interface class BaseDeposit {
@@ -28,6 +30,21 @@ abstract interface class BaseDeposit {
   DateTime? get closedAt;
   ClosureReason? get closureReason;
   String? get closureNotes;
+
+  ClosureReason suggestedClosureReason({
+    required DateTime asOf,
+    int? paidInstallments,
+  });
+
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf);
+
+  bool get canExtend;
+
+  DepositExtensionDefaults buildNextExtensionDefaults({
+    PostalRateService postalRateService = const PostalRateService(),
+  });
+
+  InvestmentProjection projectWithExtension(DepositExtension draft);
 
   static String? validateAccountNo(String? accountNo) {
     return null;

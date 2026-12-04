@@ -119,7 +119,9 @@ class _ExtensionTile extends StatelessWidget {
     final stacked = AppDimensions.isLargeText(context);
     final canRemove = isLatest && onRemove != null;
 
-    final rateLabel = '${extension.interestRate.toStringAsFixed(2)}%';
+    final rateLabel = t.recurringDeposits.fields.ratePercent(
+      rate: extension.interestRate.toStringAsFixed(2),
+    );
     final metaParts = <String>[
       extension.extendedFromDate.toAppFormat(),
       rateLabel,

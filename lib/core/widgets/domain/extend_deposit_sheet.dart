@@ -10,7 +10,6 @@ import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
-import 'package:postfolio/core/services/projection_calculator.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
@@ -23,6 +22,7 @@ import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -44,7 +44,6 @@ Future<bool?> showExtendDepositSheet(
     context,
     isScrollable: true,
     builder: (_) => _ExtendDepositSheet(
-      hostContext: context,
       deposit: deposit,
       defaults: defaults,
       subtitle: subtitle,
@@ -56,7 +55,6 @@ Future<bool?> showExtendDepositSheet(
 
 class _ExtendDepositSheet extends HookConsumerWidget {
   const _ExtendDepositSheet({
-    required this.hostContext,
     required this.deposit,
     required this.defaults,
     required this.onConfirmExtend,
@@ -64,7 +62,6 @@ class _ExtendDepositSheet extends HookConsumerWidget {
     this.previewProjection,
   });
 
-  final BuildContext hostContext;
   final BaseDeposit deposit;
   final DepositExtensionDefaults defaults;
   final String? subtitle;
@@ -88,39 +85,6 @@ class _ExtendDepositSheet extends HookConsumerWidget {
     return extStrings.addedYearsMonthsShort(
       years: defaults.addedYears,
       months: defaults.addedMonths,
-    );
-  }
-
-  InvestmentProjection _computePreview(DepositExtension draft) {
-    if (previewProjection != null) {
-      return previewProjection!(draft);
-    }
-    final combinedExtensions = [...deposit.extensions, draft];
-    if (_isRd) {
-      final baseMonths = (deposit.termYears * 12) + deposit.termMonths;
-      final existingWithDepositMonths =
-          baseMonths +
-          deposit.extensions
-              .where((e) => e.rdMode == RDExtensionMode.withDeposits)
-              .fold<int>(0, (sum, e) => sum + e.totalMonths);
-      final monthlyInstallment = existingWithDepositMonths > 0
-          ? deposit.projection.totalInvested / existingWithDepositMonths
-          : 0.0;
-      return ProjectionCalculator.calculateRD(
-        monthlyInstallment: monthlyInstallment,
-        startDate: deposit.startDate,
-        interestRate: deposit.interestRate,
-        termYears: deposit.termYears,
-        termMonths: deposit.termMonths,
-        extensions: combinedExtensions,
-      );
-    }
-    return ProjectionCalculator.calculateTD(
-      principal: deposit.projection.totalInvested,
-      startDate: deposit.startDate,
-      termYears: deposit.termYears,
-      interestRate: deposit.interestRate,
-      extensions: combinedExtensions,
     );
   }
 
@@ -160,7 +124,9 @@ class _ExtendDepositSheet extends HookConsumerWidget {
       interestRate: effectiveRate,
       rdMode: selectedRdMode.value,
     );
-    final preview = _computePreview(draftExtension);
+    final preview =
+        previewProjection?.call(draftExtension) ??
+        deposit.projectWithExtension(draftExtension);
 
     Future<void> pickDate() async {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -184,9 +150,8 @@ class _ExtendDepositSheet extends HookConsumerWidget {
 
       final rate = _isRd
           ? defaults.interestRate
-          : double.parse(rateController.text.trim());
-      final trimmedNotes = notesController.text.trim();
-      final extension = DepositExtension(
+          : double.tryParse(rateController.text.trim()) ?? 0;
+      final created = DepositExtension.create(
         id: const Uuid().v7(),
         extensionNo: defaults.extensionNo,
         extendedFromDate: extendedFromDate.value,
@@ -194,8 +159,16 @@ class _ExtendDepositSheet extends HookConsumerWidget {
         addedMonths: defaults.addedMonths,
         interestRate: rate,
         rdMode: selectedRdMode.value,
-        notes: trimmedNotes.isEmpty ? null : trimmedNotes,
+        notes: notesController.text,
       );
+      final DepositExtension extension;
+      switch (created) {
+        case Success(:final value):
+          extension = value;
+        case Failure(:final error):
+          AppFeedback.showError(context, error);
+          return;
+      }
 
       isSaving.value = true;
       final result = await onConfirmExtend(extension);
@@ -204,9 +177,6 @@ class _ExtendDepositSheet extends HookConsumerWidget {
         case Success():
           AppHaptics.success(context);
           Navigator.of(context).pop(true);
-          if (hostContext.mounted) {
-            AppFeedback.showSuccess(hostContext, extStrings.saveSuccess);
-          }
         case Failure(:final error):
           isSaving.value = false;
           AppFeedback.showError(context, error);
@@ -220,50 +190,16 @@ class _ExtendDepositSheet extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppDimensions.pageMargin,
-              AppAdaptiveSheet.isCompact(context)
-                  ? AppDimensions.paddingNone
-                  : AppDimensions.paddingLg,
+              AppDimensions.paddingNone,
               AppDimensions.paddingSm,
               AppDimensions.paddingSm,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          extStrings.extendTitle,
-                          style: emphasized.titleLarge,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(
-                          subtitle!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                AppSpacings.gapSm,
-                IconButton(
-                  tooltip: t.common.close,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCancel01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  onPressed: isSaving.value
-                      ? null
-                      : () => Navigator.of(context).maybePop(),
-                ),
-              ],
+            child: AppSheetHeader(
+              title: extStrings.extendTitle,
+              subtitle: subtitle,
+              closeEnabled: !isSaving.value,
             ),
           ),
           Flexible(

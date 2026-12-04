@@ -6,6 +6,7 @@ import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/models/deposit_closure_warning.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
@@ -17,8 +18,10 @@ import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -31,7 +34,8 @@ Future<bool?> showCloseDepositSheet(
   required ClosureReason initialReason,
   required DateTime initialDate,
   PrematureClosureAdvisory? Function(DateTime closedAt)? advisoryForDate,
-  RDClosureCheckResult? Function(WidgetRef ref)? watchRdClosureCheck,
+  AsyncValue<DepositClosureFinancialWarning?> Function(WidgetRef ref)?
+  watchRdClosureCheck,
   Future<void> Function(BuildContext context, double receivableAmount)?
   onSettleReceivable,
   required Future<Result<void, String>> Function({
@@ -45,7 +49,6 @@ Future<bool?> showCloseDepositSheet(
     context,
     isScrollable: true,
     builder: (_) => _CloseDepositSheet(
-      hostContext: context,
       subtitle: subtitle,
       initialReason: initialReason,
       initialDate: initialDate,
@@ -59,7 +62,6 @@ Future<bool?> showCloseDepositSheet(
 
 class _CloseDepositSheet extends HookConsumerWidget {
   const _CloseDepositSheet({
-    required this.hostContext,
     required this.initialReason,
     required this.initialDate,
     required this.onConfirmClose,
@@ -69,12 +71,12 @@ class _CloseDepositSheet extends HookConsumerWidget {
     this.onSettleReceivable,
   });
 
-  final BuildContext hostContext;
   final String? subtitle;
   final ClosureReason initialReason;
   final DateTime initialDate;
   final PrematureClosureAdvisory? Function(DateTime closedAt)? advisoryForDate;
-  final RDClosureCheckResult? Function(WidgetRef ref)? watchRdClosureCheck;
+  final AsyncValue<DepositClosureFinancialWarning?> Function(WidgetRef ref)?
+  watchRdClosureCheck;
   final Future<void> Function(BuildContext context, double receivableAmount)?
   onSettleReceivable;
   final Future<Result<void, String>> Function({
@@ -83,12 +85,6 @@ class _CloseDepositSheet extends HookConsumerWidget {
     String? notes,
   })
   onConfirmClose;
-
-  String _reasonLabel(ClosureReason reason) => switch (reason) {
-    ClosureReason.matured => t.lifecycle.closureReasons.matured,
-    ClosureReason.premature => t.lifecycle.closureReasons.premature,
-    ClosureReason.handedOff => t.lifecycle.closureReasons.handedOff,
-  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,7 +100,12 @@ class _CloseDepositSheet extends HookConsumerWidget {
     final scheme = theme.colorScheme;
     final emphasized = AppTypography.emphasizedOf(context);
 
-    final rdCheck = watchRdClosureCheck?.call(ref);
+    final rdCheckAsync = watchRdClosureCheck?.call(ref);
+    final isLoadingFinancials =
+        rdCheckAsync != null &&
+        rdCheckAsync.isLoading &&
+        !rdCheckAsync.hasValue;
+    final rdCheck = rdCheckAsync?.value;
     final hasWarnings = rdCheck?.hasWarnings ?? false;
     final advisory = selectedReason.value == ClosureReason.premature
         ? advisoryForDate?.call(closedDate.value)
@@ -139,12 +140,6 @@ class _CloseDepositSheet extends HookConsumerWidget {
         case Success():
           AppHaptics.success(context);
           Navigator.of(context).pop(true);
-          if (hostContext.mounted) {
-            AppFeedback.showSuccess(
-              hostContext,
-              t.lifecycle.feedback.closedSuccess,
-            );
-          }
         case Failure(:final error):
           isSaving.value = false;
           AppFeedback.showError(context, error);
@@ -158,50 +153,16 @@ class _CloseDepositSheet extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppDimensions.pageMargin,
-              AppAdaptiveSheet.isCompact(context)
-                  ? AppDimensions.paddingNone
-                  : AppDimensions.paddingLg,
+              AppDimensions.paddingNone,
               AppDimensions.paddingSm,
               AppDimensions.paddingSm,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          t.common.closeDeposit,
-                          style: emphasized.titleLarge,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(
-                          subtitle!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                AppSpacings.gapSm,
-                IconButton(
-                  tooltip: t.common.close,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCancel01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  onPressed: isSaving.value
-                      ? null
-                      : () => Navigator.of(context).maybePop(),
-                ),
-              ],
+            child: AppSheetHeader(
+              title: t.common.closeDeposit,
+              subtitle: subtitle,
+              closeEnabled: !isSaving.value,
             ),
           ),
           Flexible(
@@ -230,7 +191,7 @@ class _CloseDepositSheet extends HookConsumerWidget {
                           in ClosureReason.values.indexed) ...[
                         if (i > 0) const SizedBox(height: AppShapes.groupGap),
                         _ClosureReasonOptionTile(
-                          label: _reasonLabel(reason),
+                          label: reason.displayName,
                           isSelected: selectedReason.value == reason,
                           position: AppGroupPosition.at(
                             i,
@@ -267,7 +228,10 @@ class _CloseDepositSheet extends HookConsumerWidget {
                     enabled: !isSaving.value,
                     textCapitalization: TextCapitalization.sentences,
                   ),
-                  if (rdCheck != null && rdCheck.hasWarnings) ...[
+                  if (isLoadingFinancials) ...[
+                    AppSpacings.gapLg,
+                    const _FinancialCheckLoadingBanner(),
+                  ] else if (rdCheck != null && rdCheck.hasWarnings) ...[
                     AppSpacings.gapLg,
                     RDFinancialWarningBanner(
                       check: rdCheck,
@@ -305,7 +269,9 @@ class _CloseDepositSheet extends HookConsumerWidget {
               size: AppButtonSize.medium,
               expand: true,
               isLoading: isSaving.value,
-              onPressed: isSaving.value ? null : submit,
+              onPressed: (isSaving.value || isLoadingFinancials)
+                  ? null
+                  : submit,
             ),
           ),
         ],
@@ -418,6 +384,38 @@ class _AdvisoryBanner extends StatelessWidget {
   }
 }
 
+class _FinancialCheckLoadingBanner extends StatelessWidget {
+  const _FinancialCheckLoadingBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: AppShapes.rounded(AppShapes.groupOuter),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.paddingMd),
+        child: Row(
+          children: [
+            const AppLoadingIndicator.inline(),
+            AppSpacings.gapMd,
+            Expanded(
+              child: Text(
+                t.lifecycle.rdWarnings.checkingBalances,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Calm warning-tonal banner showing unsettled RD receivable / cash-in-hand balances
 /// before closing or discontinuing an RD, with an optional inline "Settle ₹X now" action.
 class RDFinancialWarningBanner extends StatelessWidget {
@@ -428,7 +426,7 @@ class RDFinancialWarningBanner extends StatelessWidget {
     this.onSettleReceivable,
   });
 
-  final RDClosureCheckResult check;
+  final DepositClosureFinancialWarning check;
   final String note;
   final VoidCallback? onSettleReceivable;
 
