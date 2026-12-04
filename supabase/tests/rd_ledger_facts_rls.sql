@@ -677,9 +677,9 @@ BEGIN
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND has_function_privilege('authenticated', p.oid, 'execute');
   ASSERT v_authenticated =
-    'apply_rd_ledger_change, delete_customer, is_admin, list_agents_for_admin, '
+    'apply_rd_ledger_change, delete_customer, delete_deposit_extension, is_admin, list_agents_for_admin, '
     'log_admin_acting_as_event, log_client_error, owns_account, '
-    'save_customer_with_sb_account, save_one_time_deposit, save_recurring_deposit, set_deposit_status',
+    'save_customer_with_sb_account, save_deposit_extension, save_one_time_deposit, save_recurring_deposit, set_deposit_status',
     format('CASE 19b FAILED: unexpected functions executable by authenticated: %s', v_authenticated);
 END $$;
 
@@ -1630,4 +1630,211 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 24 SQL CONTRACT ASSERTIONS PASSED =='
+\echo '== CASE 25: Deposit extensions (RD +5Y, TD +Tenure, CHECKs, cross-agent RLS, admin audit) =='
+BEGIN;
+INSERT INTO auth.users (instance_id,id,aud,role,email,raw_user_meta_data,confirmation_token,recovery_token,email_change_token_new,email_change)
+VALUES
+  ('00000000-0000-0000-0000-000000000000','dddddddd-0000-4000-8000-000000000002','authenticated','authenticated','other-agent@example.com','{}','','','',''),
+  ('00000000-0000-4000-0000-000000000000','eeeeeeee-0000-4000-8000-000000000003','authenticated','authenticated','admin-actor@example.com','{}','','','','')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role)
+VALUES ('eeeeeeee-0000-4000-8000-000000000003', 'admin')
+ON CONFLICT (user_id, role) DO NOTHING;
+
+SELECT set_config('test.ext_owner', :'owner', true) \gset junk
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_customer_id UUID := (SELECT id FROM public.customers WHERE agent_id = auth.uid() LIMIT 1);
+  v_rd_id UUID := 'cccccccc-0000-4000-8000-000000000025';
+  v_otd_id UUID := 'cccccccc-0000-4000-8000-000000000026';
+  v_ext_rd_1 UUID := 'aaaaaaaa-0000-4000-8000-000000000025';
+  v_ext_rd_2 UUID := 'aaaaaaaa-0000-4000-8000-000000000026';
+  v_ext_td_1 UUID := 'bbbbbbbb-0000-4000-8000-000000000025';
+  v_exts JSONB;
+  v_caught BOOLEAN;
+BEGIN
+  PERFORM public.save_recurring_deposit(
+    v_rd_id, v_customer_id, 'active', 'recurringDeposit',
+    'RD-EXT-25', '925', 1000, 6.70, 5, 0, '2021-01-10', '[]'::jsonb, 0, 0
+  );
+  PERFORM public.save_one_time_deposit(
+    v_otd_id, v_customer_id, 'active', 'timeDeposit',
+    'OTD-EXT-25', 50000, 7.50, 5, 0, '2021-01-10', '[]'::jsonb
+  );
+
+  -- 25a. Saving & deleting RD extensions (withDeposits / withoutDeposits) appears ordered by extension_no.
+  PERFORM public.save_deposit_extension(
+    p_id => v_ext_rd_2,
+    p_account_id => v_rd_id,
+    p_extension_no => 2,
+    p_extended_from_date => DATE '2031-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 6.70,
+    p_rd_mode => 'withoutDeposits',
+    p_notes => 'Second 5Y retention'
+  );
+  PERFORM public.save_deposit_extension(
+    p_id => v_ext_rd_1,
+    p_account_id => v_rd_id,
+    p_extension_no => 1,
+    p_extended_from_date => DATE '2026-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 6.70,
+    p_rd_mode => 'withDeposits',
+    p_notes => 'First 5Y extension'
+  );
+
+  SELECT extensions INTO v_exts
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+
+  ASSERT jsonb_array_length(v_exts) = 2
+    AND (v_exts->0->>'id')::uuid = v_ext_rd_1
+    AND (v_exts->0->>'extension_no')::int = 1
+    AND v_exts->0->>'extended_from_date' = '2026-01-10'
+    AND (v_exts->0->>'added_years')::int = 5
+    AND (v_exts->0->>'added_months')::int = 0
+    AND (v_exts->0->>'interest_rate')::numeric = 6.70
+    AND v_exts->0->>'rd_mode' = 'withDeposits'
+    AND v_exts->0->>'notes' = 'First 5Y extension'
+    AND v_exts->0 ? 'created_at'
+    AND (v_exts->1->>'id')::uuid = v_ext_rd_2
+    AND (v_exts->1->>'extension_no')::int = 2
+    AND v_exts->1->>'rd_mode' = 'withoutDeposits',
+    'CASE 25a FAILED: RD extensions not aggregated or not ordered by extension_no in view';
+
+  PERFORM public.delete_deposit_extension(p_id => v_ext_rd_2);
+  SELECT extensions INTO v_exts
+  FROM public.recurring_deposit_details_view
+  WHERE id = v_rd_id;
+  ASSERT jsonb_array_length(v_exts) = 1
+    AND (v_exts->0->>'id')::uuid = v_ext_rd_1,
+    'CASE 25a FAILED: delete_deposit_extension did not remove RD extension from view';
+
+  -- 25b. Saving TD extension (rd_mode = NULL) appears in one_time_deposit_details_view.extensions.
+  PERFORM public.save_deposit_extension(
+    p_id => v_ext_td_1,
+    p_account_id => v_otd_id,
+    p_extension_no => 1,
+    p_extended_from_date => DATE '2026-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 7.50,
+    p_rd_mode => NULL,
+    p_notes => 'TD 5Y renewal'
+  );
+  SELECT extensions INTO v_exts
+  FROM public.one_time_deposit_details_view
+  WHERE id = v_otd_id;
+  ASSERT jsonb_array_length(v_exts) = 1
+    AND (v_exts->0->>'id')::uuid = v_ext_td_1
+    AND (v_exts->0->>'extension_no')::int = 1
+    AND (v_exts->0->>'added_years')::int = 5
+    AND (v_exts->0->>'interest_rate')::numeric = 7.50
+    AND (v_exts->0->>'rd_mode') IS NULL
+    AND v_exts->0->>'notes' = 'TD 5Y renewal',
+    'CASE 25b FAILED: TD extension not persisted in one_time_deposit_details_view';
+
+  -- 25c. Invalid rd_mode rejected by deposit_extensions_rd_mode_check (23514).
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.save_deposit_extension(
+      p_id => gen_random_uuid(),
+      p_account_id => v_rd_id,
+      p_extension_no => 3,
+      p_extended_from_date => DATE '2036-01-10',
+      p_added_years => 5,
+      p_added_months => 0,
+      p_interest_rate => 6.70,
+      p_rd_mode => 'invalidMode'
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 25c FAILED: invalid rd_mode was accepted by deposit_extensions_rd_mode_check';
+END $$;
+
+-- 25d. Cross-agent save_deposit_extension and delete_deposit_extension rejected with insufficient_privilege.
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'other', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_rd_id UUID := 'cccccccc-0000-4000-8000-000000000025';
+  v_ext_rd_1 UUID := 'aaaaaaaa-0000-4000-8000-000000000025';
+  v_caught BOOLEAN;
+BEGIN
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.save_deposit_extension(
+      p_id => gen_random_uuid(),
+      p_account_id => v_rd_id,
+      p_extension_no => 2,
+      p_extended_from_date => DATE '2031-01-10',
+      p_added_years => 5,
+      p_added_months => 0,
+      p_interest_rate => 6.70,
+      p_rd_mode => 'withDeposits'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 25d FAILED: cross-agent save_deposit_extension was not rejected';
+
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.delete_deposit_extension(p_id => v_ext_rd_1);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 25d FAILED: cross-agent delete_deposit_extension was not rejected';
+END $$;
+
+-- 25e. Admin acting-as logs rpc:save_deposit_extension & rpc:delete_deposit_extension in admin_audit_logs.
+SELECT set_config('request.jwt.claims', json_build_object('sub', 'eeeeeeee-0000-4000-8000-000000000003', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_owner UUID := current_setting('test.ext_owner')::uuid;
+  v_admin UUID := 'eeeeeeee-0000-4000-8000-000000000003'::uuid;
+  v_rd_id UUID := 'cccccccc-0000-4000-8000-000000000025';
+  v_admin_ext_id UUID := 'aaaaaaaa-0000-4000-8000-000000000029';
+BEGIN
+  PERFORM public.save_deposit_extension(
+    p_id => v_admin_ext_id,
+    p_account_id => v_rd_id,
+    p_extension_no => 2,
+    p_extended_from_date => DATE '2031-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 6.70,
+    p_rd_mode => 'withoutDeposits',
+    p_notes => 'Admin acting-as extension',
+    p_agent_id => v_owner
+  );
+  ASSERT EXISTS (
+    SELECT 1 FROM public.admin_audit_logs
+    WHERE admin_id = v_admin
+      AND target_agent_id = v_owner
+      AND action = 'rpc:save_deposit_extension'
+      AND record_id = v_admin_ext_id
+  ), 'CASE 25e FAILED: rpc:save_deposit_extension audit row missing';
+
+  PERFORM public.delete_deposit_extension(
+    p_id => v_admin_ext_id,
+    p_agent_id => v_owner
+  );
+  ASSERT EXISTS (
+    SELECT 1 FROM public.admin_audit_logs
+    WHERE admin_id = v_admin
+      AND target_agent_id = v_owner
+      AND action = 'rpc:delete_deposit_extension'
+      AND record_id = v_admin_ext_id
+  ), 'CASE 25e FAILED: rpc:delete_deposit_extension audit row missing';
+END $$;
+ROLLBACK;
+
+\echo '== ALL 25 SQL CONTRACT ASSERTIONS PASSED =='
