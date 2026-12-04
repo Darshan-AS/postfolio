@@ -62,6 +62,8 @@ class DepositListTile extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onToggleStatus,
+    this.onDiscontinue,
+    this.onRevive,
   });
 
   /// Identifies the deposit and the row (`EntityHero.tagFrom`). The avatar, the customer's
@@ -93,6 +95,8 @@ class DepositListTile extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final VoidCallback? onToggleStatus;
+  final VoidCallback? onDiscontinue;
+  final VoidCallback? onRevive;
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +228,24 @@ class DepositListTile extends StatelessWidget {
         ),
       ),
       actions: [
+        if (isActive && onDiscontinue != null)
+          EntityAction(
+            label: t.lifecycle.discontinueRd,
+            icon: const AppIcon(
+              HugeIcons.strokeRoundedPause,
+              size: AppDimensions.iconMd,
+            ),
+            onTap: onDiscontinue!,
+          ),
+        if (isDiscontinued && onRevive != null)
+          EntityAction(
+            label: t.lifecycle.reviveRd,
+            icon: const AppIcon(
+              HugeIcons.strokeRoundedPlay,
+              size: AppDimensions.iconMd,
+            ),
+            onTap: onRevive!,
+          ),
         if (onToggleStatus != null)
           if (!isClosed)
             EntityAction(

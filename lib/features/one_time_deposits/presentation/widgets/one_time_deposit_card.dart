@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
@@ -15,6 +14,7 @@ import 'package:postfolio/core/models/base_deposit.dart';
 
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
+import 'package:postfolio/features/one_time_deposits/presentation/widgets/otd_lifecycle_actions.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 class OneTimeDepositCard extends ConsumerWidget {
@@ -94,30 +94,11 @@ class OneTimeDepositCard extends ConsumerWidget {
           }
         }
       },
-      onToggleStatus: () async {
-        final isActive = deposit.status == OneTimeDepositStatus.active;
-        final confirmed = await AppDialogs.confirmAction(
-          context,
-          title: isActive ? t.common.closeDeposit : t.common.reopenDeposit,
-          content: isActive
-              ? t.oneTimeDeposits.closeDepositConfirmation
-              : t.oneTimeDeposits.reopenDepositConfirmation,
-          confirmText: isActive ? t.common.close : t.common.reopen,
-        );
-        if (confirmed == true && context.mounted) {
-          final newStatus = isActive
-              ? OneTimeDepositStatus.closed
-              : OneTimeDepositStatus.active;
-          final result = await ref
-              .read(oneTimeDepositsControllerProvider.notifier)
-              .toggleDepositStatus(deposit.id, newStatus);
-
-          if (result is Failure && context.mounted) {
-            AppFeedback.showError(
-              context,
-              (result as Failure).error.toString(),
-            );
-          }
+      onToggleStatus: () {
+        if (deposit.isActive) {
+          showCloseOneTimeDepositSheet(context, ref, deposit);
+        } else {
+          confirmReopenOneTimeDeposit(context, ref, deposit);
         }
       },
     );

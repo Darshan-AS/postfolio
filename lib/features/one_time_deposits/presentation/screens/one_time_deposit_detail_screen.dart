@@ -12,6 +12,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
@@ -19,12 +20,11 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
-import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
-import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
+import 'package:postfolio/features/one_time_deposits/presentation/widgets/otd_lifecycle_actions.dart';
 import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
 import 'package:postfolio/core/widgets/domain/income_generation_grid.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -95,37 +95,11 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                 label: deposit.status == OneTimeDepositStatus.active
                     ? t.common.closeDeposit
                     : t.common.reopenDeposit,
-                onTap: () async {
-                  final isActive =
-                      deposit.status == OneTimeDepositStatus.active;
-                  final confirmed = await AppDialogs.confirmAction(
-                    context,
-                    title: isActive
-                        ? t.common.closeDeposit
-                        : t.common.reopenDeposit,
-                    content: isActive
-                        ? t.oneTimeDeposits.closeDepositConfirmation
-                        : t.oneTimeDeposits.reopenDepositConfirmation,
-                    confirmText: isActive ? t.common.close : t.common.reopen,
-                  );
-                  if (confirmed == true && context.mounted) {
-                    final newStatus = isActive
-                        ? OneTimeDepositStatus.closed
-                        : OneTimeDepositStatus.active;
-                    final result = await ref
-                        .read(oneTimeDepositsControllerProvider.notifier)
-                        .toggleDepositStatus(
-                          depositId,
-                          newStatus,
-                          deposit: deposit,
-                        );
-
-                    if (result is Failure && context.mounted) {
-                      AppFeedback.showError(
-                        context,
-                        (result as Failure).error.toString(),
-                      );
-                    }
+                onTap: () {
+                  if (deposit.status == OneTimeDepositStatus.active) {
+                    showCloseOneTimeDepositSheet(context, ref, deposit);
+                  } else {
+                    confirmReopenOneTimeDeposit(context, ref, deposit);
                   }
                 },
               ),
@@ -319,6 +293,20 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (DepositLifecycleSection(
+                isClosed: deposit.isClosed,
+                closedAt: deposit.closedAt,
+                closureReason: deposit.closureReason,
+                closureNotes: deposit.closureNotes,
+              ).hasMetadata) ...[
+                AppSpacings.gapLg,
+                DepositLifecycleSection(
+                  isClosed: deposit.isClosed,
+                  closedAt: deposit.closedAt,
+                  closureReason: deposit.closureReason,
+                  closureNotes: deposit.closureNotes,
+                ),
+              ],
               if (deposit.nominees.isNotEmpty) ...[
                 AppSpacings.gapLg,
                 NomineesDetailSection(nominees: deposit.nominees),

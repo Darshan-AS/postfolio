@@ -16,6 +16,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_banner.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_month_inspector_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_passbook_next_due_line.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_passbook_po_strip.dart';
@@ -59,7 +60,7 @@ class RDInstallmentsSection extends HookConsumerWidget {
     final theme = Theme.of(context);
 
     Widget loaded(RDLedgerProjection projection) => _Passbook(
-      rdId: deposit.id,
+      deposit: deposit,
       projection: projection,
       latestPoDeposit: latestPoDeposit,
       now: now,
@@ -131,14 +132,14 @@ class RDInstallmentsSection extends HookConsumerWidget {
 }
 
 class _Passbook extends StatelessWidget {
-  final String rdId;
+  final RecurringDeposit deposit;
   final RDLedgerProjection projection;
   final RDPoDeposit? latestPoDeposit;
   final DateTime now;
   final bool isBusy;
 
   const _Passbook({
-    required this.rdId,
+    required this.deposit,
     required this.projection,
     required this.latestPoDeposit,
     required this.now,
@@ -147,11 +148,17 @@ class _Passbook extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rdId = deposit.id;
     final ledger = t.recurringDeposits.ledger;
     final installments = projection.installments;
+    final isActive = deposit.isActive;
 
     if (installments.isEmpty) {
-      return _EmptyPassbook(rdId: rdId, isBusy: isBusy);
+      return _EmptyPassbook(
+        deposit: deposit,
+        receivableAmount: projection.summary.receivable,
+        isBusy: isBusy,
+      );
     }
 
     final summary = projection.summary;
@@ -161,40 +168,48 @@ class _Passbook extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RDPassbookNextDueLine(
-          nextDue: nextDue,
-          now: now,
-          isBusy: isBusy,
-          hasReadyForPo: readiness.hasReady,
-          collectAmount: projection.collectPrefillAmount,
-          position: AppGroupPosition.first,
-          onCollect: () async {
-            final outcome = await showRDLogPaymentSheet(
-              context,
-              rdId: rdId,
-              initialAmount: projection.collectPrefillAmount,
-              showDepositFromPocketShortcut:
-                  projection.canDepositFromPocket && !isBusy,
-            );
-            if (outcome == RDLogPaymentOutcome.depositFromPocket &&
-                context.mounted) {
-              await showRDDepositSheet(
+        if (!isActive)
+          RDLifecycleBanner(
+            deposit: deposit,
+            receivableAmount: summary.receivable,
+            isBusy: isBusy,
+          )
+        else ...[
+          RDPassbookNextDueLine(
+            nextDue: nextDue,
+            now: now,
+            isBusy: isBusy,
+            hasReadyForPo: readiness.hasReady,
+            collectAmount: projection.collectPrefillAmount,
+            position: AppGroupPosition.first,
+            onCollect: () async {
+              final outcome = await showRDLogPaymentSheet(
                 context,
                 rdId: rdId,
-                initialCount: readiness.readyCount + 1,
+                initialAmount: projection.collectPrefillAmount,
+                showDepositFromPocketShortcut:
+                    projection.canDepositFromPocket && !isBusy,
               );
-            }
-          },
-        ),
-        const SizedBox(height: AppShapes.groupGap),
-        RDPassbookPoStrip(
-          rdId: rdId,
-          readiness: readiness,
-          latestPoDeposit: latestPoDeposit,
-          canDepositFromPocket: projection.canDepositFromPocket,
-          isBusy: isBusy,
-          position: AppGroupPosition.last,
-        ),
+              if (outcome == RDLogPaymentOutcome.depositFromPocket &&
+                  context.mounted) {
+                await showRDDepositSheet(
+                  context,
+                  rdId: rdId,
+                  initialCount: readiness.readyCount + 1,
+                );
+              }
+            },
+          ),
+          const SizedBox(height: AppShapes.groupGap),
+          RDPassbookPoStrip(
+            rdId: rdId,
+            readiness: readiness,
+            latestPoDeposit: latestPoDeposit,
+            canDepositFromPocket: projection.canDepositFromPocket,
+            isBusy: isBusy,
+            position: AppGroupPosition.last,
+          ),
+        ],
         AppSpacings.gapLg,
         DetailSectionTitle(ledger.installmentsTitle),
         RDYearlyAccordion(
@@ -206,6 +221,7 @@ class _Passbook extends StatelessWidget {
             context,
             rdId: rdId,
             installmentNo: inst.installmentNo,
+            readOnly: !isActive,
           ),
         ),
       ],
@@ -214,14 +230,36 @@ class _Passbook extends StatelessWidget {
 }
 
 class _EmptyPassbook extends StatelessWidget {
-  final String rdId;
+  final RecurringDeposit deposit;
+  final double receivableAmount;
   final bool isBusy;
 
-  const _EmptyPassbook({required this.rdId, required this.isBusy});
+  const _EmptyPassbook({
+    required this.deposit,
+    required this.receivableAmount,
+    required this.isBusy,
+  });
 
   @override
   Widget build(BuildContext context) {
     final ledger = t.recurringDeposits.ledger;
+    if (!deposit.isActive) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RDLifecycleBanner(
+            deposit: deposit,
+            receivableAmount: receivableAmount,
+            isBusy: isBusy,
+          ),
+          AppSpacings.gapLg,
+          EmptyStateView(
+            icon: HugeIcons.strokeRoundedCalendar03,
+            message: ledger.schedule.emptyTitle,
+          ),
+        ],
+      );
+    }
     return EmptyStateView(
       icon: HugeIcons.strokeRoundedCalendar03,
       message: ledger.schedule.emptyTitle,
@@ -230,7 +268,7 @@ class _EmptyPassbook extends StatelessWidget {
       isPrimaryAction: true,
       onAction: isBusy
           ? null
-          : () => showRDLogPaymentSheet(context, rdId: rdId),
+          : () => showRDLogPaymentSheet(context, rdId: deposit.id),
     );
   }
 }

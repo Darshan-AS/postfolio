@@ -3,7 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
@@ -16,14 +16,13 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
+import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
 import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
-import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
-import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
@@ -34,6 +33,7 @@ import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_m
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installments_section.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_actions.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -129,6 +129,29 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
             // In the menu, with its label, as on the deposit's row in the list. It was a bare
             // seal icon in the app bar.
             menuActions: [
+              if (deposit.isActive)
+                EntityAction(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedPause,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: t.lifecycle.discontinueRd,
+                  onTap: () => showDiscontinueRecurringDepositSheet(
+                    context,
+                    ref,
+                    deposit,
+                  ),
+                ),
+              if (deposit.isDiscontinued)
+                EntityAction(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedPlay,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: t.lifecycle.reviveRd,
+                  onTap: () =>
+                      confirmReviveRecurringDeposit(context, ref, deposit),
+                ),
               EntityAction(
                 icon: AppIcon(
                   !deposit.isClosed
@@ -139,33 +162,11 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                 label: !deposit.isClosed
                     ? t.common.closeDeposit
                     : t.common.reopenDeposit,
-                onTap: () async {
-                  final isClosing = !deposit.isClosed;
-                  final confirmed = await AppDialogs.confirmAction(
-                    context,
-                    title: isClosing
-                        ? t.common.closeDeposit
-                        : t.common.reopenDeposit,
-                    content: isClosing
-                        ? t.recurringDeposits.closeDepositConfirmation
-                        : t.recurringDeposits.reopenDepositConfirmation,
-                    confirmText: isClosing ? t.common.close : t.common.reopen,
-                  );
-                  if (confirmed != true || !context.mounted) return;
-
-                  final newStatus = isClosing
-                      ? RecurringDepositStatus.closed
-                      : RecurringDepositStatus.active;
-                  final result = await ref
-                      .read(recurringDepositsControllerProvider.notifier)
-                      .toggleDepositStatus(
-                        depositId,
-                        newStatus,
-                        deposit: deposit,
-                      );
-                  if (!context.mounted) return;
-                  if (result case Failure(:final error)) {
-                    AppFeedback.showError(context, error.toString());
+                onTap: () {
+                  if (!deposit.isClosed) {
+                    showCloseRecurringDepositSheet(context, ref, deposit);
+                  } else {
+                    confirmReopenRecurringDeposit(context, ref, deposit);
                   }
                 },
               ),
@@ -221,6 +222,8 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  if (deposit.isDiscontinued)
+                    _RDMaturityUrgencyLine(deposit: deposit, now: today),
                   // The way to the customer from any tab. The title already says the name.
                   AppButton.text(
                     label: t.customers.customerDetails,
@@ -380,6 +383,24 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                         ),
                       ],
                     ),
+                    if (DepositLifecycleSection(
+                      isClosed: deposit.isClosed,
+                      isDiscontinued: deposit.isDiscontinued,
+                      discontinuedAt: deposit.discontinuedAt,
+                      closedAt: deposit.closedAt,
+                      closureReason: deposit.closureReason,
+                      closureNotes: deposit.closureNotes,
+                    ).hasMetadata) ...[
+                      AppSpacings.gapLg,
+                      DepositLifecycleSection(
+                        isClosed: deposit.isClosed,
+                        isDiscontinued: deposit.isDiscontinued,
+                        discontinuedAt: deposit.discontinuedAt,
+                        closedAt: deposit.closedAt,
+                        closureReason: deposit.closureReason,
+                        closureNotes: deposit.closureNotes,
+                      ),
+                    ],
                     if (deposit.nominees.isNotEmpty) ...[
                       AppSpacings.gapLg,
                       NomineesDetailSection(nominees: deposit.nominees),
@@ -504,6 +525,43 @@ class _LedgerProgress extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Shows maturity date or relative urgency countdown for a discontinued RD in the detail
+/// header so maturity urgency remains visible alongside the `Discontinued` status badge.
+class _RDMaturityUrgencyLine extends StatelessWidget {
+  final RecurringDeposit deposit;
+  final DateTime now;
+
+  const _RDMaturityUrgencyLine({required this.deposit, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final financial = AppFinancialColors.of(context);
+    final urgency = deposit.maturityUrgencyAt(now);
+    final relativeText = deposit.maturityRelativeTimeAt(now);
+    final date = deposit.maturityDate.toAppFormat();
+
+    final (label, color) = switch (urgency) {
+      MaturityUrgency.matured => (
+        relativeText.isNotEmpty ? relativeText : t.common.maturedOn(date: date),
+        financial.overdue.onContainer,
+      ),
+      MaturityUrgency.maturingSoon => (
+        relativeText.isNotEmpty ? relativeText : t.common.maturesOn(date: date),
+        financial.warning.onContainer,
+      ),
+      _ => (t.common.maturesOn(date: date), scheme.onSurfaceVariant),
+    };
+
+    return Text(
+      label,
+      style: AppTypography.emphasizedOf(
+        context,
+      ).bodyMedium?.copyWith(color: color),
     );
   }
 }

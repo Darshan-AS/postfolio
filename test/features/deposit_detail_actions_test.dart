@@ -91,20 +91,15 @@ void main() {
   }
 
   group('closing a deposit', () {
-    for (final (name, screen, confirmation) in [
+    for (final (name, screen) in [
       (
         'recurring deposit',
         RecurringDepositDetailScreen(depositId: rd.id, initialTab: 'info'),
-        t.recurringDeposits.closeDepositConfirmation,
       ),
-      (
-        'one-time deposit',
-        OneTimeDepositDetailScreen(depositId: otd.id),
-        t.oneTimeDeposits.closeDepositConfirmation,
-      ),
+      ('one-time deposit', OneTimeDepositDetailScreen(depositId: otd.id)),
     ]) {
       testWidgets(
-        '$name: it is in the menu with its label, above Delete, and asks first',
+        '$name: it is in the menu with its label, above Delete, and opens the close sheet',
         (tester) async {
           await pumpScreen(tester, screen);
 
@@ -129,7 +124,8 @@ void main() {
 
           await tester.tap(close);
           await tester.pumpAndSettle();
-          expect(find.text(confirmation), findsOneWidget);
+          expect(find.text(t.lifecycle.closureReasonLabel), findsOneWidget);
+          expect(find.text(t.lifecycle.closedDateLabel), findsOneWidget);
         },
       );
     }

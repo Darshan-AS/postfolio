@@ -32,12 +32,14 @@ Future<void> showRDMonthInspectorSheet(
   BuildContext context, {
   required String rdId,
   required int installmentNo,
+  bool readOnly = false,
 }) {
   return AppAdaptiveSheet.show<void>(
     context,
     builder: (sheetContext) => RDMonthInspectorSheet(
       rdId: rdId,
       installmentNo: installmentNo,
+      readOnly: readOnly,
       onCollect: (amount) {},
       onCollectFromSheet: (req) async {
         Navigator.of(sheetContext).pop();
@@ -72,6 +74,7 @@ typedef RDInspectorCollectRequest = ({
 class RDMonthInspectorSheet extends ConsumerWidget {
   final String rdId;
   final int installmentNo;
+  final bool readOnly;
   final ValueChanged<double> onCollect;
   final ValueChanged<RDInspectorCollectRequest>? onCollectFromSheet;
 
@@ -79,6 +82,7 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     super.key,
     required this.rdId,
     required this.installmentNo,
+    this.readOnly = false,
     required this.onCollect,
     this.onCollectFromSheet,
   });
@@ -99,6 +103,7 @@ class RDMonthInspectorSheet extends ConsumerWidget {
               nextDueNo: projection.summary.nextDueNo,
               now: now,
               isBusy: isBusy,
+              readOnly: readOnly,
               onCollect: () {
                 if (onCollectFromSheet != null) {
                   onCollectFromSheet!((
@@ -153,6 +158,7 @@ class _InspectorBody extends ConsumerWidget {
   final int? nextDueNo;
   final DateTime now;
   final bool isBusy;
+  final bool readOnly;
   final VoidCallback onCollect;
 
   const _InspectorBody({
@@ -161,6 +167,7 @@ class _InspectorBody extends ConsumerWidget {
     required this.nextDueNo,
     required this.now,
     required this.isBusy,
+    required this.readOnly,
     required this.onCollect,
   });
 
@@ -229,10 +236,10 @@ class _InspectorBody extends ConsumerWidget {
 
     final isOpen = !isBaseline && inst.outstandingAmount > 0;
     final isNextDue = nextDueNo != null && inst.installmentNo == nextDueNo;
-    final canCollect = isOpen && isNextDue;
-    final showCollectHint = isOpen && !isNextDue;
-    final canAbsorbFee = !isBaseline && inst.absorbableFee > 0;
-    final canClearAbsorbed = !isBaseline && inst.absorbedFee > 0;
+    final canCollect = !readOnly && isOpen && isNextDue;
+    final showCollectHint = !readOnly && isOpen && !isNextDue;
+    final canAbsorbFee = !readOnly && !isBaseline && inst.absorbableFee > 0;
+    final canClearAbsorbed = !readOnly && !isBaseline && inst.absorbedFee > 0;
     final depositedOn = inst.poDepositedOn;
 
     final metricRows = <Widget>[
