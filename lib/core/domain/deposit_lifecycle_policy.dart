@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
@@ -113,7 +115,10 @@ abstract final class DepositLifecyclePolicy {
     BaseDeposit deposit, {
     PostalRateService postalRateService = const PostalRateService(),
   }) {
-    final extensionNo = deposit.extensions.length + 1;
+    final maxExtensionNo = deposit.extensions.isEmpty
+        ? 0
+        : deposit.extensions.map((e) => e.extensionNo).reduce(math.max);
+    final extensionNo = maxExtensionNo + 1;
     final extendedFromDate = deposit.maturityDate.toDateOnly();
 
     if (deposit is RecurringDeposit) {

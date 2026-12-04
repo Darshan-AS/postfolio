@@ -115,7 +115,12 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
     if (delay > Duration.zero) await Future.delayed(delay);
     final index = _deposits.indexWhere((d) => d.id == deposit.id);
     if (index != -1) {
-      _deposits[index] = deposit;
+      final existing = _deposits[index];
+      _deposits[index] = deposit.copyWith(
+        extensions: deposit.extensions.isEmpty
+            ? existing.extensions
+            : deposit.extensions,
+      );
       _emit();
       return const Success(null);
     }

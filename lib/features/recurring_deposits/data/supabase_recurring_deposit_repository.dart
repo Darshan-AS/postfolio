@@ -169,7 +169,7 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
       await _supabaseClient.rpc<dynamic>(
         SupabaseRpcs.saveDepositExtension,
         params: {
-          'p_id': extension.id,
+          'p_id': extension.id.isEmpty ? null : extension.id,
           'p_account_id': accountId,
           'p_extension_no': extension.extensionNo,
           'p_extended_from_date': extension.extendedFromDate.toDateOnlyString(),

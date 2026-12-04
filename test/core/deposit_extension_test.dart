@@ -587,5 +587,59 @@ void main() {
         );
       },
     );
+
+    test(
+      'buildNextExtensionDefaults uses max(extensionNo) + 1 when earlier extension was deleted',
+      () {
+        final rdWithGap = _rd(
+          startDate: DateTime(2020, 1, 10),
+          extensions: [
+            DepositExtension(
+              id: 'ext-2',
+              extensionNo: 2,
+              extendedFromDate: DateTime(2025, 1, 10),
+              addedYears: 5,
+              interestRate: 6.7,
+              rdMode: RDExtensionMode.withDeposits,
+            ),
+          ],
+        );
+
+        final defaults = DepositLifecyclePolicy.buildNextExtensionDefaults(
+          rdWithGap,
+        );
+        expect(defaults.extensionNo, 3);
+      },
+    );
+
+    test(
+      'FakeOneTimeDepositRepository.updateOneTimeDeposit preserves existing extensions when update carries empty list',
+      () async {
+        final ext = DepositExtension(
+          id: 'ext-td-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 7.5,
+        );
+        final initial = _otd(id: 'otd-1', extensions: [ext]);
+        final repo = FakeOneTimeDepositRepository(
+          deposits: [initial],
+          delay: Duration.zero,
+        );
+        addTearDown(repo.dispose);
+
+        final edited = initial.copyWith(
+          accountNo: 'TD-UPDATED',
+          extensions: const [],
+        );
+        expect(
+          await repo.updateOneTimeDeposit(edited),
+          isA<Success<void, String>>(),
+        );
+        expect(repo.deposits.single.accountNo, 'TD-UPDATED');
+        expect(repo.deposits.single.extensions, [ext]);
+      },
+    );
   });
 }
