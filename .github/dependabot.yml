@@ -1,15 +1,23 @@
 version: 2
 updates:
-  # Update Dart/Flutter dependencies
+  # Update Dart/Flutter dependencies (grouped into one monthly PR)
   - package-ecosystem: "pub"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    groups:
+      flutter-dependencies:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
       - "flutter"
     commit-message:
       prefix: "Chore(deps)"
+    open-pull-requests-limit: 1
 
   # Update GitHub Actions dependencies (grouped into one monthly PR)
   - package-ecosystem: "github-actions"
