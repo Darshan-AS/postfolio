@@ -176,6 +176,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
                       ],
                       _buildAccountInformation(
                         context,
+                        isEditing: state.isUpdating,
                         selectedCustomerId: state.selectedCustomerId,
                         serialNoController: state.serialNoController,
                         accountNoController: state.accountNoController,
@@ -238,6 +239,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
 
 Widget _buildAccountInformation(
   BuildContext context, {
+  required bool isEditing,
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController serialNoController,
   required TextEditingController accountNoController,
@@ -281,23 +283,30 @@ Widget _buildAccountInformation(
           textInputAction: TextInputAction.next,
         ),
       ),
-      AppSpacings.gapLg,
-      AppSegmentedButtonField<RecurringDepositStatus>(
-        value: selectedStatus.value,
-        labelText: t.recurringDeposits.fields.status,
-        segments: RecurringDepositStatus.values
-            .map(
-              (status) => AppSegment(value: status, label: status.displayName),
-            )
-            .toList(),
-        onChanged: (status) {
-          selectedStatus.value = status;
-        },
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedActivity01,
-          size: AppDimensions.iconMd,
+      if (!isEditing) ...[
+        AppSpacings.gapLg,
+        AppSegmentedButtonField<RecurringDepositStatus>(
+          value: selectedStatus.value,
+          labelText: t.recurringDeposits.fields.status,
+          segments:
+              const [
+                    RecurringDepositStatus.active,
+                    RecurringDepositStatus.closed,
+                  ]
+                  .map(
+                    (status) =>
+                        AppSegment(value: status, label: status.displayName),
+                  )
+                  .toList(),
+          onChanged: (status) {
+            selectedStatus.value = status;
+          },
+          prefixIcon: const AppIcon(
+            HugeIcons.strokeRoundedActivity01,
+            size: AppDimensions.iconMd,
+          ),
         ),
-      ),
+      ],
     ],
   );
 }

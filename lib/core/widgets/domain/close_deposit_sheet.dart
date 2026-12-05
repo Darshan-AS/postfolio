@@ -230,7 +230,7 @@ class _CloseDepositSheet extends HookConsumerWidget {
                   ),
                   if (isLoadingFinancials) ...[
                     AppSpacings.gapLg,
-                    const _FinancialCheckLoadingBanner(),
+                    const RDFinancialCheckLoadingBanner(),
                   ] else if (rdCheck != null && rdCheck.hasWarnings) ...[
                     AppSpacings.gapLg,
                     RDFinancialWarningBanner(
@@ -384,8 +384,9 @@ class _AdvisoryBanner extends StatelessWidget {
   }
 }
 
-class _FinancialCheckLoadingBanner extends StatelessWidget {
-  const _FinancialCheckLoadingBanner();
+/// Calm loading banner shown while unsettled RD balances are still resolving.
+class RDFinancialCheckLoadingBanner extends StatelessWidget {
+  const RDFinancialCheckLoadingBanner({super.key});
 
   @override
   Widget build(BuildContext context) {

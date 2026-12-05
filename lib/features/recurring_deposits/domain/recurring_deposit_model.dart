@@ -120,7 +120,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
   }
 
   @override
-  bool get canExtend => isActive;
+  bool get canExtend => isActive && extensions.isEmpty;
 
   @override
   DepositExtensionDefaults buildNextExtensionDefaults({

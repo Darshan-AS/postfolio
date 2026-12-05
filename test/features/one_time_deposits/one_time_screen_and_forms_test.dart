@@ -11,6 +11,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/screens/customer_form_screen.dart';
@@ -320,6 +321,55 @@ void main() {
         await tester.tap(find.text(t.oneTimeDeposits.createDeposit));
         await tester.pumpAndSettle();
         expect(find.text('Go Target'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'OneTimeDepositFormScreen omits raw status toggle on Edit and keeps Active/Closed on Create',
+      (tester) async {
+        final source = FakeDataSource();
+        final existing = source.oneTimeDeposits.first;
+
+        // Create form shows Active / Closed segmented control.
+        await pumpWithRouter(
+          tester,
+          child: const OneTimeDepositFormScreen(),
+          customerRepo: FakeCustomerRepository(customers: source.customers),
+          otdRepo: FakeOneTimeDepositRepository(
+            deposits: source.oneTimeDeposits,
+          ),
+        );
+        final createStatusFinder = find.byType(
+          AppSegmentedButtonField<OneTimeDepositStatus>,
+        );
+        expect(createStatusFinder, findsOneWidget);
+        final segments = tester
+            .widget<AppSegmentedButtonField<OneTimeDepositStatus>>(
+              createStatusFinder,
+            )
+            .segments
+            .map((s) => s.value)
+            .toList();
+        expect(segments, [
+          OneTimeDepositStatus.active,
+          OneTimeDepositStatus.closed,
+        ]);
+
+        // Edit form omits status segmented control completely.
+        await pumpWithRouter(
+          tester,
+          child: OneTimeDepositFormScreen(depositId: existing.id),
+          customerRepo: FakeCustomerRepository(customers: source.customers),
+          otdRepo: FakeOneTimeDepositRepository(
+            deposits: source.oneTimeDeposits,
+          ),
+        );
+        expect(
+          find.byType(AppSegmentedButtonField<OneTimeDepositStatus>),
+          findsNothing,
+        );
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       },

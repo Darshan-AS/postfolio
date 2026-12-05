@@ -115,7 +115,10 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
   }
 
   @override
-  bool get canExtend => isActive && schemeType == OneTimeSchemeType.timeDeposit;
+  bool get canExtend =>
+      isActive &&
+      schemeType == OneTimeSchemeType.timeDeposit &&
+      extensions.length < 2;
 
   @override
   DepositExtensionDefaults buildNextExtensionDefaults({

@@ -12,11 +12,13 @@ import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
@@ -398,35 +400,151 @@ class RecurringDepositsController extends _$RecurringDepositsController {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
-  }) {
-    return ref
-        .read(recurringDepositRepositoryProvider)
-        .updateDepositStatus(
-          id,
-          newStatus,
-          discontinuedAt: discontinuedAt,
-          closedAt: closedAt,
-          closureReason: closureReason,
-          closureNotes: closureNotes,
-        );
+  }) async {
+    final link = ref.keepAlive();
+    try {
+      final result = await ref
+          .read(recurringDepositRepositoryProvider)
+          .updateDepositStatus(
+            id,
+            newStatus,
+            discontinuedAt: discontinuedAt,
+            closedAt: closedAt,
+            closureReason: closureReason,
+            closureNotes: closureNotes,
+          );
+      if (result case Success()) {
+        await _refreshLedgerSummary(id);
+      }
+      return result;
+    } finally {
+      link.close();
+    }
   }
 
   Future<Result<void, String>> saveDepositExtension(
     String accountId,
     DepositExtension extension,
-  ) {
-    return ref
-        .read(recurringDepositRepositoryProvider)
-        .saveDepositExtension(accountId, extension);
+  ) async {
+    final link = ref.keepAlive();
+    try {
+      final result = await ref
+          .read(recurringDepositRepositoryProvider)
+          .saveDepositExtension(accountId, extension);
+      if (result case Success()) {
+        await _refreshLedgerSummary(accountId);
+      }
+      return result;
+    } finally {
+      link.close();
+    }
   }
 
   Future<Result<void, String>> deleteDepositExtension(
     String accountId,
     String extensionId,
-  ) {
-    return ref
-        .read(recurringDepositRepositoryProvider)
-        .deleteDepositExtension(accountId, extensionId);
+  ) async {
+    final link = ref.keepAlive();
+    try {
+      final repository = ref.read(recurringDepositRepositoryProvider);
+      final RecurringDeposit deposit;
+      switch (await repository.watchRecurringDepositById(accountId).first) {
+        case Success(value: final found):
+          deposit = found;
+        case Failure(:final error):
+          return Failure(error);
+      }
+      if (!ref.mounted) {
+        return Failure(t.lifecycle.extensions.extensionRemovalUnverified);
+      }
+
+      final target = deposit.extensions
+          .where((e) => e.id == extensionId)
+          .firstOrNull;
+      if (target != null && target.rdMode == RDExtensionMode.withDeposits) {
+        final shortenedTotalMonths = deposit.totalMonths - target.totalMonths;
+        final raw = await ref
+            .read(rdLedgerRepositoryProvider)
+            .fetchRawFactsForRds([accountId]);
+        if (!ref.mounted) {
+          return Failure(t.lifecycle.extensions.extensionRemovalUnverified);
+        }
+        switch (raw) {
+          case Failure():
+            return Failure(t.lifecycle.extensions.extensionRemovalUnverified);
+          case Success(value: final bundles):
+            final bundle = bundles[accountId];
+            final facts = RDLedgerFacts(
+              deposit: deposit,
+              transactions: bundle?.transactions ?? const [],
+              poDeposits: bundle?.poDeposits ?? const [],
+              absorptions: bundle?.absorptions ?? const [],
+            );
+            final projection = RDLedgerProjector.standard.project(
+              facts,
+              asOf: ref.read(currentDateProvider),
+            );
+            if (projection.summary.depositedThroughNo > shortenedTotalMonths ||
+                projection.summary.paidThroughNo > shortenedTotalMonths) {
+              return Failure(t.lifecycle.extensions.cannotRemoveUsedExtension);
+            }
+        }
+      }
+
+      final result = await repository.deleteDepositExtension(
+        accountId,
+        extensionId,
+      );
+      if (result case Success()) {
+        await _refreshLedgerSummary(accountId);
+      }
+      return result;
+    } finally {
+      link.close();
+    }
+  }
+
+  /// Best-effort single-RD `rd_ledger_summary` refresh after lifecycle or extension
+  /// mutations so the Monthly Hub cache never lags behind the updated deposit.
+  Future<void> _refreshLedgerSummary(String rdId) async {
+    if (!ref.mounted) return;
+    try {
+      final repository = ref.read(recurringDepositRepositoryProvider);
+      final ledgerRepo = ref.read(rdLedgerRepositoryProvider);
+      final depositResult = await repository
+          .watchRecurringDepositById(rdId)
+          .first;
+      if (!ref.mounted) return;
+      final RecurringDeposit updatedDeposit;
+      switch (depositResult) {
+        case Success(:final value):
+          updatedDeposit = value;
+        case Failure():
+          return;
+      }
+
+      final rawResult = await ledgerRepo.fetchRawFactsForRds([rdId]);
+      if (!ref.mounted) return;
+      switch (rawResult) {
+        case Failure():
+          return;
+        case Success(value: final bundles):
+          final bundle = bundles[rdId];
+          final facts = RDLedgerFacts(
+            deposit: updatedDeposit,
+            transactions: bundle?.transactions ?? const [],
+            poDeposits: bundle?.poDeposits ?? const [],
+            absorptions: bundle?.absorptions ?? const [],
+          );
+          final projection = RDLedgerProjector.standard.project(
+            facts,
+            asOf: ref.read(currentDateProvider),
+          );
+          await ledgerRepo.upsertSummaries([projection.summary]);
+      }
+    } catch (_) {
+      // Best-effort secondary cache refresh: never fail the primary write.
+    }
   }
 }
 

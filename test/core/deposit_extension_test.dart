@@ -22,11 +22,16 @@ import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_mod
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 
 RecurringDeposit _rd({
   String id = 'rd-1',
@@ -608,6 +613,37 @@ void main() {
       );
     });
 
+    test('statutory extension caps: RD caps at 1 and TD caps at 2', () {
+      final rdExt1 = DepositExtension(
+        id: 'rd-ext-1',
+        extensionNo: 1,
+        extendedFromDate: DateTime(2025, 1, 10),
+        addedYears: 5,
+        interestRate: 6.7,
+        rdMode: RDExtensionMode.withDeposits,
+      );
+      expect(_rd().canExtend, isTrue);
+      expect(_rd(extensions: [rdExt1]).canExtend, isFalse);
+
+      final tdExt1 = DepositExtension(
+        id: 'td-ext-1',
+        extensionNo: 1,
+        extendedFromDate: DateTime(2025, 1, 10),
+        addedYears: 5,
+        interestRate: 7.5,
+      );
+      final tdExt2 = DepositExtension(
+        id: 'td-ext-2',
+        extensionNo: 2,
+        extendedFromDate: DateTime(2030, 1, 10),
+        addedYears: 5,
+        interestRate: 7.5,
+      );
+      expect(_otd().canExtend, isTrue);
+      expect(_otd(extensions: [tdExt1]).canExtend, isTrue);
+      expect(_otd(extensions: [tdExt1, tdExt2]).canExtend, isFalse);
+    });
+
     test(
       'buildNextExtensionDefaults pre-fills RD (+5Y, opening rate, withDeposits)',
       () {
@@ -841,6 +877,256 @@ void main() {
         );
         expect(repo.deposits.single.accountNo, 'TD-UPDATED');
         expect(repo.deposits.single.extensions, [ext]);
+      },
+    );
+  });
+
+  group('RecurringDepositsController — extension deletion guard & summary refresh', () {
+    ({
+      ProviderContainer container,
+      FakeRecurringDepositRepository rdRepo,
+      FakeRDLedgerRepository ledgerRepo,
+    })
+    makeControllerHarness({
+      required List<RecurringDeposit> deposits,
+      Map<String, List<RDTransaction>> transactions = const {},
+      Map<String, List<RDPoDeposit>> poDeposits = const {},
+      DateTime? now,
+    }) {
+      final rdRepo = FakeRecurringDepositRepository(deposits: deposits);
+      final ledgerRepo = FakeRDLedgerRepository(
+        transactions: transactions,
+        poDeposits: poDeposits,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          clockProvider.overrideWithValue(() => now ?? DateTime(2025, 6, 15)),
+          recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+          rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+        ],
+      );
+      addTearDown(() {
+        container.dispose();
+        rdRepo.dispose();
+        ledgerRepo.dispose();
+      });
+      return (container: container, rdRepo: rdRepo, ledgerRepo: ledgerRepo);
+    }
+
+    test(
+      'deleteDepositExtension refuses removal when installments #61+ are paid or deposited',
+      () async {
+        final ext = DepositExtension(
+          id: 'ext-with-dep',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        // Case A: 61st installment paid via customer transaction.
+        final rdPaid = _rd(
+          id: 'rd-paid-61',
+          startDate: DateTime(2020, 1, 10),
+          installmentAmount: 1000,
+          extensions: [ext],
+        ).copyWith(initialPaidInstallments: 60);
+        final hPaid = makeControllerHarness(
+          deposits: [rdPaid],
+          transactions: {
+            rdPaid.id: [
+              RDTransaction(
+                id: 'tx-61',
+                rdId: rdPaid.id,
+                paidDate: DateTime(2025, 1, 12),
+                amount: 1000,
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+
+        final resPaid = await hPaid.container
+            .read(recurringDepositsControllerProvider.notifier)
+            .deleteDepositExtension(rdPaid.id, ext.id);
+        expect(resPaid, isA<Failure<void, String>>());
+        expect(
+          (resPaid as Failure<void, String>).error,
+          t.lifecycle.extensions.cannotRemoveUsedExtension,
+        );
+        expect(hPaid.rdRepo.deposits.single.extensions, [ext]);
+
+        // Case B: 61st installment deposited at Post Office (without customer payment).
+        final rdDeposited = _rd(
+          id: 'rd-dep-61',
+          startDate: DateTime(2020, 1, 10),
+          installmentAmount: 1000,
+          extensions: [ext],
+        ).copyWith(initialPaidInstallments: 60);
+        final hDep = makeControllerHarness(
+          deposits: [rdDeposited],
+          poDeposits: {
+            rdDeposited.id: [
+              RDPoDeposit(
+                id: 'po-61',
+                rdId: rdDeposited.id,
+                depositedOn: DateTime(2025, 1, 14),
+                installmentCount: 1,
+                amount: 1000,
+              ),
+            ],
+          },
+        );
+
+        final resDep = await hDep.container
+            .read(recurringDepositsControllerProvider.notifier)
+            .deleteDepositExtension(rdDeposited.id, ext.id);
+        expect(resDep, isA<Failure<void, String>>());
+        expect(
+          (resDep as Failure<void, String>).error,
+          t.lifecycle.extensions.cannotRemoveUsedExtension,
+        );
+        expect(hDep.rdRepo.deposits.single.extensions, [ext]);
+      },
+    );
+
+    test(
+      'deleteDepositExtension fails closed when ledger facts cannot be fetched',
+      () async {
+        final ext = DepositExtension(
+          id: 'ext-offline',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        final rd = _rd(
+          id: 'rd-offline',
+          startDate: DateTime(2020, 1, 10),
+          extensions: [ext],
+        );
+        final h = makeControllerHarness(deposits: [rd]);
+        h.ledgerRepo.failReadsWith = 'Network unreachable';
+
+        final res = await h.container
+            .read(recurringDepositsControllerProvider.notifier)
+            .deleteDepositExtension(rd.id, ext.id);
+        expect(res, isA<Failure<void, String>>());
+        expect(
+          (res as Failure<void, String>).error,
+          t.lifecycle.extensions.extensionRemovalUnverified,
+        );
+        expect(h.rdRepo.deposits.single.extensions, [ext]);
+      },
+    );
+
+    test(
+      'deleteDepositExtension allows removal when only <=60 installments exist or rdMode is withoutDeposits',
+      () async {
+        final extWith = DepositExtension(
+          id: 'ext-with-60',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        final rdAt60 = _rd(
+          id: 'rd-at-60',
+          startDate: DateTime(2020, 1, 10),
+          extensions: [extWith],
+        ).copyWith(initialPaidInstallments: 60);
+        final h60 = makeControllerHarness(deposits: [rdAt60]);
+
+        final res60 = await h60.container
+            .read(recurringDepositsControllerProvider.notifier)
+            .deleteDepositExtension(rdAt60.id, extWith.id);
+        expect(res60, isA<Success<void, String>>());
+        expect(h60.rdRepo.deposits.single.extensions, isEmpty);
+        expect(h60.ledgerRepo.summaryOf(rdAt60.id), isNotNull);
+
+        final extWithout = DepositExtension(
+          id: 'ext-without',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withoutDeposits,
+        );
+        final rdWithout = _rd(
+          id: 'rd-without',
+          startDate: DateTime(2020, 1, 10),
+          extensions: [extWithout],
+        );
+        final hWithout = makeControllerHarness(deposits: [rdWithout]);
+        // withoutDeposits does not even require reading ledger facts to allow removal.
+        hWithout.ledgerRepo.failReadsWith = 'Offline';
+
+        final resWithout = await hWithout.container
+            .read(recurringDepositsControllerProvider.notifier)
+            .deleteDepositExtension(rdWithout.id, extWithout.id);
+        expect(resWithout, isA<Success<void, String>>());
+        expect(hWithout.rdRepo.deposits.single.extensions, isEmpty);
+      },
+    );
+
+    test(
+      'refreshes single-RD rd_ledger_summary on revive and extension save (best-effort)',
+      () async {
+        final rd =
+            _rd(
+              id: 'rd-summary-refresh',
+              startDate: DateTime(2020, 1, 10),
+              status: RecurringDepositStatus.discontinued,
+            ).copyWith(
+              discontinuedAt: DateTime(2025, 2, 1),
+              initialPaidInstallments: 60,
+            );
+        final h = makeControllerHarness(deposits: [rd]);
+        final notifier = h.container.read(
+          recurringDepositsControllerProvider.notifier,
+        );
+
+        expect(h.ledgerRepo.summaryOf(rd.id), isNull);
+
+        // 1. Revive -> refreshes summary cache.
+        final reviveRes = await notifier.toggleDepositStatus(
+          rd.id,
+          RecurringDepositStatus.active,
+        );
+        expect(reviveRes, isA<Success<void, String>>());
+        expect(h.ledgerRepo.upsertSummariesCallCount, 1);
+        final afterRevive = h.ledgerRepo.summaryOf(rd.id);
+        expect(afterRevive, isNotNull);
+        expect(afterRevive!.paidThroughNo, 60);
+        expect(afterRevive.nextDueNo, isNull);
+
+        // 2. Save withDeposits extension -> refreshes summary cache with updated projection.
+        final ext = DepositExtension(
+          id: 'ext-save-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2025, 1, 10),
+          addedYears: 5,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        final saveExtRes = await notifier.saveDepositExtension(rd.id, ext);
+        expect(saveExtRes, isA<Success<void, String>>());
+        expect(h.ledgerRepo.upsertSummariesCallCount, 2);
+        final afterExt = h.ledgerRepo.summaryOf(rd.id);
+        expect(afterExt, isNotNull);
+        // With 120 total months and 60 paid, installment #61 is now next due.
+        expect(afterExt!.nextDueNo, 61);
+
+        // 3. Secondary summary write failure does not fail primary mutation.
+        h.ledgerRepo.failSummaryWith = 'Cache write failed';
+        final closeRes = await notifier.toggleDepositStatus(
+          rd.id,
+          RecurringDepositStatus.closed,
+          closedAt: DateTime(2025, 6, 15),
+        );
+        expect(closeRes, isA<Success<void, String>>());
       },
     );
   });

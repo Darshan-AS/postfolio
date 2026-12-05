@@ -157,6 +157,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
                         AppSpacings.gapLg,
                       ],
                       _buildAccountInformation(
+                        isEditing: state.isUpdating,
                         selectedCustomerId: state.selectedCustomerId,
                         accountNoController: state.accountNoController,
                         selectedStatus: state.selectedStatus,
@@ -196,6 +197,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
 }
 
 Widget _buildAccountInformation({
+  required bool isEditing,
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController accountNoController,
   required ValueNotifier<OneTimeDepositStatus> selectedStatus,
@@ -221,23 +223,27 @@ Widget _buildAccountInformation({
         validator: OneTimeDeposit.validateAccountNo,
         textInputAction: TextInputAction.next,
       ),
-      AppSpacings.gapLg,
-      AppSegmentedButtonField<OneTimeDepositStatus>(
-        value: selectedStatus.value,
-        labelText: t.oneTimeDeposits.fields.status,
-        segments: OneTimeDepositStatus.values
-            .map(
-              (status) => AppSegment(value: status, label: status.displayName),
-            )
-            .toList(),
-        onChanged: (status) {
-          selectedStatus.value = status;
-        },
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedActivity01,
-          size: AppDimensions.iconMd,
+      if (!isEditing) ...[
+        AppSpacings.gapLg,
+        AppSegmentedButtonField<OneTimeDepositStatus>(
+          value: selectedStatus.value,
+          labelText: t.oneTimeDeposits.fields.status,
+          segments:
+              const [OneTimeDepositStatus.active, OneTimeDepositStatus.closed]
+                  .map(
+                    (status) =>
+                        AppSegment(value: status, label: status.displayName),
+                  )
+                  .toList(),
+          onChanged: (status) {
+            selectedStatus.value = status;
+          },
+          prefixIcon: const AppIcon(
+            HugeIcons.strokeRoundedActivity01,
+            size: AppDimensions.iconMd,
+          ),
         ),
-      ),
+      ],
     ],
   );
 }

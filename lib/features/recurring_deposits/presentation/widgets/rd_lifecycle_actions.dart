@@ -211,7 +211,10 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
     final scheme = theme.colorScheme;
     final subtitle = _rdSubtitle(deposit);
 
-    final projection = ref.watch(rdLedgerProjectionProvider(deposit.id)).value;
+    final projectionAsync = ref.watch(rdLedgerProjectionProvider(deposit.id));
+    final isLoadingFinancials =
+        projectionAsync.isLoading && !projectionAsync.hasValue;
+    final projection = projectionAsync.value;
     final rdCheck = projection != null
         ? RDClosureCheck.evaluate(projection)
         : null;
@@ -322,7 +325,10 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
                     onTap: pickDate,
                     enabled: !isSaving.value,
                   ),
-                  if (rdCheck != null && rdCheck.hasWarnings) ...[
+                  if (isLoadingFinancials) ...[
+                    AppSpacings.gapLg,
+                    const RDFinancialCheckLoadingBanner(),
+                  ] else if (rdCheck != null && rdCheck.hasWarnings) ...[
                     AppSpacings.gapLg,
                     RDFinancialWarningBanner(
                       check: rdCheck,
@@ -360,7 +366,9 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
               size: AppButtonSize.medium,
               expand: true,
               isLoading: isSaving.value,
-              onPressed: isSaving.value ? null : submit,
+              onPressed: (isSaving.value || isLoadingFinancials)
+                  ? null
+                  : submit,
             ),
           ),
         ],

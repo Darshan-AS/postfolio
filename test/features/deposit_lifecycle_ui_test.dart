@@ -558,6 +558,123 @@ void main() {
     );
 
     testWidgets(
+      'Discontinue RD Sheet disables Discontinue while RD ledger projection is AsyncLoading and reveals warning once loaded',
+      (tester) async {
+        usePhone(tester);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final rd = makeRd(
+          id: 'rd-discontinue-loading',
+          startDate: DateTime(2025, 1, 10),
+          openingReceivable: 1400,
+          initialPaidInstallments: 6,
+        );
+        final txController = StreamController<List<RDTransaction>>.broadcast();
+        addTearDown(txController.close);
+
+        final otdRepo = FakeOneTimeDepositRepository();
+        final rdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+        final ledgerRepo = FakeRDLedgerRepository();
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(
+              FakeCustomerRepository(customers: const [customer]),
+            ),
+            oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
+            recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+            rdTransactionsStreamProvider(
+              rd.id,
+            ).overrideWith((_) => txController.stream),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              builder: (context, child) => MediaQuery(
+                data: const MediaQueryData(
+                  size: phone,
+                  disableAnimations: true,
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => Center(
+                    child: FilledButton(
+                      onPressed: () => showDiscontinueRecurringDepositSheet(
+                        context,
+                        ref,
+                        rd,
+                      ),
+                      child: const Text('Open Cold Discontinue'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Open Cold Discontinue'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // While ledger projection is AsyncLoading, calm loading banner is shown
+        // and the primary Discontinue button is disabled.
+        expect(
+          find.text(t.lifecycle.rdWarnings.checkingBalances),
+          findsOneWidget,
+        );
+        expect(find.text(t.lifecycle.rdWarnings.title), findsNothing);
+        final discontinueButtonFinder = find.widgetWithText(
+          AppButton,
+          t.lifecycle.discontinueRd,
+        );
+        expect(discontinueButtonFinder, findsOneWidget);
+        expect(
+          tester.widget<AppButton>(discontinueButtonFinder).onPressed,
+          isNull,
+        );
+
+        // Emit ledger transactions so projection resolves with the ₹1,400 receivable.
+        txController.add(const []);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(t.lifecycle.rdWarnings.checkingBalances),
+          findsNothing,
+        );
+        expect(find.text(t.lifecycle.rdWarnings.title), findsOneWidget);
+        expect(
+          find.text(
+            t.lifecycle.rdWarnings.receivableLine(
+              amount: 1400.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+        final discontinueAnywayFinder = find.widgetWithText(
+          AppButton,
+          t.lifecycle.discontinueAnyway,
+        );
+        expect(discontinueAnywayFinder, findsOneWidget);
+        expect(
+          tester.widget<AppButton>(discontinueAnywayFinder).onPressed,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
       'Revive RD from RecurringDepositCard menu transitions discontinued -> active and clears discontinuedAt',
       (tester) async {
         final rd = makeRd(

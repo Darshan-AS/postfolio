@@ -928,6 +928,8 @@ lifecycle:
     addedYearsMonthsShort: "+${years}Y ${months}M"
     previewTitle: "Updated Projection"
     newMaturityDateLabel: "New Maturity Date"
+    cannotRemoveUsedExtension: "Cannot remove this extension because installments beyond the original tenure have already been paid or deposited."
+    extensionRemovalUnverified: "Could not verify whether installments in this extension have already been recorded, so it was not removed. Check your connection and try again."
     projectedMaturityLabel: "Projected Maturity"
     annualPayoutLabel: "Annual Payout"
     removeAction: "Remove"
