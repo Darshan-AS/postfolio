@@ -1,10 +1,36 @@
-name: Nightly Encrypted Database Backup
+name: Nightly Database Backup
 
 on:
   schedule:
     # Runs daily at 20:00 UTC (01:30 IST)
     - cron: '0 20 * * *'
   workflow_dispatch:
+    inputs:
+      label:
+        description: 'Optional label (e.g. pre_v3_3_0); saved under manual/ without auto-pruning'
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      label:
+        description: 'Optional label (e.g. pre_v3_3_0); saved under manual/ without auto-pruning'
+        required: false
+        default: ''
+        type: string
+    outputs:
+      archive_name:
+        description: 'Filename of the backup archive'
+        value: ${{ jobs.database-backup.outputs.archive_name }}
+      remote_path:
+        description: 'Remote Google Drive path of the uploaded archive'
+        value: ${{ jobs.database-backup.outputs.remote_path }}
+      size_bytes:
+        description: 'Backup archive size in bytes'
+        value: ${{ jobs.database-backup.outputs.size_bytes }}
+      sha256:
+        description: 'SHA-256 checksum of the backup archive'
+        value: ${{ jobs.database-backup.outputs.sha256 }}
 
 permissions:
   contents: read
@@ -14,100 +40,263 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  encrypted-backup:
-    name: Dump, Encrypt (age) & Upload to Google Drive
+  database-backup:
+    name: Dump, Verify & Upload to Google Drive
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      archive_name: ${{ steps.dump.outputs.archive }}
+      remote_path: ${{ steps.upload.outputs.remote_path }}
+      size_bytes: ${{ steps.dump.outputs.size_bytes }}
+      sha256: ${{ steps.dump.outputs.sha256 }}
 
     steps:
-      - name: Install age and rclone
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y age rclone
-
       - name: Validate Required Backup Secrets
         env:
           SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
-          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
           RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG }}
         run: |
           set -euo pipefail
           missing=()
           [ -z "$SUPABASE_DB_SESSION_URL" ] && missing+=("SUPABASE_DB_SESSION_URL")
-          [ -z "$AGE_PUBLIC_KEY" ] && missing+=("AGE_PUBLIC_KEY")
           [ -z "$RCLONE_CONFIG_CONTENT" ] && missing+=("RCLONE_CONFIG")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required GitHub Secrets: ${missing[*]} (see docs/setup_guide.md)"
             exit 1
           fi
 
-      - name: Stream PostgreSQL 17 Dump Directly Into age Ciphertext
-        id: dump
-        env:
-          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
-          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
-          AGE_VERIFY_SECRET_KEY: ${{ secrets.AGE_VERIFY_SECRET_KEY }}
-        run: |
-          set -euo pipefail
-          STAMP="$(date -u +%Y_%m_%dT%H%M%SZ)"
-          ARCHIVE="postfolio_${STAMP}.dump.age"
-
-          # Plaintext SQL/custom archive never touches runner disk: pg_dump streams straight into age.
-          # `-e NAME` with no value hands the secret to the container through docker's
-          # environment, and the single-quoted script expands it *inside* the container. The
-          # previous `pg_dump "$DATABASE_URL"` was expanded by this shell, where that variable
-          # does not exist, so the step died under `set -u` before pg_dump started.
-          # Access privileges stay in the archive (no --no-privileges): they can be skipped at
-          # restore time but cannot be recovered if they were never dumped.
-          docker run --rm \
-            -e SUPABASE_DB_SESSION_URL \
-            postgres:17 \
-            sh -c 'exec pg_dump "$SUPABASE_DB_SESSION_URL" -Fc' \
-            | age -r "$AGE_PUBLIC_KEY" -o "$ARCHIVE"
-
-          # Sanity-check header & non-trivial archive size (>= 1 KB).
-          head -n 1 "$ARCHIVE" | grep -q '^age-encryption.org/v1$'
-          BYTES="$(stat -c%s "$ARCHIVE")"
-          if [ "$BYTES" -lt 1024 ]; then
-            echo "::error::Encrypted backup archive is unexpectedly small (${BYTES} bytes)."
+          if [[ ! "$SUPABASE_DB_SESSION_URL" =~ ^postgres(ql)?:// ]]; then
+            echo "::error::SUPABASE_DB_SESSION_URL must start with postgresql:// or postgres://"
             exit 1
           fi
 
-          # Optional cryptographic TOC check when AGE_VERIFY_SECRET_KEY is configured.
-          if [ -n "$AGE_VERIFY_SECRET_KEY" ]; then
-            KEY_FILE="$(mktemp)"
-            chmod 600 "$KEY_FILE"
-            trap 'shred -u "$KEY_FILE" 2>/dev/null || rm -f "$KEY_FILE"' EXIT
-            printf '%s\n' "$AGE_VERIFY_SECRET_KEY" > "$KEY_FILE"
-            TOC_LINES="$(age -d -i "$KEY_FILE" "$ARCHIVE" | docker run --rm -i postgres:17 pg_restore --list | wc -l)"
-            if [ "$TOC_LINES" -lt 10 ]; then
-              echo "::error::pg_restore --list returned too few TOC entries (${TOC_LINES})."
-              exit 1
-            fi
-            echo "Verified encrypted archive TOC (${TOC_LINES} entries, ${BYTES} bytes)."
+      - name: Install rclone & Pull postgres:17-alpine
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rclone
+          docker pull postgres:17-alpine
+
+      - name: Dump PostgreSQL 17 Archive & Verify TOC
+        id: dump
+        env:
+          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
+          INPUT_LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+
+          STAMP="$(date -u +%Y_%m_%dT%H%M%SZ)"
+          SAFE_LABEL="$(printf '%s' "${INPUT_LABEL:-}" | tr -cd 'A-Za-z0-9._-' | cut -c1-48)"
+          if [ -n "$SAFE_LABEL" ]; then
+            ARCHIVE="postfolio_${STAMP}_${SAFE_LABEL}.dump"
+            TIER="manual"
           else
-            echo "Created encrypted archive ${ARCHIVE} (${BYTES} bytes)."
+            ARCHIVE="postfolio_${STAMP}.dump"
+            TIER="daily"
           fi
 
-          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          TOC_FILE="$(mktemp)"
+          trap 'rm -f "$TOC_FILE"' EXIT
 
-      - name: Upload Encrypted Archive to Google Drive & Prune >30d Backups
+          # Access privileges stay in the archive (no --no-privileges): they can be skipped
+          # at restore time but cannot be recovered if never dumped.
+          MAX_ATTEMPTS=3
+          DELAY=5
+          SUCCEEDED=false
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            rm -f "$ARCHIVE" "$TOC_FILE"
+            umask 077
+
+            if docker run --rm \
+              -e SUPABASE_DB_SESSION_URL \
+              postgres:17-alpine \
+              sh -c 'exec pg_dump "$SUPABASE_DB_SESSION_URL" -Fc' > "$ARCHIVE" \
+              && docker run --rm -i postgres:17-alpine pg_restore --list < "$ARCHIVE" > "$TOC_FILE"; then
+              SUCCEEDED=true
+              break
+            fi
+
+            echo "::warning::Backup attempt ${attempt}/${MAX_ATTEMPTS} failed."
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              sleep "$DELAY"
+              DELAY=$((DELAY * 3))
+            fi
+          done
+
+          if [ "$SUCCEEDED" != "true" ]; then
+            rm -f "$ARCHIVE"
+            echo "::error::Database dump and TOC verification failed after ${MAX_ATTEMPTS} attempts."
+            exit 1
+          fi
+
+          BYTES="$(stat -c%s "$ARCHIVE")"
+          if [ "$BYTES" -lt 1024 ]; then
+            echo "::error::Backup archive is unexpectedly small (${BYTES} bytes)."
+            exit 1
+          fi
+
+          # Verify TOC completeness and presence of core public tables.
+          TOC_LINES="$(wc -l < "$TOC_FILE" | tr -d ' ')"
+          if [ "$TOC_LINES" -lt 10 ]; then
+            echo "::error::pg_restore --list returned too few TOC entries (${TOC_LINES})."
+            exit 1
+          fi
+
+          REQUIRED_TABLES=(
+            agent_profiles
+            customers
+            recurring_deposits
+            one_time_deposits
+            rd_transactions
+            rd_po_deposits
+            deposit_extensions
+          )
+          missing_tables=()
+          for tbl in "${REQUIRED_TABLES[@]}"; do
+            if ! grep -Eq "TABLE DATA public ${tbl} " "$TOC_FILE"; then
+              missing_tables+=("$tbl")
+            fi
+          done
+          if [ "${#missing_tables[@]}" -gt 0 ]; then
+            echo "::error::Dump TOC is missing TABLE DATA entries for: ${missing_tables[*]}"
+            exit 1
+          fi
+
+          TABLE_DATA_COUNT="$(grep -c 'TABLE DATA public ' "$TOC_FILE" || true)"
+          SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+
+          echo "Verified ${ARCHIVE} (${BYTES} bytes, ${TOC_LINES} TOC entries, ${TABLE_DATA_COUNT} public TABLE DATA entries)."
+          {
+            echo "archive=${ARCHIVE}"
+            echo "tier=${TIER}"
+            echo "size_bytes=${BYTES}"
+            echo "sha256=${SHA256}"
+            echo "toc_lines=${TOC_LINES}"
+            echo "table_data_count=${TABLE_DATA_COUNT}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload Archive to Google Drive & Apply GFS Retention
+        id: upload
         env:
           RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG }}
           GDRIVE_BACKUP_REMOTE: ${{ secrets.GDRIVE_BACKUP_REMOTE }}
           ARCHIVE: ${{ steps.dump.outputs.archive }}
+          TIER: ${{ steps.dump.outputs.tier }}
+          BYTES: ${{ steps.dump.outputs.size_bytes }}
         run: |
           set -euo pipefail
+
           CONF_FILE="$(mktemp)"
           chmod 600 "$CONF_FILE"
-          trap 'shred -u "$CONF_FILE" 2>/dev/null || rm -f "$CONF_FILE" "$ARCHIVE"' EXIT
+          trap 'shred -u "$CONF_FILE" 2>/dev/null || rm -f "$CONF_FILE"; shred -u "$ARCHIVE" 2>/dev/null || rm -f "$ARCHIVE"' EXIT
           printf '%s\n' "$RCLONE_CONFIG_CONTENT" > "$CONF_FILE"
 
           DEST="${GDRIVE_BACKUP_REMOTE:-gdrive:postfolio-backups}"
-          rclone --config "$CONF_FILE" copyto "$ARCHIVE" "${DEST}/${ARCHIVE}"
-          rclone --config "$CONF_FILE" lsjson "${DEST}/${ARCHIVE}" | grep -q "$ARCHIVE"
+          DEST="${DEST%/}"
+          REMOTE_PATH="${DEST}/${TIER}/${ARCHIVE}"
 
-          # Retain rolling 30 days of daily encrypted snapshots.
-          rclone --config "$CONF_FILE" delete "$DEST" \
-            --min-age 30d \
-            --include "postfolio_*.dump.age"
+          # Upload with retries to absorb transient Drive API 5xx / rate limits.
+          MAX_ATTEMPTS=3
+          DELAY=5
+          UPLOADED=false
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            if rclone --config "$CONF_FILE" copyto "$ARCHIVE" "$REMOTE_PATH"; then
+              UPLOADED=true
+              break
+            fi
+            echo "::warning::Upload attempt ${attempt}/${MAX_ATTEMPTS} failed."
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              sleep "$DELAY"
+              DELAY=$((DELAY * 3))
+            fi
+          done
+
+          if [ "$UPLOADED" != "true" ]; then
+            echo "::error::Failed to upload ${ARCHIVE} to ${REMOTE_PATH} after ${MAX_ATTEMPTS} attempts."
+            exit 1
+          fi
+
+          # Verify remote file exists and matches exact local byte size.
+          REMOTE_SIZE="$(rclone --config "$CONF_FILE" lsjson "$REMOTE_PATH" | jq -r '.[0].Size // 0')"
+          if [ "$REMOTE_SIZE" -ne "$BYTES" ]; then
+            echo "::error::Remote size mismatch for ${REMOTE_PATH}: expected ${BYTES} bytes, got ${REMOTE_SIZE} bytes."
+            exit 1
+          fi
+
+          MONTHLY_COPIED="no"
+          PRUNE_STATUS="skipped (manual backup)"
+
+          if [ "$TIER" = "daily" ]; then
+            # On the 1st of each UTC month, keep a server-side monthly snapshot in monthly/.
+            if [ "$(date -u +%d)" = "01" ]; then
+              MONTHLY_PATH="${DEST}/monthly/${ARCHIVE}"
+              rclone --config "$CONF_FILE" copyto "$REMOTE_PATH" "$MONTHLY_PATH"
+              MONTHLY_SIZE="$(rclone --config "$CONF_FILE" lsjson "$MONTHLY_PATH" | jq -r '.[0].Size // 0')"
+              if [ "$MONTHLY_SIZE" -ne "$BYTES" ]; then
+                echo "::error::Monthly copy size mismatch for ${MONTHLY_PATH}: expected ${BYTES} bytes, got ${MONTHLY_SIZE} bytes."
+                exit 1
+              fi
+              MONTHLY_COPIED="yes (${MONTHLY_PATH})"
+            fi
+
+            # Safe GFS pruning: only prune >30d daily snapshots if >=7 recent backups exist.
+            RECENT_DAILY="$(rclone --config "$CONF_FILE" lsf "${DEST}/daily" --max-age 30d --include "postfolio_*.dump" | wc -l | tr -d ' ')"
+            if [ "$RECENT_DAILY" -ge 7 ]; then
+              rclone --config "$CONF_FILE" delete "${DEST}/daily" \
+                --min-age 30d \
+                --include "postfolio_*.dump"
+              PRUNE_STATUS="pruned daily >30d (${RECENT_DAILY} recent kept)"
+            else
+              PRUNE_STATUS="held daily prune (${RECENT_DAILY}/7 recent floor)"
+            fi
+
+            # Safe monthly pruning: only prune >365d monthly snapshots if >=3 recent exist.
+            if rclone --config "$CONF_FILE" lsf "${DEST}/monthly" >/dev/null 2>&1; then
+              RECENT_MONTHLY="$(rclone --config "$CONF_FILE" lsf "${DEST}/monthly" --max-age 365d --include "postfolio_*.dump" | wc -l | tr -d ' ')"
+              if [ "$RECENT_MONTHLY" -ge 3 ]; then
+                rclone --config "$CONF_FILE" delete "${DEST}/monthly" \
+                  --min-age 365d \
+                  --include "postfolio_*.dump"
+                PRUNE_STATUS="${PRUNE_STATUS}; pruned monthly >365d (${RECENT_MONTHLY} recent kept)"
+              else
+                PRUNE_STATUS="${PRUNE_STATUS}; held monthly prune (${RECENT_MONTHLY}/3 recent floor)"
+              fi
+            fi
+          fi
+
+          {
+            echo "remote_path=${REMOTE_PATH}"
+            echo "monthly_copied=${MONTHLY_COPIED}"
+            echo "prune_status=${PRUNE_STATUS}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write Backup Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ARCHIVE: ${{ steps.dump.outputs.archive }}
+          TIER: ${{ steps.dump.outputs.tier }}
+          BYTES: ${{ steps.dump.outputs.size_bytes }}
+          SHA256: ${{ steps.dump.outputs.sha256 }}
+          TOC_LINES: ${{ steps.dump.outputs.toc_lines }}
+          TABLE_DATA_COUNT: ${{ steps.dump.outputs.table_data_count }}
+          REMOTE_PATH: ${{ steps.upload.outputs.remote_path }}
+          MONTHLY_COPIED: ${{ steps.upload.outputs.monthly_copied }}
+          PRUNE_STATUS: ${{ steps.upload.outputs.prune_status }}
+        run: |
+          {
+            echo "### Database Backup Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| :--- | :--- |"
+            echo "| **Status** | \`${JOB_STATUS}\` |"
+            echo "| **Tier** | \`${TIER:-n/a}\` |"
+            echo "| **Archive** | \`${ARCHIVE:-n/a}\` |"
+            echo "| **Remote Path** | \`${REMOTE_PATH:-n/a}\` |"
+            echo "| **Size (bytes)** | \`${BYTES:-n/a}\` |"
+            echo "| **SHA-256** | \`${SHA256:-n/a}\` |"
+            echo "| **TOC Entries** | \`${TOC_LINES:-n/a}\` (\`${TABLE_DATA_COUNT:-0}\` public tables) |"
+            echo "| **Monthly Copy** | \`${MONTHLY_COPIED:-n/a}\` |"
+            echo "| **Retention** | ${PRUNE_STATUS:-n/a} |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -183,21 +183,18 @@ docker run --rm -v $(pwd):/backup postgres:17 psql "TARGET_DATABASE_URL" -f /bac
 
 ---
 
-### Automated Nightly Encrypted Backups (`.github/workflows/backup.yml`)
+### Automated Nightly Backups (`.github/workflows/backup.yml`)
 
-Because this repository is public, nightly backups (`01:30 IST` daily) stream `postgres:17 pg_dump -Fc` directly into an **`age` public-key encrypted archive** (`postfolio_YYYY_MM_DDTHHMMSSZ.dump.age` — zero plaintext ever touches the runner disk) and upload it to your Google Drive via `rclone` (`drive.file` scope), pruning snapshots older than 30 days.
+Nightly backups (`01:30 IST` daily, plus on-demand `workflow_dispatch` / reusable `workflow_call` with an optional `label`) create a compressed PostgreSQL 17 custom-format dump (`postgres:17-alpine pg_dump -Fc` -> `postfolio_YYYY_MM_DDTHHMMSSZ.dump`), verify its structure via `pg_restore --list` (asserting `TABLE DATA` entries for all 7 core `public` tables: `agent_profiles`, `customers`, `recurring_deposits`, `one_time_deposits`, `rd_transactions`, `rd_po_deposits`, `deposit_extensions`), upload it to Google Drive via `rclone` (`drive.file` scope), verify exact remote byte-size parity, and shred the runner's local copy on exit.
 
-#### One-Time Setup (~2 Minutes on macOS)
+Archives are organized with GFS retention:
+- **`daily/`**: Nightly snapshots, pruned after 30 days **only when at least 7 recent snapshots exist**.
+- **`monthly/`**: On the 1st of each UTC month, a server-side copy is placed in `monthly/` and pruned after 365 days **only when at least 3 recent monthly snapshots exist**.
+- **`manual/`**: Any `workflow_dispatch` or `workflow_call` run given a `label` (e.g. `pre_v3_3_0`) is saved as `postfolio_<timestamp>_<label>.dump` under `manual/` and is never auto-pruned.
 
-1. **Generate a Dedicated `age` Backup Keypair**:
-   ```bash
-   brew install age rclone
-   age-keygen -o ~/postfolio-backup-age-key.txt
-   ```
-   - Store the entire contents of `~/postfolio-backup-age-key.txt` (`AGE-SECRET-KEY-1...`) in your **Password Manager** immediately, then delete the local file (`rm ~/postfolio-backup-age-key.txt`).
-   - Copy the printed `age1...` public key for the `AGE_PUBLIC_KEY` GitHub Secret.
+#### One-Time Setup
 
-2. **Create a Non-Expiring `drive.file` OAuth Token With `rclone`**:
+1. **Create a Non-Expiring `drive.file` OAuth Token With `rclone`**:
    - In Google Cloud Console (`postfolio-app` -> **Google Auth Platform / OAuth consent screen**), ensure **Google Drive API** is enabled in **APIs & Services -> Library**, create an OAuth 2.0 **Desktop app** client ID (if not already present), and set Publishing status to **"In production"** *(because `drive.file` is a non-sensitive scope, Google requires zero app verification review, and publishing prevents Google's 7-day "Testing" refresh-token expiry)*.
    - Run locally:
      ```bash
@@ -211,27 +208,25 @@ Because this repository is public, nightly backups (`01:30 IST` daily) stream `p
      ```bash
      cat ~/.config/rclone/rclone.conf
      ```
+   - **Folder note for `drive.file`**: `rclone` can only see folders created by that OAuth client. Let `rclone` create its own root folder (default `gdrive:postfolio-backups`) rather than pointing `GDRIVE_BACKUP_REMOTE` at an existing folder created manually in the Drive web UI (which would create a duplicate folder with the same name).
 
-3. **Add GitHub Repository Secrets** (`Settings -> Secrets and variables -> Actions`):
+2. **Add GitHub Repository Secrets** (`Settings -> Secrets and variables -> Actions`):
 
    | Secret Name | Required | Value |
    | :--- | :---: | :--- |
    | `SUPABASE_DB_SESSION_URL` | Yes | Supabase Session Pooler URI (`postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase.com:5432/postgres`) |
-   | `AGE_PUBLIC_KEY` | Yes | Recipient public key (`age1...`) |
    | `RCLONE_CONFIG` | Yes | Contents of `~/.config/rclone/rclone.conf` (`[gdrive]` section) |
-   | `GDRIVE_BACKUP_REMOTE` | Optional | Defaults to `gdrive:postfolio-backups` |
-   | `AGE_VERIFY_SECRET_KEY` | Optional | If set, the workflow decrypts each archive and checks its `pg_restore --list` table of contents. The key is written to a temporary file that is shredded when the step ends. Storing it here puts the decryption key next to the database URL, so leave it unset if you want a leaked GitHub secret store to be unable to read backups. |
+   | `GDRIVE_BACKUP_REMOTE` | Optional | Defaults to `gdrive:postfolio-backups` (subfolders `daily/`, `monthly/`, `manual/` are created automatically) |
 
 > [!WARNING]
-> **This workflow has not run on GitHub yet, and the restore below has never been rehearsed.** Its dump step was verified only locally (same `docker run … pg_dump -Fc` line against the local Supabase database, without `age`). Before relying on it: configure the secrets, trigger the workflow once by hand, and restore that archive into a throwaway project.
+> **Rehearse restore before relying on automated backups.** After configuring the secrets, trigger `.github/workflows/backup.yml` once via `workflow_dispatch`, download the `.dump` archive from Google Drive, and rehearse restoring it into a throwaway database.
 
-4. **One-Command Disaster Recovery (Decrypt + Restore `pg_dump -Fc` Archive)**:
-   Download `postfolio_YYYY_MM_DDTHHMMSSZ.dump.age` from your Google Drive `postfolio-backups` folder, place your `age` secret key in `key.txt`, and run:
+3. **One-Command Disaster Recovery (Restore `pg_dump -Fc` Archive)**:
+   Download `postfolio_YYYY_MM_DDTHHMMSSZ.dump` from `postfolio-backups/{daily,monthly,manual}/` and run:
    ```bash
-   age -d -i key.txt postfolio_YYYY_MM_DDTHHMMSSZ.dump.age \
-     | docker run --rm -i postgres:17 pg_restore \
-         --clean --if-exists --no-owner --no-privileges \
-         -d "TARGET_SESSION_POOLER_DATABASE_URL"
+   docker run --rm -i postgres:17-alpine pg_restore \
+     --clean --if-exists --no-owner --no-privileges \
+     -d "TARGET_SESSION_POOLER_DATABASE_URL" < postfolio_YYYY_MM_DDTHHMMSSZ.dump
    ```
    `--no-privileges` skips every `GRANT`/`REVOKE` in the archive, including the lockdown from `20261111000000_v2_4_storage_hardening.sql` (no `anon` table access, RPCs executable only by `authenticated`). After a restore with that flag, re-apply section 8 of that migration, or restore without the flag, before pointing the app at the database.
 
