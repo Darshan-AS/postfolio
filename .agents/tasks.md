@@ -3,11 +3,12 @@
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
 ## 🚀 Production Release `v3.2.0+26` (Play Store + Firebase Web Hosting — 2026-12-05)
-*Prepared via `release-manager` skill on branch `chore/release-3.2.0`; log: `.agents/session_logs/2026-12-05_session_1.md`. Includes 2 additive Supabase migrations (`20261204000000_deposit_lifecycle.sql`, `20261204010000_deposit_extensions.sql`).*
+*Published via `release-manager` skill; log: `.agents/session_logs/2026-12-05_session_1.md`. Applied 2 additive Supabase migrations (`20261204000000_deposit_lifecycle.sql`, `20261204010000_deposit_extensions.sql`).*
 - [x] **Version Bump, Changelogs & Local Builds (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.1.0+25` -> `3.2.0+26`, verified `tool/export_play_whatsnew.dart` (`449/500` chars), `dart format` (`400` files), `dart analyze --fatal-infos` (`0` issues), **710/710** fast tests, local signed prod `.aab`, and `flutter build web --wasm`.
-- [ ] **Merge Release PR & Clear CI Promotion Gate**: Merge `chore/release-3.2.0` to `main` (`--merge`) and wait for `CI Quality & Database Contract Gate` to pass on `main`.
-- [ ] **Backup + Hosted `supabase db push` (Before Tagging)**: Capture hosted Supabase `pg_dump` backup and apply `20261204000000_deposit_lifecycle.sql` + `20261204010000_deposit_extensions.sql` (pending owner approval).
-- [ ] **Tag `v3.2.0+26` & Device Smoke Test**: Push tag `v3.2.0+26` (Play Store + GitHub Release + Firebase Hosting) and smoke-test release build on device.
+- [x] **Merge Release PR & Clear CI Promotion Gate**: Merged PR #30 (`33c701a`, `--merge`) and cleared `main` CI Promotion Gate ([`47487983650`](https://github.com/Darshan-AS/postfolio/actions/runs/47487983650)).
+- [x] **Backup + Hosted `supabase db push`**: Uploaded & verified `full_backup_2026_12_05_pre_v3_2_0.sql` (`1,426,921` bytes) in Google Drive `Postfolio/DB backups/` (`1PLpyip7okviXF_QD32UdYDqrEnPML7hN`), applied both migrations via `supabase db push --remote`, and confirmed **12/12** migrations in parity.
+- [x] **Tag `v3.2.0+26` & Release Pipeline**: Pushed tag `v3.2.0+26`, completing `App Release Pipeline` ([`47489096266`](https://github.com/Darshan-AS/postfolio/actions/runs/47489096266), `9m59s` — Google Play, GitHub Release, Firebase Web Hosting).
+- [ ] **Device Smoke Test**: Install and smoke-test the production release build on device.
 
 ## 🔄 Deposit Lifecycle & Scheme Extensions (2026-12-04)
 *Phase 1 (`feat/deposit-lifecycle-phase-1`, `2026-12-04_session_1.md`) and Phase 2 (`feat/deposit-extensions-phase-2`, `2026-12-04_session_2.md`) implemented & verified.*
@@ -19,7 +20,7 @@
   - Added `supabase/migrations/20261204010000_deposit_extensions.sql` (`public.deposit_extensions`, `deposit_extensions_rd_mode_check`, `extensions` JSONB view aggregation, `save_deposit_extension` / `delete_deposit_extension` RPCs, admin audit logs, least-privilege grants) and verified **25/25** SQL contract assertions (`rd_ledger_facts_rls.sql` `CASE 25a–25e`).
   - Added `DepositExtension`, `RDExtensionMode` (`withDeposits`/`withoutDeposits`), segmented-rate RD/TD compounding in `ProjectionCalculator`, 120-month vs 60-month RD schedule/ledger projection, `isCollectingMonthly` Hub/Dashboard gating, Supabase & Fake extension repo methods, and hardening for `max(extensionNo) + 1`, empty UUID -> `null` RPC mapping, and Fake OTD extension preservation.
   - Shipped `ExtendDepositSheet` (read-only RD opening rate per Rule 10, editable TD rate, live maturity/payout preview, `Uuid().v7()`), `DepositExtensionsSection` timeline with `deposit.isActive`-gated latest-only `Remove`, calm `withoutDeposits` retention banner, and 10-year `withDeposits` passbook support; verified `dart format` (`398` files), `dart analyze --fatal-infos` (`0` issues), **698/698** fast tests, and **87.3%** hand-written coverage (`90.5/86.5/78.7/87.3`).
-- [ ] **Hosted DB Migrations Before Production Release (Pending Owner Approval)**: Production has **not** been touched. Before any production rollout, capture a full production backup and run `supabase db push` to apply both `supabase/migrations/20261204000000_deposit_lifecycle.sql` and `supabase/migrations/20261204010000_deposit_extensions.sql`.
+- [x] **Hosted DB Migrations Before Production Release**: Captured `full_backup_2026_12_05_pre_v3_2_0.sql` (`1,426,921` bytes) in Google Drive `Postfolio/DB backups/` and applied both `20261204000000_deposit_lifecycle.sql` and `20261204010000_deposit_extensions.sql` to production (`12/12` migrations synced) prior to tagging `v3.2.0+26`.
 
 ## 🚀 Production Release `v3.1.0+25` (Play Store + Firebase Web Hosting — 2026-11-30)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-11-30_session_2.md`. Zero Supabase migrations required since `v3.0.0+24`.*
