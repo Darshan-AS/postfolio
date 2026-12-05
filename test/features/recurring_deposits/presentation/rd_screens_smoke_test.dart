@@ -201,30 +201,19 @@ void main() {
     });
 
     testWidgets(
-      'omits raw status segmented control on Edit and hides Discontinued on Create',
+      'omits raw status segmented control on both Create and Edit forms',
       (tester) async {
         tester.view.physicalSize = const Size(1600, 2400);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
 
-        // Create form: shows Active & Closed only (no Discontinued).
+        // Create form: omits status segmented control (new deposits start Active).
         await tester.pumpWidget(app(const RecurringDepositFormScreen()));
         await tester.pumpAndSettle();
-        final createStatusFinder = find.byType(
-          AppSegmentedButtonField<RecurringDepositStatus>,
+        expect(
+          find.byType(AppSegmentedButtonField<RecurringDepositStatus>),
+          findsNothing,
         );
-        expect(createStatusFinder, findsOneWidget);
-        final segments = tester
-            .widget<AppSegmentedButtonField<RecurringDepositStatus>>(
-              createStatusFinder,
-            )
-            .segments
-            .map((s) => s.value)
-            .toList();
-        expect(segments, [
-          RecurringDepositStatus.active,
-          RecurringDepositStatus.closed,
-        ]);
 
         // Edit form: omits status segmented control completely.
         final rd = FakeDataSource().recurringDeposits.first;

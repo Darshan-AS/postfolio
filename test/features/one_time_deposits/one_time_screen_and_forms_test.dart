@@ -332,7 +332,7 @@ void main() {
         final source = FakeDataSource();
         final existing = source.oneTimeDeposits.first;
 
-        // Create form shows Active / Closed segmented control.
+        // Create form omits raw status segmented control (new deposits start Active).
         await pumpWithRouter(
           tester,
           child: const OneTimeDepositFormScreen(),
@@ -341,21 +341,10 @@ void main() {
             deposits: source.oneTimeDeposits,
           ),
         );
-        final createStatusFinder = find.byType(
-          AppSegmentedButtonField<OneTimeDepositStatus>,
+        expect(
+          find.byType(AppSegmentedButtonField<OneTimeDepositStatus>),
+          findsNothing,
         );
-        expect(createStatusFinder, findsOneWidget);
-        final segments = tester
-            .widget<AppSegmentedButtonField<OneTimeDepositStatus>>(
-              createStatusFinder,
-            )
-            .segments
-            .map((s) => s.value)
-            .toList();
-        expect(segments, [
-          OneTimeDepositStatus.active,
-          OneTimeDepositStatus.closed,
-        ]);
 
         // Edit form omits status segmented control completely.
         await pumpWithRouter(

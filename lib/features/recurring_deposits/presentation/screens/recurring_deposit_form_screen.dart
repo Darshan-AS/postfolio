@@ -4,7 +4,6 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
@@ -176,11 +175,9 @@ class _RecurringDepositForm extends HookConsumerWidget {
                       ],
                       _buildAccountInformation(
                         context,
-                        isEditing: state.isUpdating,
                         selectedCustomerId: state.selectedCustomerId,
                         serialNoController: state.serialNoController,
                         accountNoController: state.accountNoController,
-                        selectedStatus: state.selectedStatus,
                       ),
                       AppSpacings.gapLg,
                       // While the ledger lock state resolves the terms are treated as locked
@@ -239,11 +236,9 @@ class _RecurringDepositForm extends HookConsumerWidget {
 
 Widget _buildAccountInformation(
   BuildContext context, {
-  required bool isEditing,
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController serialNoController,
   required TextEditingController accountNoController,
-  required ValueNotifier<RecurringDepositStatus> selectedStatus,
 }) {
   final stacked = AppDimensions.isLargeText(context);
   return FormSection(
@@ -283,30 +278,6 @@ Widget _buildAccountInformation(
           textInputAction: TextInputAction.next,
         ),
       ),
-      if (!isEditing) ...[
-        AppSpacings.gapLg,
-        AppSegmentedButtonField<RecurringDepositStatus>(
-          value: selectedStatus.value,
-          labelText: t.recurringDeposits.fields.status,
-          segments:
-              const [
-                    RecurringDepositStatus.active,
-                    RecurringDepositStatus.closed,
-                  ]
-                  .map(
-                    (status) =>
-                        AppSegment(value: status, label: status.displayName),
-                  )
-                  .toList(),
-          onChanged: (status) {
-            selectedStatus.value = status;
-          },
-          prefixIcon: const AppIcon(
-            HugeIcons.strokeRoundedActivity01,
-            size: AppDimensions.iconMd,
-          ),
-        ),
-      ],
     ],
   );
 }
