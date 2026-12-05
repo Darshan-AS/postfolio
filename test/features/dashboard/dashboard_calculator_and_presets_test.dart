@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -194,7 +195,7 @@ void main() {
               schemeFilters: const [OneTimeSchemeType.monthlyIncomeScheme],
             );
         final otdCriteria = container.read(oneTimeListCriteriaProvider);
-        expect(otdCriteria.statusFilters, [DepositStatus.active]);
+        expect(otdCriteria.statusFilters, [OneTimeDepositStatus.active]);
         expect(otdCriteria.urgencyFilters, [MaturityUrgency.matured]);
         expect(otdCriteria.schemeFilters, [
           OneTimeSchemeType.monthlyIncomeScheme,
@@ -204,7 +205,10 @@ void main() {
             .read(recurringListCriteriaProvider.notifier)
             .applyPreset(urgencyFilters: const [MaturityUrgency.maturingSoon]);
         final rdCriteria = container.read(recurringListCriteriaProvider);
-        expect(rdCriteria.statusFilters, [DepositStatus.active]);
+        expect(rdCriteria.statusFilters, [
+          RecurringDepositStatus.active,
+          RecurringDepositStatus.discontinued,
+        ]);
         expect(rdCriteria.urgencyFilters, [MaturityUrgency.maturingSoon]);
 
         container

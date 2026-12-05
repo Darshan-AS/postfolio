@@ -8,8 +8,10 @@ import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/data/one_time_deposit_repository.dart';
@@ -49,7 +51,7 @@ class OneTimeListCriteria extends _$OneTimeListCriteria {
     ref.read(storageServiceProvider).setOTDSortDirection(direction);
   }
 
-  void toggleStatusFilter(DepositStatus status) {
+  void toggleStatusFilter(OneTimeDepositStatus status) {
     final newFilters = state.statusFilters.contains(status)
         ? state.statusFilters.where((s) => s != status).toList()
         : [...state.statusFilters, status];
@@ -98,12 +100,12 @@ class OneTimeListCriteria extends _$OneTimeListCriteria {
 
   void clearFilters() {
     state = state.copyWith(
-      statusFilters: const [DepositStatus.active],
+      statusFilters: const [OneTimeDepositStatus.active],
       urgencyFilters: const [],
       schemeFilters: const [],
     );
     ref.read(storageServiceProvider).setOTDStatusFilters([
-      DepositStatus.active,
+      OneTimeDepositStatus.active,
     ]);
     ref.read(storageServiceProvider).setOTDUrgencyFilters([]);
     ref.read(storageServiceProvider).setOTDSchemeFilters([]);
@@ -112,7 +114,9 @@ class OneTimeListCriteria extends _$OneTimeListCriteria {
   /// Atomically applies an in-memory filter preset (clearing search) for Dashboard jumps
   /// without overwriting persisted SharedPreferences filters.
   void applyPreset({
-    List<DepositStatus> statusFilters = const [DepositStatus.active],
+    List<OneTimeDepositStatus> statusFilters = const [
+      OneTimeDepositStatus.active,
+    ],
     List<MaturityUrgency> urgencyFilters = const [],
     List<OneTimeSchemeType> schemeFilters = const [],
   }) {
@@ -256,7 +260,10 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
     int? termYears,
     int? termMonths,
     String? interestRate,
-    DepositStatus status = DepositStatus.active,
+    OneTimeDepositStatus status = OneTimeDepositStatus.active,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     List<Nominee> nominees = const [],
   }) async {
     final depositId = id ?? const Uuid().v7();
@@ -277,6 +284,9 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
       customerId: customerId,
       schemeType: schemeType,
       status: status,
+      closedAt: closedAt,
+      closureReason: closureReason,
+      closureNotes: closureNotes,
       startDate: startDate,
       nominees: nominees,
       postalRateService: postalRateService,
@@ -313,12 +323,39 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
 
   Future<Result<void, String>> toggleDepositStatus(
     String id,
-    DepositStatus newStatus, {
+    OneTimeDepositStatus newStatus, {
     OneTimeDeposit? deposit,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
   }) {
     return ref
         .read(oneTimeDepositRepositoryProvider)
-        .updateDepositStatus(id, newStatus);
+        .updateDepositStatus(
+          id,
+          newStatus,
+          closedAt: closedAt,
+          closureReason: closureReason,
+          closureNotes: closureNotes,
+        );
+  }
+
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) {
+    return ref
+        .read(oneTimeDepositRepositoryProvider)
+        .saveDepositExtension(accountId, extension);
+  }
+
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) {
+    return ref
+        .read(oneTimeDepositRepositoryProvider)
+        .deleteDepositExtension(accountId, extensionId);
   }
 }
 

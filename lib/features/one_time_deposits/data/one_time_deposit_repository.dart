@@ -1,6 +1,9 @@
 import 'dart:async';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/mocks/demo_data_source_provider.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -22,9 +25,20 @@ abstract class OneTimeDepositRepository {
   Future<Result<void, String>> updateOneTimeDeposit(OneTimeDeposit deposit);
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  );
+    OneTimeDepositStatus status, {
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  });
   Future<Result<void, String>> deleteOneTimeDeposit(String id);
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  );
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  );
 }
 
 class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
@@ -101,7 +115,12 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
     if (delay > Duration.zero) await Future.delayed(delay);
     final index = _deposits.indexWhere((d) => d.id == deposit.id);
     if (index != -1) {
-      _deposits[index] = deposit;
+      final existing = _deposits[index];
+      _deposits[index] = deposit.copyWith(
+        extensions: deposit.extensions.isEmpty
+            ? existing.extensions
+            : deposit.extensions,
+      );
       _emit();
       return const Success(null);
     }
@@ -111,12 +130,21 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
   @override
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  ) async {
+    OneTimeDepositStatus status, {
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  }) async {
     if (delay > Duration.zero) await Future.delayed(delay);
     final index = _deposits.indexWhere((d) => d.id == id);
     if (index != -1) {
-      _deposits[index] = _deposits[index].copyWith(status: status);
+      final isClosing = status == OneTimeDepositStatus.closed;
+      _deposits[index] = _deposits[index].copyWith(
+        status: status,
+        closedAt: isClosing ? closedAt?.toDateOnly() : null,
+        closureReason: isClosing ? closureReason : null,
+        closureNotes: isClosing ? closureNotes : null,
+      );
       _emit();
       return const Success(null);
     }
@@ -133,6 +161,49 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
       return const Success(null);
     }
     return Failure(t.errors.oneTimeDepositNotFound);
+  }
+
+  @override
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) async {
+    if (delay > Duration.zero) await Future.delayed(delay);
+    final index = _deposits.indexWhere((d) => d.id == accountId);
+    if (index == -1) return Failure(t.errors.oneTimeDepositNotFound);
+    final existing = _deposits[index];
+    final normalized = extension.copyWith(
+      id: extension.id.isEmpty ? const Uuid().v7() : extension.id,
+      extendedFromDate: extension.extendedFromDate.toDateOnly(),
+    );
+    final updated = [
+      for (final e in existing.extensions)
+        if (e.id != normalized.id && e.extensionNo != normalized.extensionNo) e,
+      normalized,
+    ]..sort((a, b) => a.extensionNo.compareTo(b.extensionNo));
+    _deposits[index] = existing.copyWith(extensions: updated);
+    _emit();
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) async {
+    if (delay > Duration.zero) await Future.delayed(delay);
+    final index = _deposits.indexWhere((d) => d.id == accountId);
+    if (index == -1) return Failure(t.errors.oneTimeDepositNotFound);
+    final existing = _deposits[index];
+    final updated = existing.extensions
+        .where((e) => e.id != extensionId)
+        .toList();
+    if (updated.length == existing.extensions.length) {
+      return Failure(t.errors.recordNotFound);
+    }
+    _deposits[index] = existing.copyWith(extensions: updated);
+    _emit();
+    return const Success(null);
   }
 
   void dispose() {

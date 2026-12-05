@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -209,7 +209,7 @@ void main() {
 
     testWidgets('a closed deposit still says so', (tester) async {
       final closed = source.oneTimeDeposits.first.copyWith(
-        status: DepositStatus.closed,
+        status: OneTimeDepositStatus.closed,
       );
       await tester.pumpWidget(
         ProviderScope(
@@ -222,7 +222,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(StatusBadge),
-          matching: find.text(DepositStatus.closed.displayName),
+          matching: find.text(OneTimeDepositStatus.closed.displayName),
         ),
         findsOneWidget,
       );

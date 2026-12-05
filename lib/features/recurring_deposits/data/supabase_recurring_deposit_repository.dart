@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:postfolio/core/constants/supabase_constants.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -45,7 +48,8 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
       'id,agent_id,customer_id,customer_name,status,scheme_type,account_no,'
       'serial_no,installment_amount,interest_rate,term_years,term_months,'
       'start_date,initial_paid_installments,opening_receivable,'
-      'created_at,updated_at';
+      'discontinued_at,closed_at,closure_reason,closure_notes,'
+      'extensions,created_at,updated_at';
 
   @override
   Stream<Result<List<RecurringDeposit>, String>> watchRecurringDeposits() {
@@ -115,14 +119,22 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
   @override
   Future<Result<void, String>> updateDepositStatus(
     String id,
-    DepositStatus status,
-  ) async {
+    RecurringDepositStatus status, {
+    DateTime? discontinuedAt,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
+  }) async {
     try {
       await _supabaseClient.rpc<dynamic>(
         SupabaseRpcs.setDepositStatus,
         params: {
           'p_id': id,
-          'p_status': status.name,
+          'p_status': status.toJson(),
+          'p_discontinued_at': discontinuedAt?.toDateOnlyString(),
+          'p_closed_at': closedAt?.toDateOnlyString(),
+          'p_closure_reason': closureReason?.toJson(),
+          'p_closure_notes': closureNotes,
           if (_isActingAsOther) 'p_agent_id': _agentId,
         },
       );
@@ -148,6 +160,54 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
     }
   }
 
+  @override
+  Future<Result<void, String>> saveDepositExtension(
+    String accountId,
+    DepositExtension extension,
+  ) async {
+    try {
+      await _supabaseClient.rpc<dynamic>(
+        SupabaseRpcs.saveDepositExtension,
+        params: {
+          'p_id': extension.id.isEmpty ? null : extension.id,
+          'p_account_id': accountId,
+          'p_extension_no': extension.extensionNo,
+          'p_extended_from_date': extension.extendedFromDate.toDateOnlyString(),
+          'p_added_years': extension.addedYears,
+          'p_added_months': extension.addedMonths,
+          'p_interest_rate': extension.interestRate,
+          'p_rd_mode': extension.rdMode?.toJson(),
+          'p_notes': extension.notes,
+          if (_isActingAsOther) 'p_agent_id': _agentId,
+        },
+      );
+      if (!_localMutations.isClosed) _localMutations.add(null);
+      return const Success(null);
+    } catch (e) {
+      return Failure(SupabaseErrorMapper.describe(e));
+    }
+  }
+
+  @override
+  Future<Result<void, String>> deleteDepositExtension(
+    String accountId,
+    String extensionId,
+  ) async {
+    try {
+      await _supabaseClient.rpc<dynamic>(
+        SupabaseRpcs.deleteDepositExtension,
+        params: {
+          'p_id': extensionId,
+          if (_isActingAsOther) 'p_agent_id': _agentId,
+        },
+      );
+      if (!_localMutations.isClosed) _localMutations.add(null);
+      return const Success(null);
+    } catch (e) {
+      return Failure(SupabaseErrorMapper.describe(e));
+    }
+  }
+
   Future<Result<void, String>> _saveRecurringDeposit(
     RecurringDeposit deposit,
   ) async {
@@ -166,10 +226,14 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           'p_interest_rate': deposit.interestRate,
           'p_term_years': deposit.termYears,
           'p_term_months': deposit.termMonths,
-          'p_start_date': deposit.startDate.toIso8601String().split('T').first,
+          'p_start_date': deposit.startDate.toDateOnlyString(),
           'p_nominees': deposit.nominees.map((n) => n.toJson()).toList(),
           'p_initial_paid_installments': deposit.initialPaidInstallments,
           'p_opening_receivable': deposit.openingReceivable,
+          'p_discontinued_at': deposit.discontinuedAt?.toDateOnlyString(),
+          'p_closed_at': deposit.closedAt?.toDateOnlyString(),
+          'p_closure_reason': deposit.closureReason?.toJson(),
+          'p_closure_notes': deposit.closureNotes,
           if (_isActingAsOther) 'p_agent_id': _agentId,
         },
       );

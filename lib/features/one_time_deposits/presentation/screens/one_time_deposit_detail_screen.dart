@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -12,6 +13,8 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
+import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
@@ -19,12 +22,11 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
-import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
-import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
+import 'package:postfolio/features/one_time_deposits/presentation/widgets/otd_lifecycle_actions.dart';
 import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
 import 'package:postfolio/core/widgets/domain/income_generation_grid.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -85,46 +87,31 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
             // In the menu, with its label, as on the deposit's row in the list. It was a bare
             // seal icon in the app bar.
             menuActions: [
+              if (DepositLifecyclePolicy.canExtend(deposit))
+                EntityAction(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendarAdd01,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: t.lifecycle.extendDeposit,
+                  onTap: () =>
+                      showExtendOneTimeDepositSheet(context, ref, deposit),
+                ),
               EntityAction(
                 icon: AppIcon(
-                  deposit.status == DepositStatus.active
+                  deposit.status == OneTimeDepositStatus.active
                       ? HugeIcons.strokeRoundedCheckmarkBadge01
                       : HugeIcons.strokeRoundedArrowTurnBackward,
                   size: AppDimensions.iconSm,
                 ),
-                label: deposit.status == DepositStatus.active
+                label: deposit.status == OneTimeDepositStatus.active
                     ? t.common.closeDeposit
                     : t.common.reopenDeposit,
-                onTap: () async {
-                  final isActive = deposit.status == DepositStatus.active;
-                  final confirmed = await AppDialogs.confirmAction(
-                    context,
-                    title: isActive
-                        ? t.common.closeDeposit
-                        : t.common.reopenDeposit,
-                    content: isActive
-                        ? t.oneTimeDeposits.closeDepositConfirmation
-                        : t.oneTimeDeposits.reopenDepositConfirmation,
-                    confirmText: isActive ? t.common.close : t.common.reopen,
-                  );
-                  if (confirmed == true && context.mounted) {
-                    final newStatus = isActive
-                        ? DepositStatus.closed
-                        : DepositStatus.active;
-                    final result = await ref
-                        .read(oneTimeDepositsControllerProvider.notifier)
-                        .toggleDepositStatus(
-                          depositId,
-                          newStatus,
-                          deposit: deposit,
-                        );
-
-                    if (result is Failure && context.mounted) {
-                      AppFeedback.showError(
-                        context,
-                        (result as Failure).error.toString(),
-                      );
-                    }
+                onTap: () {
+                  if (deposit.status == OneTimeDepositStatus.active) {
+                    showCloseOneTimeDepositSheet(context, ref, deposit);
+                  } else {
+                    confirmReopenOneTimeDeposit(context, ref, deposit);
                   }
                 },
               ),
@@ -191,8 +178,8 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                 ],
               ),
               badge: StatusBadge(
-                status: deposit.status.displayName,
-                depositStatus: deposit.status,
+                status: deposit.statusDisplayName,
+                isClosed: deposit.isClosed,
                 urgency: deposit.maturityUrgencyAt(today),
                 relativeTimeText: deposit.maturityRelativeTimeAt(today),
               ),
@@ -318,6 +305,31 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (deposit.extensions.isNotEmpty) ...[
+                AppSpacings.gapLg,
+                DepositExtensionsSection(
+                  extensions: deposit.extensions,
+                  onRemoveExtension: deposit.isActive
+                      ? (extension) => ref
+                            .read(oneTimeDepositsControllerProvider.notifier)
+                            .deleteDepositExtension(deposit.id, extension.id)
+                      : null,
+                ),
+              ],
+              if (DepositLifecycleSection(
+                isClosed: deposit.isClosed,
+                closedAt: deposit.closedAt,
+                closureReason: deposit.closureReason,
+                closureNotes: deposit.closureNotes,
+              ).hasMetadata) ...[
+                AppSpacings.gapLg,
+                DepositLifecycleSection(
+                  isClosed: deposit.isClosed,
+                  closedAt: deposit.closedAt,
+                  closureReason: deposit.closureReason,
+                  closureNotes: deposit.closureNotes,
+                ),
+              ],
               if (deposit.nominees.isNotEmpty) ...[
                 AppSpacings.gapLg,
                 NomineesDetailSection(nominees: deposit.nominees),
@@ -343,7 +355,7 @@ class _MaturityLine extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final financial = AppFinancialColors.of(context);
-    final isActive = deposit.status == DepositStatus.active;
+    final isActive = deposit.status == OneTimeDepositStatus.active;
     final urgency = deposit.maturityUrgencyAt(now);
     final date = deposit.maturityDate.toAppFormat();
 

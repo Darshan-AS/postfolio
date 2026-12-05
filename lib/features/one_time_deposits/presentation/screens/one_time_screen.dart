@@ -18,7 +18,7 @@ import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_section.dart';
 import 'package:postfolio/features/one_time_deposits/domain/otd_search_criteria.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -38,10 +38,10 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
     );
 
     int statusModifications = 0;
-    if (!criteria.statusFilters.contains(DepositStatus.active)) {
+    if (!criteria.statusFilters.contains(OneTimeDepositStatus.active)) {
       statusModifications++;
     }
-    if (criteria.statusFilters.contains(DepositStatus.closed)) {
+    if (criteria.statusFilters.contains(OneTimeDepositStatus.closed)) {
       statusModifications++;
     }
 
@@ -157,9 +157,9 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
                                         )
                                         .toggleUrgencyFilter(urgency),
                                   ),
-                                  AppFilterSection<DepositStatus>(
+                                  AppFilterSection<OneTimeDepositStatus>(
                                     title: t.filters.sections.status,
-                                    options: DepositStatus.values,
+                                    options: OneTimeDepositStatus.values,
                                     selectedOptions: criteria.statusFilters,
                                     labelBuilder: (status) =>
                                         status.displayName,

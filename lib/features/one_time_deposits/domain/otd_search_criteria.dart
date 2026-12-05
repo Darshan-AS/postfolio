@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -43,7 +43,8 @@ sealed class OTDSearchCriteria with _$OTDSearchCriteria {
     @Default('') String searchQuery,
     @Default(OTDSortField.maturityDate) OTDSortField sortField,
     @Default(SortDirection.asc) SortDirection sortDirection,
-    @Default([DepositStatus.active]) List<DepositStatus> statusFilters,
+    @Default([OneTimeDepositStatus.active])
+    List<OneTimeDepositStatus> statusFilters,
     @Default([]) List<MaturityUrgency> urgencyFilters,
     @Default([]) List<OneTimeSchemeType> schemeFilters,
   }) = _OTDSearchCriteria;

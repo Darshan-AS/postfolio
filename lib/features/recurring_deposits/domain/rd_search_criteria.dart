@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -47,7 +47,11 @@ sealed class RDSearchCriteria with _$RDSearchCriteria {
     @Default('') String searchQuery,
     @Default(RDSortField.serialNo) RDSortField sortField,
     @Default(SortDirection.asc) SortDirection sortDirection,
-    @Default([DepositStatus.active]) List<DepositStatus> statusFilters,
+    @Default([
+      RecurringDepositStatus.active,
+      RecurringDepositStatus.discontinued,
+    ])
+    List<RecurringDepositStatus> statusFilters,
     @Default([]) List<MaturityUrgency> urgencyFilters,
   }) = _RDSearchCriteria;
 }

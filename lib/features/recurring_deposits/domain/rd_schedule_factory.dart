@@ -1,4 +1,5 @@
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
@@ -82,7 +83,8 @@ abstract final class RDScheduleFactory {
     required int termYears,
     required int termMonths,
     required DateTime asOf,
-    DepositStatus status = DepositStatus.active,
+    RecurringDepositStatus status = RecurringDepositStatus.active,
+    ClosureReason? closureReason,
     int? explicitInitialPaid,
   }) {
     final totalMonths = termYears * 12 + termMonths;
@@ -90,7 +92,10 @@ abstract final class RDScheduleFactory {
     if (explicitInitialPaid != null && explicitInitialPaid > 0) {
       return explicitInitialPaid.clamp(0, totalMonths);
     }
-    if (status == DepositStatus.closed) return totalMonths;
+    if (status == RecurringDepositStatus.closed &&
+        (closureReason == null || closureReason == ClosureReason.matured)) {
+      return totalMonths;
+    }
     final elapsed =
         (asOf.year - startDate.year) * 12 + (asOf.month - startDate.month);
     return elapsed.clamp(0, totalMonths);

@@ -1,8 +1,11 @@
 import 'package:postfolio/core/constants/app_constants.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
+import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 abstract interface class BaseDeposit {
@@ -18,7 +21,30 @@ abstract interface class BaseDeposit {
   double get maturityAmount;
   DateTime get maturityDate;
   List<Nominee> get nominees;
-  DepositStatus get status;
+  List<DepositExtension> get extensions;
+  bool get isExtended => extensions.isNotEmpty;
+  bool get isActive;
+  bool get isClosed;
+  bool get isDiscontinued;
+  String get statusDisplayName;
+  DateTime? get closedAt;
+  ClosureReason? get closureReason;
+  String? get closureNotes;
+
+  ClosureReason suggestedClosureReason({
+    required DateTime asOf,
+    int? paidInstallments,
+  });
+
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf);
+
+  bool get canExtend;
+
+  DepositExtensionDefaults buildNextExtensionDefaults({
+    PostalRateService postalRateService = const PostalRateService(),
+  });
+
+  InvestmentProjection projectWithExtension(DepositExtension draft);
 
   static String? validateAccountNo(String? accountNo) {
     return null;
@@ -47,7 +73,7 @@ abstract interface class BaseDeposit {
 
 extension BaseDepositMaturityUrgency on BaseDeposit {
   MaturityUrgency maturityUrgencyAt(DateTime now) {
-    if (status == DepositStatus.closed) {
+    if (isClosed) {
       return MaturityUrgency.closed;
     }
 

@@ -3,7 +3,6 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/customers/presentation/widgets/customer_selection_field.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
@@ -159,7 +158,6 @@ class _OneTimeDepositForm extends HookConsumerWidget {
                       _buildAccountInformation(
                         selectedCustomerId: state.selectedCustomerId,
                         accountNoController: state.accountNoController,
-                        selectedStatus: state.selectedStatus,
                       ),
                       AppSpacings.gapLg,
                       _buildInvestmentDetails(
@@ -198,7 +196,6 @@ class _OneTimeDepositForm extends HookConsumerWidget {
 Widget _buildAccountInformation({
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController accountNoController,
-  required ValueNotifier<DepositStatus> selectedStatus,
 }) {
   return FormSection(
     title: t.oneTimeDeposits.sections.accountInformation,
@@ -220,23 +217,6 @@ Widget _buildAccountInformation({
         autocorrect: false,
         validator: OneTimeDeposit.validateAccountNo,
         textInputAction: TextInputAction.next,
-      ),
-      AppSpacings.gapLg,
-      AppSegmentedButtonField<DepositStatus>(
-        value: selectedStatus.value,
-        labelText: t.oneTimeDeposits.fields.status,
-        segments: DepositStatus.values
-            .map(
-              (status) => AppSegment(value: status, label: status.displayName),
-            )
-            .toList(),
-        onChanged: (status) {
-          selectedStatus.value = status;
-        },
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedActivity01,
-          size: AppDimensions.iconMd,
-        ),
       ),
     ],
   );

@@ -2,7 +2,8 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
@@ -511,23 +512,23 @@ void main() {
     seedTest('19 Oswald Cobblepot: both accounts matured and still open', () {
       final c = customer('Oswald Cobblepot');
       final d = rd(20, c.name);
-      expect(d.status, DepositStatus.active);
+      expect(d.status, RecurringDepositStatus.active);
       expect(d.maturityUrgencyAt(today), MaturityUrgency.matured);
       final nsc = otdsOf(c).single;
       expect(nsc.schemeType, OneTimeSchemeType.nationalSavingsCertificate);
-      expect(nsc.status, DepositStatus.active);
+      expect(nsc.status, OneTimeDepositStatus.active);
       expect(nsc.maturityUrgencyAt(today), MaturityUrgency.matured);
     });
 
     seedTest('20 Pamela Isley: RD, TD, and MIS all closed', () {
       final c = customer('Pamela Isley');
       final d = rd(21, c.name);
-      expect(d.status, DepositStatus.closed);
+      expect(d.status, RecurringDepositStatus.closed);
       expect(d.maturityUrgencyAt(today), MaturityUrgency.closed);
       final closedOtds = otdsOf(c);
       expect(closedOtds, hasLength(2));
       for (final otd in closedOtds) {
-        expect(otd.status, DepositStatus.closed);
+        expect(otd.status, OneTimeDepositStatus.closed);
         expect(otd.maturityUrgencyAt(today), MaturityUrgency.closed);
       }
     });

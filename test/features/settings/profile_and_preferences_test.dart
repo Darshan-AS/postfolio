@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/enums/agency_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -165,14 +166,14 @@ void main() {
         await storage.setCustomerSortDirection(SortDirection.desc);
         await storage.setOTDSortField(OTDSortField.amount);
         await storage.setOTDSortDirection(SortDirection.desc);
-        await storage.setOTDStatusFilters([DepositStatus.closed]);
+        await storage.setOTDStatusFilters([OneTimeDepositStatus.closed]);
         await storage.setOTDUrgencyFilters([MaturityUrgency.matured]);
         await storage.setOTDSchemeFilters([
           OneTimeSchemeType.monthlyIncomeScheme,
         ]);
         await storage.setRDSortField(RDSortField.amount);
         await storage.setRDSortDirection(SortDirection.desc);
-        await storage.setRDStatusFilters([DepositStatus.closed]);
+        await storage.setRDStatusFilters([RecurringDepositStatus.closed]);
         await storage.setRDUrgencyFilters([MaturityUrgency.maturingSoon]);
 
         await storage.clearListCriteria();

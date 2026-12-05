@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:intl/intl.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
@@ -122,10 +123,10 @@ abstract final class DashboardCalculator {
     required List<RecurringDeposit> rds,
   }) {
     final activeOtds = otds
-        .where((d) => d.status == DepositStatus.active)
+        .where((d) => d.status == OneTimeDepositStatus.active)
         .toList();
     final activeRds = rds
-        .where((d) => d.status == DepositStatus.active)
+        .where((d) => d.status == RecurringDepositStatus.active)
         .toList();
 
     final activeCustomerIds = <String>{};
@@ -141,8 +142,15 @@ abstract final class DashboardCalculator {
     var activeRdTotalCommitted = 0.0;
     for (final rd in activeRds) {
       activeCustomerIds.add(rd.customerId);
-      activeRdMonthlyInstallment += rd.installmentAmount;
+      if (rd.isCollectingMonthly) {
+        activeRdMonthlyInstallment += rd.installmentAmount;
+      }
       activeRdTotalCommitted += rd.totalScheduledAmount;
+    }
+    for (final rd in rds) {
+      if (rd.status == RecurringDepositStatus.discontinued) {
+        activeCustomerIds.add(rd.customerId);
+      }
     }
 
     final activeCustomersCount = customers
@@ -162,7 +170,7 @@ abstract final class DashboardCalculator {
     for (final otd in otds) {
       totalOtdsByScheme[otd.schemeType] =
           (totalOtdsByScheme[otd.schemeType] ?? 0) + 1;
-      if (otd.status == DepositStatus.active) {
+      if (otd.status == OneTimeDepositStatus.active) {
         activeOtdsByScheme[otd.schemeType] =
             (activeOtdsByScheme[otd.schemeType] ?? 0) + 1;
         activePrincipalByScheme[otd.schemeType] =
@@ -223,7 +231,7 @@ abstract final class DashboardCalculator {
     var overdueCount = 0;
 
     for (final rd in rds) {
-      if (rd.status == DepositStatus.closed) continue;
+      if (!rd.isCollectingMonthly) continue;
       final no = RDScheduleFactory.installmentNoFor(rd.startDate, month);
       if (no < 1 || no > rd.totalMonths) continue;
 

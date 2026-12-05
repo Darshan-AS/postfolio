@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -11,6 +11,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/screens/customer_form_screen.dart';
@@ -157,7 +158,7 @@ void main() {
           find.text(OneTimeSchemeType.monthlyIncomeScheme.shortName),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(DepositStatus.closed.displayName));
+        await tester.tap(find.text(OneTimeDepositStatus.closed.displayName));
         await tester.pumpAndSettle();
         await tester.tap(find.text(t.common.clear));
         await tester.pumpAndSettle();
@@ -320,6 +321,44 @@ void main() {
         await tester.tap(find.text(t.oneTimeDeposits.createDeposit));
         await tester.pumpAndSettle();
         expect(find.text('Go Target'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'OneTimeDepositFormScreen omits raw status toggle on Edit and keeps Active/Closed on Create',
+      (tester) async {
+        final source = FakeDataSource();
+        final existing = source.oneTimeDeposits.first;
+
+        // Create form omits raw status segmented control (new deposits start Active).
+        await pumpWithRouter(
+          tester,
+          child: const OneTimeDepositFormScreen(),
+          customerRepo: FakeCustomerRepository(customers: source.customers),
+          otdRepo: FakeOneTimeDepositRepository(
+            deposits: source.oneTimeDeposits,
+          ),
+        );
+        expect(
+          find.byType(AppSegmentedButtonField<OneTimeDepositStatus>),
+          findsNothing,
+        );
+
+        // Edit form omits status segmented control completely.
+        await pumpWithRouter(
+          tester,
+          child: OneTimeDepositFormScreen(depositId: existing.id),
+          customerRepo: FakeCustomerRepository(customers: source.customers),
+          otdRepo: FakeOneTimeDepositRepository(
+            deposits: source.oneTimeDeposits,
+          ),
+        );
+        expect(
+          find.byType(AppSegmentedButtonField<OneTimeDepositStatus>),
+          findsNothing,
+        );
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       },

@@ -1,3 +1,4 @@
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -9,6 +10,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.d
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The ledger brain: a pure, deterministic fold from facts to a passbook.
@@ -30,19 +32,34 @@ final class RDLedgerProjector {
 
   static const standard = RDLedgerProjector();
 
+  /// Effective evaluation date for [deposit]:
+  /// * `active` -> [asOf]
+  /// * `discontinued` -> `deposit.discontinuedAt ?? asOf`
+  /// * `closed` -> `deposit.closedAt ?? deposit.maturityDate`
+  static DateTime effectiveAsOfFor(RecurringDeposit deposit, DateTime asOf) {
+    return switch (deposit.status) {
+      RecurringDepositStatus.active => asOf.toDateOnly(),
+      RecurringDepositStatus.discontinued =>
+        (deposit.discontinuedAt ?? asOf).toDateOnly(),
+      RecurringDepositStatus.closed =>
+        (deposit.closedAt ?? deposit.maturityDate).toDateOnly(),
+    };
+  }
+
   RDLedgerProjection project(RDLedgerFacts facts, {required DateTime asOf}) {
     final deposit = facts.deposit;
-    final asOfDay = asOf.toDateOnly();
+    final effectiveAsOf = effectiveAsOfFor(deposit, asOf);
+    final frozenAt = deposit.isActive ? null : effectiveAsOf;
     final n = deposit.totalMonths;
     final baselineCount = deposit.initialPaidInstallments.clamp(0, n);
     final warnings = <String>[];
 
     if (n <= 0) {
       return RDLedgerProjection(
-        asOf: asOfDay,
+        asOf: effectiveAsOf,
         installments: const [],
         allocationsByTransaction: const {},
-        summary: RDLedgerSummary.pristine(deposit, asOfDay),
+        summary: RDLedgerSummary.pristine(deposit, effectiveAsOf),
         poReadiness: const RDPoReadiness(),
       );
     }
@@ -129,7 +146,7 @@ final class RDLedgerProjector {
     }
     for (var no = depositedThrough + 1; no <= n; no++) {
       if (no <= baselineCount) continue;
-      poFeeP[no] = feeAt(no, asOfDay);
+      poFeeP[no] = feeAt(no, effectiveAsOf);
     }
 
     // --- Customer side: sequential allocation ---------------------------------------------
@@ -225,12 +242,12 @@ final class RDLedgerProjector {
     }
 
     // Unsettled months keep accruing until the PO deposit date (where the counter fee fixes it)
-    // or asOfDay when still undeposited.
+    // or effectiveAsOf when still undeposited.
     for (var no = baselineCount + 1; no <= n; no++) {
       if (!settledAt[no]) {
         customerFeeP[no] = depositedOn[no] != null
             ? poFeeP[no]
-            : feeAt(no, asOfDay);
+            : feeAt(no, effectiveAsOf);
       }
       if (absorbedP[no] > customerFeeP[no]) absorbedP[no] = customerFeeP[no];
     }
@@ -262,6 +279,7 @@ final class RDLedgerProjector {
         customerPaidAmount: Money.toRupees(paidP[no]),
         poDepositedOn: depositedOn[no],
         poBatchId: batchOf[no],
+        frozenAt: frozenAt,
       );
       installments.add(inst);
 
@@ -275,7 +293,7 @@ final class RDLedgerProjector {
 
       final outstanding = dueOf(no) - paidP[no];
       final isDeposited = depositedOn[no] != null;
-      final isPastDue = base.dueDate.isBefore(asOfDay);
+      final isPastDue = base.dueDate.isBefore(effectiveAsOf);
       if (!settled && isDeposited) receivableP += outstanding;
       if (!settled && (isDeposited || isPastDue)) {
         owedP += outstanding;
@@ -323,7 +341,7 @@ final class RDLedgerProjector {
     final summary = RDLedgerSummary(
       rdId: deposit.id,
       factsVersion: facts.version,
-      projectedOn: asOfDay,
+      projectedOn: effectiveAsOf,
       paidThroughNo: paidThrough,
       depositedThroughNo: depositedThrough,
       nextDueNo: nextDueNo,
@@ -341,7 +359,7 @@ final class RDLedgerProjector {
     );
 
     return RDLedgerProjection(
-      asOf: asOfDay,
+      asOf: effectiveAsOf,
       installments: installments,
       allocationsByTransaction: allocations,
       summary: summary,

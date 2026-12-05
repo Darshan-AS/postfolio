@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
@@ -723,12 +724,18 @@ void main() {
 
             stub.setNextResponse(200, null);
             _expectSuccess(
-              await otdRepo.updateDepositStatus('otd-1', DepositStatus.closed),
+              await otdRepo.updateDepositStatus(
+                'otd-1',
+                OneTimeDepositStatus.closed,
+              ),
             );
             expect(stub.requests.last.path, '/rest/v1/rpc/set_deposit_status');
             expect(stub.requests.last.body, {
               'p_id': 'otd-1',
               'p_status': 'closed',
+              'p_closed_at': null,
+              'p_closure_reason': null,
+              'p_closure_notes': null,
               'p_agent_id': 'agent-b',
             });
 
@@ -752,12 +759,19 @@ void main() {
 
             stub.setNextResponse(200, null);
             _expectSuccess(
-              await rdRepo.updateDepositStatus('rd-1', DepositStatus.closed),
+              await rdRepo.updateDepositStatus(
+                'rd-1',
+                RecurringDepositStatus.closed,
+              ),
             );
             expect(stub.requests.last.path, '/rest/v1/rpc/set_deposit_status');
             expect(stub.requests.last.body, {
               'p_id': 'rd-1',
               'p_status': 'closed',
+              'p_discontinued_at': null,
+              'p_closed_at': null,
+              'p_closure_reason': null,
+              'p_closure_notes': null,
               'p_agent_id': 'agent-b',
             });
 

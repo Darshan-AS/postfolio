@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/services/projection_calculator.dart';
@@ -30,7 +35,11 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     required OneTimeSchemeType schemeType,
     @DateOnlyConverter() required DateTime startDate,
     @Default([]) List<Nominee> nominees,
-    @Default(DepositStatus.active) DepositStatus status,
+    @Default([]) List<DepositExtension> extensions,
+    @Default(OneTimeDepositStatus.active) OneTimeDepositStatus status,
+    @NullableDateOnlyConverter() DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? createdAt,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? updatedAt,
     @JsonKey(includeIfNull: false) String? migrationSource,
@@ -45,13 +54,109 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         startDate: startDate,
         termYears: termYears,
         termMonths: termMonths,
+        extensions: extensions,
       );
+
+  @override
+  bool get isExtended => extensions.isNotEmpty;
 
   @override
   double get maturityAmount => projection.maturityAmount;
 
   @override
   DateTime get maturityDate => projection.maturityDate;
+
+  @override
+  bool get isActive => status == OneTimeDepositStatus.active;
+
+  @override
+  bool get isClosed => status == OneTimeDepositStatus.closed;
+
+  @override
+  bool get isDiscontinued => false;
+
+  @override
+  String get statusDisplayName => status.displayName;
+
+  @override
+  ClosureReason suggestedClosureReason({
+    required DateTime asOf,
+    int? paidInstallments,
+  }) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    return !asOfDay.isBefore(maturityDay)
+        ? ClosureReason.matured
+        : ClosureReason.premature;
+  }
+
+  @override
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) {
+    final asOfDay = asOf.toDateOnly();
+    final maturityDay = maturityDate.toDateOnly();
+    if (!asOfDay.isBefore(maturityDay)) return null;
+    final start = startDate.toLocalDate();
+    return switch (schemeType) {
+      OneTimeSchemeType.timeDeposit =>
+        asOfDay.isBefore(start.addMonths(6).toDateTime())
+            ? PrematureClosureAdvisory.tdBeforeSixMonths
+            : null,
+      OneTimeSchemeType.monthlyIncomeScheme =>
+        asOfDay.isBefore(start.addYears(1).toDateTime())
+            ? PrematureClosureAdvisory.misBeforeOneYear
+            : null,
+      OneTimeSchemeType.kisanVikasPatra =>
+        asOfDay.isBefore(start.addMonths(30).toDateTime())
+            ? PrematureClosureAdvisory.kvpBeforeThirtyMonths
+            : null,
+      OneTimeSchemeType.nationalSavingsCertificate =>
+        PrematureClosureAdvisory.nscNotPermittedVoluntarily,
+    };
+  }
+
+  @override
+  bool get canExtend =>
+      isActive &&
+      schemeType == OneTimeSchemeType.timeDeposit &&
+      extensions.length < 2;
+
+  @override
+  DepositExtensionDefaults buildNextExtensionDefaults({
+    PostalRateService postalRateService = const PostalRateService(),
+  }) {
+    if (schemeType != OneTimeSchemeType.timeDeposit) {
+      throw ArgumentError('Deposit does not support scheme extensions: $this');
+    }
+    final maxExtensionNo = extensions.isEmpty
+        ? 0
+        : extensions.map((e) => e.extensionNo).reduce(math.max);
+    final extendedFromDate = maturityDate.toDateOnly();
+    final resolvedTerms = postalRateService.resolveOneTimeSchemeTerms(
+      schemeType: OneTimeSchemeType.timeDeposit,
+      startDate: extendedFromDate,
+      tdTenureYears: termYears,
+    );
+    return (
+      extensionNo: maxExtensionNo + 1,
+      extendedFromDate: extendedFromDate,
+      addedYears: termYears,
+      addedMonths: 0,
+      interestRate: resolvedTerms.interestRate,
+      defaultRdMode: null,
+    );
+  }
+
+  @override
+  InvestmentProjection projectWithExtension(DepositExtension draft) =>
+      ProjectionCalculator.calculateOneTimeDeposit(
+        schemeType: schemeType,
+        principalAmount: principalAmount,
+        interestRate: interestRate,
+        startDate: startDate,
+        termYears: termYears,
+        termMonths: termMonths,
+        extensions: [...extensions, draft],
+      );
 
   /// Optional term sub-label for list avatars (e.g., `5Y` for TD, `null` otherwise).
   String? get schemeTermLabel => schemeType == OneTimeSchemeType.timeDeposit
@@ -104,7 +209,11 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     int? termMonths,
     double? interestRate,
     List<Nominee> nominees = const [],
-    DepositStatus status = DepositStatus.active,
+    List<DepositExtension> extensions = const [],
+    OneTimeDepositStatus status = OneTimeDepositStatus.active,
+    DateTime? closedAt,
+    ClosureReason? closureReason,
+    String? closureNotes,
     PostalRateService postalRateService = const PostalRateService(),
   }) {
     final postalTerms = postalRateService.resolveOneTimeSchemeTerms(
@@ -176,7 +285,13 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         schemeType: schemeType,
         startDate: startDate,
         nominees: Nominee.sanitizeAll(nominees),
+        extensions: extensions,
         status: status,
+        closedAt: closedAt?.toDateOnly(),
+        closureReason: closureReason,
+        closureNotes: closureNotes?.trim().isEmpty == true
+            ? null
+            : closureNotes?.trim(),
       ),
     );
   }

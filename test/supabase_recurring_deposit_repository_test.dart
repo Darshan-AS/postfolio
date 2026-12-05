@@ -7,7 +7,7 @@ import 'package:postfolio/features/recurring_deposits/data/supabase_recurring_de
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/customers/data/supabase_customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -138,14 +138,14 @@ void main() {
       // Toggle status via atomic RPC (must preserve nominees and openingReceivable)
       final closeRes = await rdRepo.updateDepositStatus(
         rdId,
-        DepositStatus.closed,
+        RecurringDepositStatus.closed,
       );
       expect(closeRes, isA<Success<void, String>>());
       final closedDetail =
           (await rdRepo.watchRecurringDepositById(rdId).first
                   as Success<RecurringDeposit, String>)
               .value;
-      expect(closedDetail.status, DepositStatus.closed);
+      expect(closedDetail.status, RecurringDepositStatus.closed);
       expect(closedDetail.openingReceivable, 1500.0);
       expect(closedDetail.nominees.length, 1);
       expect(closedDetail.nominees.first.name, 'RD Nominee');

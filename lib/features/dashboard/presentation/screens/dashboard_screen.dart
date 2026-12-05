@@ -1,7 +1,8 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -89,7 +90,7 @@ class DashboardScreen extends HookConsumerWidget {
       ref
           .read(oneTimeListCriteriaProvider.notifier)
           .applyPreset(
-            statusFilters: const [DepositStatus.active],
+            statusFilters: const [OneTimeDepositStatus.active],
             schemeFilters: schemeFilters,
           );
       const OneTimeDepositsRoute().go(context);
@@ -98,7 +99,7 @@ class DashboardScreen extends HookConsumerWidget {
     void openRdAccounts() {
       ref
           .read(recurringListCriteriaProvider.notifier)
-          .applyPreset(statusFilters: const [DepositStatus.active]);
+          .applyPreset(statusFilters: const [RecurringDepositStatus.active]);
       ref
           .read(rDViewModeControllerProvider.notifier)
           .setMode(RDViewMode.accounts);

@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
@@ -355,7 +354,8 @@ class DetailAmountCard extends StatelessWidget {
 
 class StatusBadge extends StatelessWidget {
   final String status;
-  final DepositStatus? depositStatus;
+  final bool? isClosed;
+  final bool isDiscontinued;
   final bool compact;
   final MaturityUrgency urgency;
   final String? relativeTimeText;
@@ -363,7 +363,8 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
     required this.status,
-    this.depositStatus,
+    this.isClosed,
+    this.isDiscontinued = false,
     this.compact = false,
     this.urgency = MaturityUrgency.normal,
     this.relativeTimeText,
@@ -374,20 +375,18 @@ class StatusBadge extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final emphasized = AppTypography.emphasizedOf(context);
     final financial = AppFinancialColors.of(context);
-    final isClosed = depositStatus != null
-        ? depositStatus == DepositStatus.closed
-        : status.toLowerCase() == 'closed';
+    final closed = isClosed ?? status.toLowerCase() == 'closed';
 
     final Color bgColor;
     final Color fgColor;
 
-    if (isClosed) {
+    if (closed) {
       bgColor = colorScheme.surfaceContainerHighest;
       fgColor = colorScheme.onSurfaceVariant;
     } else if (urgency == MaturityUrgency.matured) {
       bgColor = financial.overdue.container;
       fgColor = financial.overdue.onContainer;
-    } else if (urgency == MaturityUrgency.maturingSoon) {
+    } else if (urgency == MaturityUrgency.maturingSoon || isDiscontinued) {
       bgColor = financial.warning.container;
       fgColor = financial.warning.onContainer;
     } else {
@@ -396,7 +395,8 @@ class StatusBadge extends StatelessWidget {
     }
 
     final displayText =
-        !isClosed &&
+        !closed &&
+            !isDiscontinued &&
             (urgency == MaturityUrgency.maturingSoon ||
                 urgency == MaturityUrgency.matured) &&
             relativeTimeText != null

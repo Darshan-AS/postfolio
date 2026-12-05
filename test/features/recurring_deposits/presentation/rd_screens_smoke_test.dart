@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
@@ -198,5 +199,33 @@ void main() {
         isTrue,
       );
     });
+
+    testWidgets(
+      'omits raw status segmented control on both Create and Edit forms',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 2400);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+
+        // Create form: omits status segmented control (new deposits start Active).
+        await tester.pumpWidget(app(const RecurringDepositFormScreen()));
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(AppSegmentedButtonField<RecurringDepositStatus>),
+          findsNothing,
+        );
+
+        // Edit form: omits status segmented control completely.
+        final rd = FakeDataSource().recurringDeposits.first;
+        await tester.pumpWidget(
+          app(RecurringDepositFormScreen(depositId: rd.id)),
+        );
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+        expect(
+          find.byType(AppSegmentedButtonField<RecurringDepositStatus>),
+          findsNothing,
+        );
+      },
+    );
   });
 }

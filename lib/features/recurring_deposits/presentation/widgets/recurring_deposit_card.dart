@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -16,6 +15,7 @@ import 'package:postfolio/core/models/base_deposit.dart';
 
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_actions.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 class RecurringDepositCard extends ConsumerWidget {
@@ -95,30 +95,17 @@ class RecurringDepositCard extends ConsumerWidget {
           }
         }
       },
-      onToggleStatus: () async {
-        final isActive = deposit.status == DepositStatus.active;
-        final confirmed = await AppDialogs.confirmAction(
-          context,
-          title: isActive ? t.common.closeDeposit : t.common.reopenDeposit,
-          content: isActive
-              ? t.recurringDeposits.closeDepositConfirmation
-              : t.recurringDeposits.reopenDepositConfirmation,
-          confirmText: isActive ? t.common.close : t.common.reopen,
-        );
-        if (confirmed == true && context.mounted) {
-          final newStatus = isActive
-              ? DepositStatus.closed
-              : DepositStatus.active;
-          final result = await ref
-              .read(recurringDepositsControllerProvider.notifier)
-              .toggleDepositStatus(deposit.id, newStatus);
-
-          if (result is Failure && context.mounted) {
-            AppFeedback.showError(
-              context,
-              (result as Failure).error.toString(),
-            );
-          }
+      onDiscontinue: deposit.isActive
+          ? () => showDiscontinueRecurringDepositSheet(context, ref, deposit)
+          : null,
+      onRevive: deposit.isDiscontinued
+          ? () => confirmReviveRecurringDeposit(context, ref, deposit)
+          : null,
+      onToggleStatus: () {
+        if (!deposit.isClosed) {
+          showCloseRecurringDepositSheet(context, ref, deposit);
+        } else {
+          confirmReopenRecurringDeposit(context, ref, deposit);
         }
       },
     );
@@ -140,6 +127,8 @@ class _RecurringDepositTile extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onToggleStatus,
+    this.onDiscontinue,
+    this.onRevive,
   });
 
   final Object? heroTag;
@@ -155,6 +144,8 @@ class _RecurringDepositTile extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final VoidCallback? onToggleStatus;
+  final VoidCallback? onDiscontinue;
+  final VoidCallback? onRevive;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +162,10 @@ class _RecurringDepositTile extends StatelessWidget {
       avatarForegroundColor: scheme.onSecondaryContainer,
       amount: deposit.installmentAmount,
       amountColor: scheme.secondary,
-      status: deposit.status,
+      statusLabel: deposit.statusDisplayName,
+      isActive: deposit.isActive,
+      isClosed: deposit.isClosed,
+      isDiscontinued: deposit.isDiscontinued,
       urgency: urgency,
       relativeTimeText: relativeTimeText,
       maturityDate: deposit.maturityDate,
@@ -179,6 +173,8 @@ class _RecurringDepositTile extends StatelessWidget {
       onEdit: onEdit,
       onDelete: onDelete,
       onToggleStatus: onToggleStatus,
+      onDiscontinue: onDiscontinue,
+      onRevive: onRevive,
     );
   }
 }

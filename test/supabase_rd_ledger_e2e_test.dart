@@ -5,8 +5,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/closure_reason.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/supabase_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
@@ -14,6 +18,8 @@ import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/utils/supabase_paginated_query.dart';
 import 'package:postfolio/features/customers/data/supabase_customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
+import 'package:postfolio/features/one_time_deposits/data/supabase_one_time_deposit_repository.dart';
+import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
@@ -510,7 +516,7 @@ void main() {
       expect(
         await container
             .read(recurringDepositsControllerProvider.notifier)
-            .toggleDepositStatus(rd1, DepositStatus.closed),
+            .toggleDepositStatus(rd1, RecurringDepositStatus.closed),
         isA<Success<void, String>>(),
       );
       expect(
@@ -520,7 +526,7 @@ void main() {
       expect(
         await container
             .read(recurringDepositsControllerProvider.notifier)
-            .toggleDepositStatus(rd1, DepositStatus.active),
+            .toggleDepositStatus(rd1, RecurringDepositStatus.active),
         isA<Success<void, String>>(),
       );
 
@@ -652,6 +658,392 @@ void main() {
       expect(await n.rebuildSummary(rd1), isA<Success<void, String>>());
     },
   );
+
+  group('Deposit lifecycle & extensions E2E', () {
+    late SupabaseClient lifecycleClient;
+    late String lifecycleAgentId;
+    late String lifecycleCustomerId;
+    late SupabaseRecurringDepositRepository rdRepo;
+    late SupabaseOneTimeDepositRepository otdRepo;
+
+    Future<RecurringDeposit> fetchRd(String id) async {
+      final result = await rdRepo.watchRecurringDepositById(id).first;
+      expect(
+        result,
+        isA<Success<RecurringDeposit, String>>(),
+        reason: result.toString(),
+      );
+      return (result as Success<RecurringDeposit, String>).value;
+    }
+
+    Future<OneTimeDeposit> fetchOtd(String id) async {
+      final result = await otdRepo.watchOneTimeDepositById(id).first;
+      expect(
+        result,
+        isA<Success<OneTimeDeposit, String>>(),
+        reason: result.toString(),
+      );
+      return (result as Success<OneTimeDeposit, String>).value;
+    }
+
+    setUpAll(() async {
+      lifecycleClient = SupabaseClient(
+        url,
+        anon,
+        authOptions: const AuthClientOptions(
+          authFlowType: AuthFlowType.implicit,
+        ),
+      );
+      final res = await lifecycleClient.auth.signUp(
+        email:
+            'testagent_lifecycle_e2e_${DateTime.now().millisecondsSinceEpoch}@example.com',
+        password: 'password123',
+      );
+      lifecycleAgentId = (res.user ?? lifecycleClient.auth.currentUser)!.id;
+      await lifecycleClient.from('agent_profiles').upsert({
+        'id': lifecycleAgentId,
+        'name': 'Lifecycle E2E Agent',
+      });
+
+      lifecycleCustomerId = const Uuid().v4();
+      final customer =
+          (Customer.create(
+                    id: lifecycleCustomerId,
+                    name: 'Meera Nair',
+                    phone: '9123456780',
+                  )
+                  as Success<Customer, String>)
+              .value;
+      expect(
+        await SupabaseCustomerRepository(
+          lifecycleClient,
+        ).createCustomer(customer),
+        isA<Success<void, String>>(),
+      );
+
+      rdRepo = SupabaseRecurringDepositRepository(lifecycleClient);
+      otdRepo = SupabaseOneTimeDepositRepository(lifecycleClient);
+    });
+
+    tearDownAll(() async {
+      rdRepo.dispose();
+      otdRepo.dispose();
+      await lifecycleClient
+          .from('agent_profiles')
+          .delete()
+          .eq('id', lifecycleAgentId);
+      await lifecycleClient.dispose();
+    });
+
+    test(
+      'RD lifecycle round-trip: discontinue, revive, close with metadata, and reopen',
+      () async {
+        final rdId = const Uuid().v4();
+        final rd =
+            (RecurringDeposit.create(
+                      id: rdId,
+                      serialNo: '101',
+                      accountNo: '200300401',
+                      installmentAmount: 2000,
+                      customerId: lifecycleCustomerId,
+                      schemeType: RecurringSchemeType.recurringDeposit,
+                      startDate: DateTime(2021, 4, 1),
+                      termYears: 5,
+                      termMonths: 0,
+                      interestRate: 6.7,
+                    )
+                    as Success<RecurringDeposit, String>)
+                .value;
+        expect(
+          await rdRepo.saveRecurringDeposit(rd),
+          isA<Success<void, String>>(),
+        );
+        addTearDown(() async {
+          await rdRepo.deleteRecurringDeposit(rdId);
+        });
+
+        // 1. active -> discontinued
+        final discontinuedAt = DateTime(2026, 2, 15);
+        expect(
+          await rdRepo.updateDepositStatus(
+            rdId,
+            RecurringDepositStatus.discontinued,
+            discontinuedAt: discontinuedAt,
+          ),
+          isA<Success<void, String>>(),
+        );
+        final discontinued = await fetchRd(rdId);
+        expect(discontinued.status, RecurringDepositStatus.discontinued);
+        expect(discontinued.discontinuedAt, discontinuedAt);
+        expect(discontinued.closedAt, isNull);
+        expect(discontinued.closureReason, isNull);
+        expect(discontinued.closureNotes, isNull);
+
+        // 2. discontinued -> active (revive)
+        expect(
+          await rdRepo.updateDepositStatus(rdId, RecurringDepositStatus.active),
+          isA<Success<void, String>>(),
+        );
+        final revived = await fetchRd(rdId);
+        expect(revived.status, RecurringDepositStatus.active);
+        expect(revived.discontinuedAt, isNull);
+
+        // 3. active -> closed (with metadata)
+        final closedAt = DateTime(2026, 4, 1);
+        expect(
+          await rdRepo.updateDepositStatus(
+            rdId,
+            RecurringDepositStatus.closed,
+            closedAt: closedAt,
+            closureReason: ClosureReason.matured,
+            closureNotes: 'Paid via SB credit',
+          ),
+          isA<Success<void, String>>(),
+        );
+        final closed = await fetchRd(rdId);
+        expect(closed.status, RecurringDepositStatus.closed);
+        expect(closed.closedAt, closedAt);
+        expect(closed.closureReason, ClosureReason.matured);
+        expect(closed.closureNotes, 'Paid via SB credit');
+
+        // 4. closed -> active (reopen)
+        expect(
+          await rdRepo.updateDepositStatus(rdId, RecurringDepositStatus.active),
+          isA<Success<void, String>>(),
+        );
+        final reopened = await fetchRd(rdId);
+        expect(reopened.status, RecurringDepositStatus.active);
+        expect(reopened.discontinuedAt, isNull);
+        expect(reopened.closedAt, isNull);
+        expect(reopened.closureReason, isNull);
+        expect(reopened.closureNotes, isNull);
+      },
+    );
+
+    test('OTD lifecycle round-trip: close with metadata and reopen', () async {
+      final otdId = const Uuid().v4();
+      final otd =
+          (OneTimeDeposit.create(
+                    id: otdId,
+                    accountNo: '300400501',
+                    principalAmount: 100000,
+                    customerId: lifecycleCustomerId,
+                    schemeType: OneTimeSchemeType.timeDeposit,
+                    startDate: DateTime(2021, 4, 1),
+                    termYears: 5,
+                    interestRate: 7.5,
+                  )
+                  as Success<OneTimeDeposit, String>)
+              .value;
+      expect(
+        await otdRepo.createOneTimeDeposit(otd),
+        isA<Success<void, String>>(),
+      );
+      addTearDown(() async {
+        await otdRepo.deleteOneTimeDeposit(otdId);
+      });
+
+      // 1. active -> closed (with metadata)
+      final closedAt = DateTime(2025, 10, 10);
+      expect(
+        await otdRepo.updateDepositStatus(
+          otdId,
+          OneTimeDepositStatus.closed,
+          closedAt: closedAt,
+          closureReason: ClosureReason.premature,
+          closureNotes: 'Emergency medical withdrawal',
+        ),
+        isA<Success<void, String>>(),
+      );
+      final closed = await fetchOtd(otdId);
+      expect(closed.status, OneTimeDepositStatus.closed);
+      expect(closed.closedAt, closedAt);
+      expect(closed.closureReason, ClosureReason.premature);
+      expect(closed.closureNotes, 'Emergency medical withdrawal');
+
+      // 2. closed -> active (reopen)
+      expect(
+        await otdRepo.updateDepositStatus(otdId, OneTimeDepositStatus.active),
+        isA<Success<void, String>>(),
+      );
+      final reopened = await fetchOtd(otdId);
+      expect(reopened.status, OneTimeDepositStatus.active);
+      expect(reopened.closedAt, isNull);
+      expect(reopened.closureReason, isNull);
+      expect(reopened.closureNotes, isNull);
+    });
+
+    test(
+      'Extension round-trip: RD withDeposits/withoutDeposits and TD maturity-date rate save & delete',
+      () async {
+        // --- RD extensions ---
+        final rdId = const Uuid().v4();
+        final rd =
+            (RecurringDeposit.create(
+                      id: rdId,
+                      serialNo: '102',
+                      accountNo: '200300402',
+                      installmentAmount: 3000,
+                      customerId: lifecycleCustomerId,
+                      schemeType: RecurringSchemeType.recurringDeposit,
+                      startDate: DateTime(2020, 1, 15),
+                      termYears: 5,
+                      termMonths: 0,
+                      interestRate: 6.7,
+                    )
+                    as Success<RecurringDeposit, String>)
+                .value;
+        expect(
+          await rdRepo.saveRecurringDeposit(rd),
+          isA<Success<void, String>>(),
+        );
+        addTearDown(() async {
+          await rdRepo.deleteRecurringDeposit(rdId);
+        });
+
+        final rdExt1Id = const Uuid().v4();
+        final rdExt2Id = const Uuid().v4();
+        expect(
+          await rdRepo.saveDepositExtension(
+            rdId,
+            DepositExtension(
+              id: rdExt1Id,
+              extensionNo: 1,
+              extendedFromDate: DateTime(2025, 1, 15),
+              addedYears: 5,
+              interestRate: 6.7,
+              rdMode: RDExtensionMode.withDeposits,
+              notes: 'First 5Y extension with deposits',
+            ),
+          ),
+          isA<Success<void, String>>(),
+        );
+        expect(
+          await rdRepo.saveDepositExtension(
+            rdId,
+            DepositExtension(
+              id: rdExt2Id,
+              extensionNo: 2,
+              extendedFromDate: DateTime(2030, 1, 15),
+              addedYears: 5,
+              interestRate: 6.7,
+              rdMode: RDExtensionMode.withoutDeposits,
+              notes: 'Second 5Y retention without deposits',
+            ),
+          ),
+          isA<Success<void, String>>(),
+        );
+
+        final rdWithExts = await fetchRd(rdId);
+        expect(rdWithExts.extensions, hasLength(2));
+        expect(rdWithExts.extensions[0].id, rdExt1Id);
+        expect(rdWithExts.extensions[0].extensionNo, 1);
+        expect(
+          rdWithExts.extensions[0].extendedFromDate,
+          DateTime(2025, 1, 15),
+        );
+        expect(rdWithExts.extensions[0].addedYears, 5);
+        expect(rdWithExts.extensions[0].addedMonths, 0);
+        expect(rdWithExts.extensions[0].interestRate, 6.7);
+        expect(rdWithExts.extensions[0].rdMode, RDExtensionMode.withDeposits);
+        expect(
+          rdWithExts.extensions[0].notes,
+          'First 5Y extension with deposits',
+        );
+
+        expect(rdWithExts.extensions[1].id, rdExt2Id);
+        expect(rdWithExts.extensions[1].extensionNo, 2);
+        expect(
+          rdWithExts.extensions[1].extendedFromDate,
+          DateTime(2030, 1, 15),
+        );
+        expect(rdWithExts.extensions[1].addedYears, 5);
+        expect(rdWithExts.extensions[1].addedMonths, 0);
+        expect(rdWithExts.extensions[1].interestRate, 6.7);
+        expect(
+          rdWithExts.extensions[1].rdMode,
+          RDExtensionMode.withoutDeposits,
+        );
+        expect(
+          rdWithExts.extensions[1].notes,
+          'Second 5Y retention without deposits',
+        );
+
+        expect(
+          await rdRepo.deleteDepositExtension(rdId, rdExt2Id),
+          isA<Success<void, String>>(),
+        );
+        final rdAfterFirstDelete = await fetchRd(rdId);
+        expect(rdAfterFirstDelete.extensions, hasLength(1));
+        expect(rdAfterFirstDelete.extensions.single.id, rdExt1Id);
+
+        expect(
+          await rdRepo.deleteDepositExtension(rdId, rdExt1Id),
+          isA<Success<void, String>>(),
+        );
+        final rdAfterAllDeletes = await fetchRd(rdId);
+        expect(rdAfterAllDeletes.extensions, isEmpty);
+
+        // --- TD extension ---
+        final tdId = const Uuid().v4();
+        final td =
+            (OneTimeDeposit.create(
+                      id: tdId,
+                      accountNo: '300400502',
+                      principalAmount: 50000,
+                      customerId: lifecycleCustomerId,
+                      schemeType: OneTimeSchemeType.timeDeposit,
+                      startDate: DateTime(2021, 1, 10),
+                      termYears: 5,
+                      interestRate: 6.7,
+                    )
+                    as Success<OneTimeDeposit, String>)
+                .value;
+        expect(
+          await otdRepo.createOneTimeDeposit(td),
+          isA<Success<void, String>>(),
+        );
+        addTearDown(() async {
+          await otdRepo.deleteOneTimeDeposit(tdId);
+        });
+
+        final tdExtId = const Uuid().v4();
+        expect(
+          await otdRepo.saveDepositExtension(
+            tdId,
+            DepositExtension(
+              id: tdExtId,
+              extensionNo: 1,
+              extendedFromDate: DateTime(2026, 1, 10),
+              addedYears: 5,
+              interestRate: 7.5,
+              notes: 'Extended 5Y at maturity-date TD rate',
+            ),
+          ),
+          isA<Success<void, String>>(),
+        );
+
+        final tdWithExt = await fetchOtd(tdId);
+        expect(tdWithExt.extensions, hasLength(1));
+        final loadedTdExt = tdWithExt.extensions.single;
+        expect(loadedTdExt.id, tdExtId);
+        expect(loadedTdExt.extensionNo, 1);
+        expect(loadedTdExt.extendedFromDate, DateTime(2026, 1, 10));
+        expect(loadedTdExt.addedYears, 5);
+        expect(loadedTdExt.addedMonths, 0);
+        expect(loadedTdExt.interestRate, 7.5);
+        expect(loadedTdExt.rdMode, isNull);
+        expect(loadedTdExt.notes, 'Extended 5Y at maturity-date TD rate');
+
+        expect(
+          await otdRepo.deleteDepositExtension(tdId, tdExtId),
+          isA<Success<void, String>>(),
+        );
+        final tdAfterDelete = await fetchOtd(tdId);
+        expect(tdAfterDelete.extensions, isEmpty);
+      },
+    );
+  });
 }
 
 /// Waits until [condition] holds, checking every 50 ms; fails after [timeout].

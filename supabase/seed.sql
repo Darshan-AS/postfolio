@@ -242,7 +242,11 @@ CREATE OR REPLACE FUNCTION seed.rd(
   p_rate numeric DEFAULT 6.7,
   p_opening_receivable numeric DEFAULT 0,
   p_agent uuid DEFAULT seed.agent(),
-  p_prefix text DEFAULT '02000100'
+  p_prefix text DEFAULT '02000100',
+  p_discontinued_at date DEFAULT NULL,
+  p_closed_at date DEFAULT NULL,
+  p_closure_reason text DEFAULT NULL,
+  p_closure_notes text DEFAULT NULL
 ) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO public.account_identities (id, customer_id, agent_id, account_type)
@@ -252,11 +256,13 @@ BEGIN
   );
   INSERT INTO public.recurring_deposits (
     id, status, scheme_type, account_no, serial_no, installment_amount, interest_rate,
-    term_years, term_months, start_date, initial_paid_installments, opening_receivable
+    term_years, term_months, start_date, initial_paid_installments, opening_receivable,
+    discontinued_at, closed_at, closure_reason, closure_notes
   ) VALUES (
     seed.id('rd:' || p_key), p_status, 'recurringDeposit',
     p_prefix || lpad(p_serial::text, 2, '0'), p_serial::text, p_amount, p_rate,
-    5, 0, p_start, p_baseline, p_opening_receivable
+    5, 0, p_start, p_baseline, p_opening_receivable,
+    p_discontinued_at, p_closed_at, p_closure_reason, p_closure_notes
   );
 END;
 $$;
@@ -275,17 +281,21 @@ CREATE OR REPLACE FUNCTION seed.otd(
   p_start date,
   p_status text DEFAULT 'active',
   p_agent uuid DEFAULT seed.agent(),
-  p_prefix text DEFAULT '03000200'
+  p_prefix text DEFAULT '03000200',
+  p_closed_at date DEFAULT NULL,
+  p_closure_reason text DEFAULT NULL,
+  p_closure_notes text DEFAULT NULL
 ) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO public.account_identities (id, customer_id, agent_id, account_type)
   VALUES (seed.id('otd:' || p_key), seed.id('customer:' || p_customer), p_agent, 'OTD');
   INSERT INTO public.one_time_deposits (
     id, status, scheme_type, account_no, principal_amount, interest_rate, term_years,
-    term_months, start_date
+    term_months, start_date, closed_at, closure_reason, closure_notes
   ) VALUES (
     seed.id('otd:' || p_key), p_status, p_scheme, p_prefix || lpad(p_no::text, 2, '0'),
-    p_principal, p_rate, p_years, p_months, p_start
+    p_principal, p_rate, p_years, p_months, p_start,
+    p_closed_at, p_closure_reason, p_closure_notes
   );
 END;
 $$;
@@ -600,9 +610,22 @@ SELECT seed.customer(
   'Closed her matured RD, 2-year TD, and 5-year MIS after relocating to Robinson Park Conservatory.',
   '9845012320', 'Greenhouse 4, Robinson Park, Gotham 560010', '1980-05-22', '100200320', '412398760220', 'PISPI0123T'
 );
-SELECT seed.rd('pamela', 21, 3000, seed.dt(66, 10), 60, p_status => 'closed', p_rate => 5.8);
-SELECT seed.otd('pamela-td2', 'pamela', 'timeDeposit', 15, 100000, 7.0, 2, 0, seed.dt(27, 14), 'closed');
-SELECT seed.otd('pamela-mis', 'pamela', 'monthlyIncomeScheme', 16, 300000, 6.6, 5, 0, seed.dt(64, 8), 'closed');
+SELECT seed.rd(
+  'pamela', 21, 3000, seed.dt(66, 10), 60,
+  p_status => 'closed', p_rate => 5.8,
+  p_closed_at => seed.dt(5, 15), p_closure_reason => 'matured',
+  p_closure_notes => 'Matured payout credited to Savings Bank'
+);
+SELECT seed.otd(
+  'pamela-td2', 'pamela', 'timeDeposit', 15, 100000, 7.0, 2, 0, seed.dt(27, 14),
+  p_status => 'closed', p_closed_at => seed.dt(2, 18), p_closure_reason => 'matured',
+  p_closure_notes => 'Matured TD closed at counter'
+);
+SELECT seed.otd(
+  'pamela-mis', 'pamela', 'monthlyIncomeScheme', 16, 300000, 6.6, 5, 0, seed.dt(64, 8),
+  p_status => 'closed', p_closed_at => seed.dt(3, 12), p_closure_reason => 'matured',
+  p_closure_notes => 'Matured MIS closed upon relocation'
+);
 
 -- 21. Name only: every optional KYC field empty; one 1,000 rupee KVP with no nominee.
 SELECT seed.customer(

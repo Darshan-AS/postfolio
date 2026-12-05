@@ -20,7 +20,7 @@ import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_section.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_search_criteria.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
@@ -80,10 +80,13 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     );
 
     int statusModifications = 0;
-    if (!criteria.statusFilters.contains(DepositStatus.active)) {
+    if (!criteria.statusFilters.contains(RecurringDepositStatus.active)) {
       statusModifications++;
     }
-    if (criteria.statusFilters.contains(DepositStatus.closed)) {
+    if (!criteria.statusFilters.contains(RecurringDepositStatus.discontinued)) {
+      statusModifications++;
+    }
+    if (criteria.statusFilters.contains(RecurringDepositStatus.closed)) {
       statusModifications++;
     }
 
@@ -242,9 +245,9 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                                 .read(recurringListCriteriaProvider.notifier)
                                 .toggleUrgencyFilter(urgency),
                           ),
-                          AppFilterSection<DepositStatus>(
+                          AppFilterSection<RecurringDepositStatus>(
                             title: t.filters.sections.status,
-                            options: DepositStatus.values,
+                            options: RecurringDepositStatus.values,
                             selectedOptions: criteria.statusFilters,
                             labelBuilder: (status) => status.displayName,
                             onSelected: (status) => ref

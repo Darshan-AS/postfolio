@@ -1,6 +1,7 @@
 import 'dart:collection';
 
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
@@ -235,16 +236,16 @@ CustomerDepositsSummary customerDeposits(Ref ref, String customerId) {
       const <RecurringDeposit>[];
 
   final activeOneTime =
-      otds.where((d) => d.status == DepositStatus.active).toList()
+      otds.where((d) => d.status == OneTimeDepositStatus.active).toList()
         ..sort(OneTimeDeposit.defaultCompare);
   final closedOneTime =
-      otds.where((d) => d.status == DepositStatus.closed).toList()
+      otds.where((d) => d.status == OneTimeDepositStatus.closed).toList()
         ..sort(OneTimeDeposit.defaultCompare);
   final activeRecurring =
-      rds.where((d) => d.status == DepositStatus.active).toList()
+      rds.where((d) => d.status != RecurringDepositStatus.closed).toList()
         ..sort(RecurringDeposit.defaultCompare);
   final closedRecurring =
-      rds.where((d) => d.status == DepositStatus.closed).toList()
+      rds.where((d) => d.status == RecurringDepositStatus.closed).toList()
         ..sort(RecurringDeposit.defaultCompare);
 
   return (

@@ -66,6 +66,16 @@ final class RDCustomerPaid extends RDCustomerStep {
   int get hashCode => (RDCustomerPaid).hashCode;
 }
 
+final class RDCustomerStopped extends RDCustomerStep {
+  const RDCustomerStopped();
+
+  @override
+  bool operator ==(Object other) => other is RDCustomerStopped;
+
+  @override
+  int get hashCode => (RDCustomerStopped).hashCode;
+}
+
 /// Post Office deposit step of the 2-step flipbook track (strictly binary).
 enum RDPoStep { pending, deposited }
 

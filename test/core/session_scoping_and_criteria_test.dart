@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
@@ -227,7 +228,7 @@ void main() {
         c1.read(oneTimeListCriteriaProvider.notifier)
           ..updateSortField(OTDSortField.amount)
           ..updateSortDirection(SortDirection.desc)
-          ..toggleStatusFilter(DepositStatus.closed)
+          ..toggleStatusFilter(OneTimeDepositStatus.closed)
           ..toggleUrgencyFilter(MaturityUrgency.maturingSoon)
           ..toggleSchemeFilter(OneTimeSchemeType.kisanVikasPatra)
           ..clearAll();
@@ -235,7 +236,7 @@ void main() {
         c1.read(recurringListCriteriaProvider.notifier)
           ..updateSortField(RDSortField.amount)
           ..updateSortDirection(SortDirection.desc)
-          ..toggleFilter(DepositStatus.closed)
+          ..toggleFilter(RecurringDepositStatus.closed)
           ..toggleUrgencyFilter(MaturityUrgency.matured)
           ..clearAll();
 

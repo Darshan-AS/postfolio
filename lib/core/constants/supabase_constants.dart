@@ -22,6 +22,8 @@ abstract final class SupabaseRpcs {
   static const String saveOneTimeDeposit = 'save_one_time_deposit';
   static const String saveRecurringDeposit = 'save_recurring_deposit';
   static const String setDepositStatus = 'set_deposit_status';
+  static const String saveDepositExtension = 'save_deposit_extension';
+  static const String deleteDepositExtension = 'delete_deposit_extension';
   static const String applyRdLedgerChange = 'apply_rd_ledger_change';
   static const String undoRdPoDepositBatch = 'undo_rd_po_deposit_batch';
   static const String isAdmin = 'is_admin';

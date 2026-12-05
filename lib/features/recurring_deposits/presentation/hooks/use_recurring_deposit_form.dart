@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/deposit_status.dart';
+import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -34,7 +34,7 @@ class RecurringDepositFormState {
   final ValueNotifier<RecurringSchemeType> selectedScheme;
   final ValueNotifier<int> selectedTermYears;
   final ValueNotifier<int> selectedTermMonths;
-  final ValueNotifier<DepositStatus> selectedStatus;
+  final ValueNotifier<RecurringDepositStatus> selectedStatus;
   final ValueNotifier<DateTime> startDate;
   final ValueNotifier<List<Nominee>> nominees;
   final ValueNotifier<bool> isSaving;
@@ -149,8 +149,8 @@ RecurringDepositFormState useRecurringDepositForm({
   final selectedTermMonths = useState<int>(
     deposit?.termMonths ?? initialTerms.termMonths,
   );
-  final selectedStatus = useState<DepositStatus>(
-    deposit?.status ?? DepositStatus.active,
+  final selectedStatus = useState<RecurringDepositStatus>(
+    deposit?.status ?? RecurringDepositStatus.active,
   );
   final startDate = useState<DateTime>(initialStartDate);
   final nominees = useState<List<Nominee>>(deposit?.nominees.toList() ?? []);
@@ -250,6 +250,8 @@ RecurringDepositFormState useRecurringDepositForm({
           ? cleanedAmountStr
           : amountFormatter.getUnformattedValue().toString();
 
+      final isClosed = selectedStatus.value == RecurringDepositStatus.closed;
+      final isActive = selectedStatus.value == RecurringDepositStatus.active;
       isSaving.value = true;
       final result = await ref
           .read(recurringDepositsControllerProvider.notifier)
@@ -264,6 +266,10 @@ RecurringDepositFormState useRecurringDepositForm({
             customerId: selectedCustomerId.value ?? '',
             schemeType: selectedScheme.value,
             status: selectedStatus.value,
+            discontinuedAt: isActive ? null : deposit?.discontinuedAt,
+            closedAt: isClosed ? deposit?.closedAt : null,
+            closureReason: isClosed ? deposit?.closureReason : null,
+            closureNotes: isClosed ? deposit?.closureNotes : null,
             startDate: startDate.value,
             nominees: nominees.value,
             initialPaidInstallments: initialPaidInstallmentsController.text,

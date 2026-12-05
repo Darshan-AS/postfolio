@@ -26,6 +26,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_mode
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_banner.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
@@ -69,6 +70,10 @@ class RDTransactionsSection extends HookConsumerWidget {
     );
     final ledger = t.recurringDeposits.ledger;
     final passbook = ledger.passbook;
+    final isActive = deposit.isActive;
+    final isClosed = deposit.isClosed;
+    final showLifecycleBanner = !isActive || !deposit.isCollectingMonthly;
+    final receivableAmount = projection?.summary.receivable ?? 0.0;
 
     Future<void> handleCollect() async {
       final outcome = await showRDLogPaymentSheet(
@@ -110,11 +115,14 @@ class RDTransactionsSection extends HookConsumerWidget {
           RDTransactionsTab.payments => _RDTransactionsContent(
             rdId: deposit.id,
             isBusy: isBusy,
+            readOnly: isClosed,
+            canCollect: isActive,
             onCollect: handleCollect,
           ),
           RDTransactionsTab.poDeposits => _RDPoVisitsList(
             rdId: deposit.id,
             isBusy: isBusy,
+            readOnly: !isActive,
           ),
         },
       ],
@@ -125,6 +133,14 @@ class RDTransactionsSection extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (showLifecycleBanner) ...[
+            RDLifecycleBanner(
+              deposit: deposit,
+              receivableAmount: receivableAmount,
+              isBusy: isBusy,
+            ),
+            AppSpacings.gapMd,
+          ],
           Padding(
             // Lines the title up with the text inside the tiles below it.
             padding: const EdgeInsetsDirectional.only(
@@ -138,10 +154,11 @@ class RDTransactionsSection extends HookConsumerWidget {
               runSpacing: AppDimensions.paddingSm,
               children: [
                 Text(ledger.transactionsTitle, style: emphasized.titleLarge),
-                AppButton(
-                  label: passbook.collect,
-                  onPressed: isBusy ? null : handleCollect,
-                ),
+                if (isActive)
+                  AppButton(
+                    label: passbook.collect,
+                    onPressed: isBusy ? null : handleCollect,
+                  ),
               ],
             ),
           ),
@@ -193,7 +210,18 @@ class RDTransactionsSection extends HookConsumerWidget {
             ),
           ),
         ),
-        if (isOpen) ...[AppSpacings.gapSm, history()],
+        if (isOpen) ...[
+          if (showLifecycleBanner) ...[
+            AppSpacings.gapSm,
+            RDLifecycleBanner(
+              deposit: deposit,
+              receivableAmount: receivableAmount,
+              isBusy: isBusy,
+            ),
+          ],
+          AppSpacings.gapSm,
+          history(),
+        ],
       ],
     );
   }
@@ -202,11 +230,15 @@ class RDTransactionsSection extends HookConsumerWidget {
 class _RDTransactionsContent extends ConsumerWidget {
   final String rdId;
   final bool isBusy;
+  final bool readOnly;
+  final bool canCollect;
   final VoidCallback onCollect;
 
   const _RDTransactionsContent({
     required this.rdId,
     required this.isBusy,
+    required this.readOnly,
+    required this.canCollect,
     required this.onCollect,
   });
 
@@ -225,6 +257,8 @@ class _RDTransactionsContent extends ConsumerWidget {
         transactions: value,
         allocationsByTx: allocationsByTx,
         isBusy: isBusy,
+        readOnly: readOnly,
+        canCollect: canCollect,
         onCollect: onCollect,
       ),
       AsyncLoading(:final value?) => _TransactionList(
@@ -232,6 +266,8 @@ class _RDTransactionsContent extends ConsumerWidget {
         transactions: value,
         allocationsByTx: allocationsByTx,
         isBusy: isBusy,
+        readOnly: readOnly,
+        canCollect: canCollect,
         onCollect: onCollect,
       ),
       AsyncError(:final error) => ErrorStateView(
@@ -248,6 +284,8 @@ class _TransactionList extends StatelessWidget {
   final List<RDTransaction> transactions;
   final Map<String, List<RDAllocationSlice>> allocationsByTx;
   final bool isBusy;
+  final bool readOnly;
+  final bool canCollect;
   final VoidCallback onCollect;
 
   const _TransactionList({
@@ -255,6 +293,8 @@ class _TransactionList extends StatelessWidget {
     required this.transactions,
     required this.allocationsByTx,
     required this.isBusy,
+    required this.readOnly,
+    required this.canCollect,
     required this.onCollect,
   });
 
@@ -266,9 +306,9 @@ class _TransactionList extends StatelessWidget {
       return EmptyStateView(
         icon: HugeIcons.strokeRoundedInvoice01,
         message: ledger.noPayments,
-        actionLabel: ledger.passbook.collect,
-        isPrimaryAction: true,
-        onAction: isBusy ? null : onCollect,
+        actionLabel: canCollect ? ledger.passbook.collect : null,
+        isPrimaryAction: canCollect,
+        onAction: canCollect && !isBusy ? onCollect : null,
       );
     }
 
@@ -298,6 +338,7 @@ class _TransactionList extends StatelessWidget {
               transaction: tx,
               allocations: allocationsByTx[tx.id] ?? const [],
               isBusy: isBusy,
+              readOnly: readOnly,
               position: AppGroupPosition.at(i, group.items.length),
             ),
           ],
@@ -316,6 +357,7 @@ class RDTransactionTile extends ConsumerWidget {
   final RDTransaction transaction;
   final List<RDAllocationSlice> allocations;
   final bool isBusy;
+  final bool readOnly;
 
   /// Where this receipt sits among the rows of its group.
   final AppGroupPosition position;
@@ -325,6 +367,7 @@ class RDTransactionTile extends ConsumerWidget {
     required this.rdId,
     required this.transaction,
     required this.isBusy,
+    this.readOnly = false,
     this.allocations = const [],
     this.position = AppGroupPosition.single,
   });
@@ -367,9 +410,10 @@ class RDTransactionTile extends ConsumerWidget {
     final tile = AppGroupTile(
       position: position,
       child: Padding(
-        // The overflow button ends the row, so the tile adds no trailing inset of its own.
-        padding: const EdgeInsetsDirectional.only(
+        // The overflow button ends the row when editable; read-only tiles keep symmetric inset.
+        padding: EdgeInsetsDirectional.only(
           start: AppDimensions.paddingLg,
+          end: readOnly ? AppDimensions.paddingLg : AppDimensions.paddingNone,
           top: AppDimensions.paddingMd,
           bottom: AppDimensions.paddingMd,
         ),
@@ -450,56 +494,61 @@ class RDTransactionTile extends ConsumerWidget {
                 ],
               ),
             ),
-            AppMenu(
-              entries: [
-                AppMenuEntry(
-                  label: ledger.actions.editPayment,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedEdit02,
-                    size: AppDimensions.iconSm,
+            if (!readOnly)
+              AppMenu(
+                entries: [
+                  AppMenuEntry(
+                    label: ledger.actions.editPayment,
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedEdit02,
+                      size: AppDimensions.iconSm,
+                    ),
+                    onPressed: () => showRDEditPaymentSheet(
+                      context,
+                      rdId: rdId,
+                      transaction: tx,
+                    ),
                   ),
-                  onPressed: () => showRDEditPaymentSheet(
-                    context,
-                    rdId: rdId,
-                    transaction: tx,
+                  AppMenuEntry(
+                    label: ledger.actions.deletePayment,
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedDelete02,
+                      size: AppDimensions.iconSm,
+                    ),
+                    isDestructive: true,
+                    onPressed: () => _confirmAndDelete(context, ref),
                   ),
-                ),
-                AppMenuEntry(
-                  label: ledger.actions.deletePayment,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedDelete02,
-                    size: AppDimensions.iconSm,
-                  ),
-                  isDestructive: true,
-                  onPressed: () => _confirmAndDelete(context, ref),
-                ),
-              ],
-              anchorBuilder: (context, open) => IconButton(
-                padding: EdgeInsets.zero,
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(
-                    AppDimensions.minTapTarget,
-                    AppDimensions.minTapTarget,
-                  ),
-                  maximumSize: const Size(
-                    AppDimensions.minTapTarget,
-                    AppDimensions.minTapTarget,
-                  ),
+                ],
+                anchorBuilder: (context, open) => IconButton(
                   padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(
+                      AppDimensions.minTapTarget,
+                      AppDimensions.minTapTarget,
+                    ),
+                    maximumSize: const Size(
+                      AppDimensions.minTapTarget,
+                      AppDimensions.minTapTarget,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedMoreVertical,
+                    size: AppDimensions.iconMd,
+                  ),
+                  tooltip: t.common.moreOptions,
+                  onPressed: isBusy ? null : open,
                 ),
-                icon: const AppIcon(
-                  HugeIcons.strokeRoundedMoreVertical,
-                  size: AppDimensions.iconMd,
-                ),
-                tooltip: t.common.moreOptions,
-                onPressed: isBusy ? null : open,
               ),
-            ),
           ],
         ),
       ),
     );
+
+    if (readOnly) {
+      return tile;
+    }
 
     // Clipped to the tile's slot, so a swiped receipt slides out of its own row and never
     // across the page margin.
@@ -578,8 +627,13 @@ class _AllocationChip extends StatelessWidget {
 class _RDPoVisitsList extends ConsumerWidget {
   final String rdId;
   final bool isBusy;
+  final bool readOnly;
 
-  const _RDPoVisitsList({required this.rdId, required this.isBusy});
+  const _RDPoVisitsList({
+    required this.rdId,
+    required this.isBusy,
+    required this.readOnly,
+  });
 
   Future<void> _undoLatest(
     BuildContext context,
@@ -703,7 +757,7 @@ class _RDPoVisitsList extends ConsumerWidget {
                     // The undo button brings its own trailing inset.
                     padding: EdgeInsetsDirectional.only(
                       start: AppDimensions.paddingLg,
-                      end: entry.isLatest && !stacked
+                      end: !readOnly && entry.isLatest && !stacked
                           ? AppDimensions.paddingSm
                           : AppDimensions.paddingLg,
                       top: AppDimensions.paddingMd,
@@ -762,14 +816,14 @@ class _RDPoVisitsList extends ConsumerWidget {
                                   ],
                                 ),
                               ],
-                              if (entry.isLatest && stacked) ...[
+                              if (!readOnly && entry.isLatest && stacked) ...[
                                 AppSpacings.gapXs,
                                 undo(visit),
                               ],
                             ],
                           ),
                         ),
-                        if (entry.isLatest && !stacked) ...[
+                        if (!readOnly && entry.isLatest && !stacked) ...[
                           AppSpacings.gapSm,
                           undo(visit),
                         ],
