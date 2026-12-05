@@ -2,6 +2,13 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🚀 Production Release `v3.2.0+26` (Play Store + Firebase Web Hosting — 2026-12-05)
+*Prepared via `release-manager` skill on branch `chore/release-3.2.0`; log: `.agents/session_logs/2026-12-05_session_1.md`. Includes 2 additive Supabase migrations (`20261204000000_deposit_lifecycle.sql`, `20261204010000_deposit_extensions.sql`).*
+- [x] **Version Bump, Changelogs & Local Builds (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.1.0+25` -> `3.2.0+26`, verified `tool/export_play_whatsnew.dart` (`449/500` chars), `dart format` (`400` files), `dart analyze --fatal-infos` (`0` issues), **710/710** fast tests, local signed prod `.aab`, and `flutter build web --wasm`.
+- [ ] **Merge Release PR & Clear CI Promotion Gate**: Merge `chore/release-3.2.0` to `main` (`--merge`) and wait for `CI Quality & Database Contract Gate` to pass on `main`.
+- [ ] **Backup + Hosted `supabase db push` (Before Tagging)**: Capture hosted Supabase `pg_dump` backup and apply `20261204000000_deposit_lifecycle.sql` + `20261204010000_deposit_extensions.sql` (pending owner approval).
+- [ ] **Tag `v3.2.0+26` & Device Smoke Test**: Push tag `v3.2.0+26` (Play Store + GitHub Release + Firebase Hosting) and smoke-test release build on device.
+
 ## 🔄 Deposit Lifecycle & Scheme Extensions (2026-12-04)
 *Phase 1 (`feat/deposit-lifecycle-phase-1`, `2026-12-04_session_1.md`) and Phase 2 (`feat/deposit-extensions-phase-2`, `2026-12-04_session_2.md`) implemented & verified.*
 - [x] **Phase 1 — Deposit Lifecycle, Discontinuation & Safe Closure (`f7e8620`, `6db2ee7`, `32ed17f`, `f029508`)**:
