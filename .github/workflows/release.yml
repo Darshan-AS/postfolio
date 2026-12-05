@@ -377,7 +377,10 @@ jobs:
     name: Publish to Google Play
     needs: [preflight, build-android]
     if: >-
-      needs.preflight.outputs.should_publish_live == 'true'
+      always()
+      && needs.preflight.result == 'success'
+      && needs.build-android.result == 'success'
+      && needs.preflight.outputs.should_publish_live == 'true'
       && needs.build-android.outputs.has_upload_keystore == 'true'
       && needs.build-android.outputs.has_play_credentials == 'true'
     environment: production
@@ -411,7 +414,11 @@ jobs:
   publish-github-release:
     name: Publish GitHub Release
     needs: [preflight, build-android]
-    if: needs.preflight.outputs.is_tag == 'true'
+    if: >-
+      always()
+      && needs.preflight.result == 'success'
+      && needs.build-android.result == 'success'
+      && needs.preflight.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -444,7 +451,12 @@ jobs:
   publish-web:
     name: Deploy Web to Firebase Hosting & Smoke Check
     needs: [preflight, build-web]
-    if: needs.preflight.outputs.should_publish_live == 'true' && vars.SKIP_WEB_DEPLOY != 'true'
+    if: >-
+      always()
+      && needs.preflight.result == 'success'
+      && needs.build-web.result == 'success'
+      && needs.preflight.outputs.should_publish_live == 'true'
+      && vars.SKIP_WEB_DEPLOY != 'true'
     environment:
       name: production
       url: https://postfolio.darshanas.dev
@@ -487,7 +499,12 @@ jobs:
   sync-store-listing:
     name: Sync Play Store Listing (When Store Assets Changed)
     needs: [preflight, publish-play]
-    if: needs.preflight.outputs.should_publish_live == 'true' && needs.preflight.outputs.store_assets_changed == 'true'
+    if: >-
+      always()
+      && needs.preflight.result == 'success'
+      && needs.publish-play.result == 'success'
+      && needs.preflight.outputs.should_publish_live == 'true'
+      && needs.preflight.outputs.store_assets_changed == 'true'
     uses: ./.github/workflows/sync-store-listing.yml
     with:
       locale: en-US

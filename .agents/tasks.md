@@ -2,11 +2,11 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
-## 🚀 Production Release `v3.2.1+27` (Play Store + Firebase Web Hosting — 2026-12-05)
-*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-05_session_3.md`. Zero Supabase migrations required since `v3.2.0+26`.*
-- [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.2.0+26` -> `3.2.1+27` covering Android Google Play In-App Updates, root banner predictive-back `Stack` fix, and CI/backup hardening.
-- [ ] **Local Builds, CI Gate & Tag `v3.2.1+27`**: Verify local signed prod `.aab` + Wasm build, push to `main`, clear `CI Quality & Database Contract Gate`, and push tag `v3.2.1+27` (`App Release Pipeline`: Google Play, GitHub Release, Firebase Web Hosting).
-- [ ] **Device Smoke Test**: Install and smoke-test the `v3.2.1+27` production build on device.
+## 🚀 Production Release `v3.2.1+28` (Play Store + Firebase Web Hosting — 2026-12-05)
+*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-05_session_3.md`. Zero Supabase migrations required since `v3.2.0+26`. (Tag `v3.2.1+27` skipped publish jobs due to GitHub Actions implicit `success()` over skipped `migrate-production-db`; fixed in `release.yml` and re-tagged as `v3.2.1+28`.)*
+- [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.2.0+26` -> `3.2.1+28` covering Android Google Play In-App Updates, root banner predictive-back `Stack` fix, and CI/backup hardening.
+- [ ] **Local Builds, CI Gate & Tag `v3.2.1+28`**: Push to `main`, clear `CI Quality & Database Contract Gate`, and push tag `v3.2.1+28` (`App Release Pipeline`: Google Play, GitHub Release, Firebase Web Hosting).
+- [ ] **Device Smoke Test**: Install and smoke-test the `v3.2.1+28` production build on device.
 
 ## 🚀 Production Release `v3.2.0+26` (Play Store + Firebase Web Hosting — 2026-12-05)
 *Published via `release-manager` skill; log: `.agents/session_logs/2026-12-05_session_1.md`. Applied 2 additive Supabase migrations (`20261204000000_deposit_lifecycle.sql`, `20261204010000_deposit_extensions.sql`).*
