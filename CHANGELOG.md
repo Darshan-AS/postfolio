@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.1+27] - 2026-12-05
+
+Google Play In-App Updates on Android, smoother predictive-back transitions under root banners, and hardened CI/CD release & nightly backup workflows.
+
+### Added
+- **Android Google Play In-App Updates (`features/app_update/`)**:
+  - Added `in_app_update: ^5.0.0` behind a pure DDD policy (`PlayUpdateSnapshot` + `decidePlayUpdate`), `GooglePlayAppUpdateService` (restricted to non-debug, non-staging Android builds with silent error fallback), and `keepAlive` `AppUpdateController` with 24-hour flexible prompt cooldown, priority `>= 4` immediate updates, and immediate `onHide → onShow` foreground resume checks.
+  - Added compact, dismissible M3E `AppUpdateBanner` floating cleanly above `AppNavigationBar` with **Restart** and **Close** actions and `2.0x` large-text layout adaptation.
+- **CI/CD & Backup Hardening**:
+  - Redesigned `.github/workflows/backup.yml` (compressed `pg_dump -Fc`, TOC verification, GFS Google Drive retention) and `.github/workflows/release.yml` (parallel Android/Web builds, approval-gated `production-db` migrations, SLSA build provenance attestations, auto store-listing sync, and Firebase Web smoke checks).
+  - Pinned all GitHub Actions to 40-char commit SHAs and added grouped monthly Dependabot updates.
+
+### Fixed
+- **Root Banner Predictive-Back Corners (`lib/main.dart`)**: Refactored `_AppBannerFrame` from a shrinking `Column` into a full-screen `Stack` with dynamic `MediaQuery.padding.top` injection so Android predictive-back transitions align with the physical display bezel instead of curving below `ActingAsBanner`, `DemoBanner`, or `LocalBackendBanner`.
+
+### Notes
+- Zero Supabase migrations required since `v3.2.0+26`.
+
 ## [3.2.0+26] - 2026-12-05
 
 Guided deposit lifecycle & safe closure (Discontinued RDs, closure reasons/dates/notes, live receivable & cash-in-hand warnings), India Post scheme extensions (RD +5Y with/without deposits & TD +tenure with segmented-rate projections), stricter DDD & form invariants, and detail motion consistency.

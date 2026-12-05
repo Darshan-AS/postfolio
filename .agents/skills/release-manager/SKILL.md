@@ -22,8 +22,8 @@ Analyze commits and update versioning to ensure consistency.
 - **Step 2**: List all commits since that tag using `git log <last_tag>..HEAD --oneline`.
 - **Step 3**: Analyze commit messages to determine the release type:
     - **Major**: Breaking changes or significant architectural shifts.
-    - **Minor**: New features (look for `Feat:` or `Add:`).
-    - **Patch**: Bug fixes, UI tweaks, or refactoring (look for `Fix:`, `UI:`, `Refactor:`, `Chore:`).
+    - **Minor (`X.Y.0`)**: User-facing product or domain features (e.g. new schemes, lifecycle flows, redesigned screens).
+    - **Patch (`X.Y.Z`)**: Bug fixes, UI tweaks, refactoring, and platform/infra plumbing (e.g. in-app updates, telemetry, CI/backup hardening) even if committed as `Feat(...)`.
 - **Step 4**: Open `pubspec.yaml` and increment the **version** (X.Y.Z) and **build number** (+N) accordingly, and update `lib/core/constants/app_info.dart` (`version` & `buildNumber`) to stay in sync (`app_info_version_test.dart` enforces this in CI).
 - **Step 5**: Draft new technical entries in `CHANGELOG.md` summarizing the analyzed commits (feeds GitHub Releases), and prepend a concise plain-text user-facing entry to `lib/features/whats_new/data/changelog_entries.dart` (single source of truth for **both** the in-app "What's New" sheet and Google Play Store's `whatsnew/whatsnew-en-US` exported by `tool/export_play_whatsnew.dart` in `release.yml`; unit tests enforce `latest.version == AppInfo.version` and `<= 500` chars with no Markdown).
 - **Step 6**: Recommend a tag following the `v<version>+<build>` format (e.g., `v1.3.3+13`).
@@ -43,7 +43,7 @@ Before building, ensure the codebase is healthy.
 - **Distribution**: Signed `.aab` + R8 `mapping.txt` + exported `whatsnew/whatsnew-en-US` are automatically uploaded to **Google Play Store** (`PLAY_STORE_TRACK` variable, defaulting to `alpha` closed testing), and split APKs are published to **GitHub Releases**.
 - **Web**: Deployed to **Firebase Hosting** unless repository variable `SKIP_WEB_DEPLOY=true` is set.
 - **Play Store Listing Sync (Separate & Sequential)**: Keep `.github/workflows/sync-store-listing.yml` separate from `release.yml`. Run it manually **only after** `release.yml` finishes (never concurrently, to avoid Play Developer API edit collisions) and only when store descriptions or screenshots changed. If Play Console review is already pending, re-run with `changes_not_sent_for_review=true` to save as a draft.
-- **Finalize**: The release entry already exists from Step 7 of "Prepare Release". After the tag run (and optional store listing sync), only tick the open items and note anything that went differently (a failed run, a moved tag). That docs-only follow-up may be pushed directly to `main` with `[skip ci]`.
+- **Finalize**: Do **not** create a post-tag docs-only commit just to tick off boxes after a successful release — the release record already lives in the release commit from Step 7. Only update `.agents/` in a follow-up commit if a release run failed or the user explicitly asks.
 
 ## Resources
 - [Release Checklist](./references/release-checklist.md): Comprehensive manual checks.

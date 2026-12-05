@@ -8,6 +8,15 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.2.1',
+    title: 'In-App Updates & Smoother Back Transitions',
+    date: 'Dec 2026',
+    highlights: [
+      'Automatic Google Play in-app update prompts on Android with background downloads and a one-tap Restart banner.',
+      'Smoother Android predictive-back animations when top mode banners are active.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.2.0',
     title: 'Safe Closure, Discontinued RDs & Extensions',
     date: 'Dec 2026',
