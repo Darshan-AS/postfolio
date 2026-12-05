@@ -8,6 +8,17 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.2.0',
+    title: 'Safe Closure, Discontinued RDs & Extensions',
+    date: 'Dec 2026',
+    highlights: [
+      'Guided Close Account sheet with reasons, closure date, lock-in advisories, and live RD receivable or cash-in-hand warnings.',
+      'Track discontinued RDs for 5-year maturity payout without cluttering the Monthly Hub, with one-tap Revive.',
+      'Extend active RDs by 5 years (with or without monthly deposits) and Time Deposits at maturity-date rates with live previews.',
+      'Read-only closed passbooks, smoother Hero transitions, and cleaner Create/Edit forms.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.1.0',
     title: 'Dashboard Command Center & Polish',
     date: 'Nov 2026',

@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0+26] - 2026-12-05
+
+Guided deposit lifecycle & safe closure (Discontinued RDs, closure reasons/dates/notes, live receivable & cash-in-hand warnings), India Post scheme extensions (RD +5Y with/without deposits & TD +tenure with segmented-rate projections), stricter DDD & form invariants, and detail motion consistency.
+
+### Added
+- **Deposit Lifecycle, Discontinuation & Safe Closure**:
+  - Split `DepositStatus` into compile-time-safe `RecurringDepositStatus` (`active | discontinued | closed`), `OneTimeDepositStatus` (`active | closed`), and `ClosureReason` (`matured | premature | handedOff`) with `discontinued_at`, `closed_at`, `closure_reason`, and `closure_notes` columns (`20261204000000_deposit_lifecycle.sql`).
+  - Added shared `CloseDepositSheet` with smart default reasons, editable closure dates, optional notes, statutory lock-in advisories (RD < 3Y, TD < 6m, MIS < 1Y, KVP < 2.5Y, NSC voluntary), and live RD receivable / cash-in-hand warnings with inline **`Settle ₹X now`** and **`Close anyway`** flows.
+  - Added **Discontinue RD** & **Revive RD** flows: discontinued RDs leave the Monthly Hub and Active RD Monthly Book, freeze ledger default-fee accrual at `discontinuedAt`, and stay visible in the RD list (default `[active, discontinued]` via `rd_status_filters_v2`) and Customer Detail open section with live 5-year maturity tracking.
+  - Added read-only Passbook & Transactions banners/guards on closed and discontinued RDs (while allowing receivable settlement on discontinued RDs) and a **Lifecycle** metadata section on Detail Info tabs.
+- **Scheme Extensions (RD +5Y & TD +Tenure)**:
+  - Added `public.deposit_extensions` table, RLS, `LATERAL` `extensions` JSONB view aggregation, and `save_deposit_extension` / `delete_deposit_extension` RPCs (`20261204010000_deposit_extensions.sql`).
+  - Added `DepositExtension` (with validated `DepositExtension.create`) & `RDExtensionMode` (`withDeposits | withoutDeposits`), order-invariant multi-segment compounding in `ProjectionCalculator` (RD original opening rate + `withoutDeposits` lump-sum continuation; TD maturity-date rate per segment), 120-month RD passbook support, `isCollectingMonthly` Monthly Hub & Dashboard gating, and India Post statutory caps (RD 1×, TD 2×).
+  - Added `ExtendDepositSheet` with live polymorphic maturity/payout preview, `DepositExtensionsSection` timeline with latest-only `Remove` (gated on `deposit.isActive` + fail-closed ledger guard against deleting `withDeposits` extensions with installments #61+ paid/deposited), and automatic single-RD `rd_ledger_summary` refresh.
+- **Architecture & Developer Experience**:
+  - Added `core → features` static import guard (`test/core/architecture_invariants_test.dart`), live local Supabase E2E tests for lifecycle & extensions (`test/supabase_rd_ledger_e2e_test.dart`), and cross-platform `tool/ensure_local_stack.sh` local Supabase + ADB bootstrap script.
+
+### Changed
+- **Create & Edit Deposit Forms**: Removed raw status segmented controls from RD and OTD Create/Edit forms so every new deposit starts `Active` and all lifecycle transitions go exclusively through the guided `Close / Discontinue / Revive / Reopen` sheets.
+- **Shared Sheet Chrome**: Extracted `AppSheetHeader`, removed `hostContext` retention across modal boundaries, and added cold-cache `AsyncLoading` guards on both Close & Discontinue sheets.
+
+### Fixed
+- **Detail Motion Consistency**: Unified Hero-first detail entrances across RD, OTD, Customer, and Profile screens (`AppMotion.slideDistance = 16.0`), eliminated competing Hero stagger jumps, and animated Customer Detail's `Closed (N)` disclosure with `AnimatedSize`.
+- **Ledger Accuracy on Closed/Discontinued RDs**: Frozen `RDLedgerProjector` evaluation at `discontinuedAt` / `closedAt` (with `maturityDate` fallback for legacy closed rows) so stopped accounts no longer accrue overdue fees indefinitely.
+
+### Notes
+- **Hosted Supabase Migrations Required Before Tagging**: Apply `20261204000000_deposit_lifecycle.sql` and `20261204010000_deposit_extensions.sql` via `supabase db push` (after backing up production) **before** pushing tag `v3.2.0+26`. Both migrations are purely additive (zero data modifications) and backward-compatible with `v3.1.0+25` clients until an RD is marked `discontinued`.
+
 ## [3.1.0+25] - 2026-11-30
 
 Redesigned Material 3 Expressive Dashboard Command Center, startup & lifecycle resilience, live KYC/phone input formatters, spring-physics sheets & deduplicated snacks, Flutter Web boot/SEO/transition polish, in-app What's New & unified Play Store release notes, and static architecture guardrails.
