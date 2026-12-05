@@ -3,7 +3,7 @@ name: App Release Pipeline
 on:
   push:
     tags:
-      - 'v*' # Triggers when you push a tag like v2.4.0+23
+      - 'v*' # Triggers when you push a tag like v3.2.0+26
   workflow_dispatch:
     inputs:
       deploy_live:
@@ -23,18 +23,25 @@ on:
           - beta
           - production
 
-# REQUIRED: Give the GITHUB_TOKEN write access to create releases on tag pushes.
-# `actions: read` lets the promotion gate query this commit's CI run; a top-level
-# block zeroes every scope it omits, so it must be listed explicitly.
+# Least-privilege default: only jobs that need elevated scopes declare them explicitly.
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 jobs:
-  build-and-release:
-    name: Build, Release, and Distribute
+  preflight:
+    name: Preflight (CI Promotion Gate & Tag Parity)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.parity.outputs.version }}
+      is_tag: ${{ steps.parity.outputs.is_tag }}
+      should_publish_live: ${{ steps.parity.outputs.should_publish_live }}
+      migrations_changed: ${{ steps.parity.outputs.migrations_changed }}
+      store_assets_changed: ${{ steps.parity.outputs.store_assets_changed }}
+      prev_tag: ${{ steps.parity.outputs.prev_tag }}
 
     steps:
       # Promotion model: a release ships an already-validated commit rather than re-testing
@@ -47,10 +54,6 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # branch=main (head branch) excludes pull_request runs, which record the PR source
-          # branch as head_branch while testing a synthetic merge commit — head_sha alone
-          # would let an unmerged branch commit pass. It still matches both push and manual
-          # (workflow_dispatch) CI runs on main, so a re-run can satisfy the gate on demand.
           runs="$(gh api \
             "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${SHA}&branch=main&status=success" \
             --jq '.total_count')"
@@ -61,16 +64,179 @@ jobs:
           echo "Found ${runs} successful CI run(s) for ${SHA} — promoting."
 
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify Tag-to-Version Parity (pubspec.yaml & AppInfo)
+        id: parity
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF: ${{ github.ref }}
+          DEPLOY_LIVE: ${{ inputs.deploy_live }}
+        run: |
+          set -euo pipefail
+          PUBSPEC_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '[:space:]')"
+          APPINFO_VERSION="$(sed -n "s/.*static const String version = '\([^']*\)'.*/\1/p" lib/core/constants/app_info.dart | head -n 1)"
+          APPINFO_BUILD="$(sed -n "s/.*static const String buildNumber = '\([^']*\)'.*/\1/p" lib/core/constants/app_info.dart | head -n 1)"
+          APPINFO_FULL="${APPINFO_VERSION}+${APPINFO_BUILD}"
+
+          if [ -z "$PUBSPEC_VERSION" ] || [ -z "$APPINFO_VERSION" ] || [ -z "$APPINFO_BUILD" ]; then
+            echo "::error::Could not parse version from pubspec.yaml ('${PUBSPEC_VERSION}') or AppInfo ('${APPINFO_FULL}')."
+            exit 1
+          fi
+
+          if [ "$PUBSPEC_VERSION" != "$APPINFO_FULL" ]; then
+            echo "::error::Version mismatch: pubspec.yaml has '${PUBSPEC_VERSION}' but AppInfo.fullVersion is '${APPINFO_FULL}'."
+            exit 1
+          fi
+
+          IS_TAG="false"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            IS_TAG="true"
+            EXPECTED_TAG="v${PUBSPEC_VERSION}"
+            if [ "$GITHUB_REF_NAME" != "$EXPECTED_TAG" ]; then
+              echo "::error::Tag '${GITHUB_REF_NAME}' does not match pubspec.yaml version '${EXPECTED_TAG}'."
+              exit 1
+            fi
+          fi
+
+          SHOULD_PUBLISH_LIVE="false"
+          if [ "$IS_TAG" = "true" ] || [ "$DEPLOY_LIVE" = "true" ]; then
+            SHOULD_PUBLISH_LIVE="true"
+          fi
+
+          # Detect whether supabase/migrations/ or Play Store assets changed since the previous v* tag.
+          PREV_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -Fxv "${GITHUB_REF_NAME}" | head -n 1 || true)"
+          MIGRATIONS_CHANGED="false"
+          STORE_ASSETS_CHANGED="false"
+          if [ -n "$PREV_TAG" ]; then
+            CHANGED_MIGRATIONS="$(git diff --name-only "${PREV_TAG}..HEAD" -- supabase/migrations/ || true)"
+            if [ -n "$CHANGED_MIGRATIONS" ]; then
+              MIGRATIONS_CHANGED="true"
+              echo "Detected Supabase migrations changed since ${PREV_TAG}:"
+              printf '%s\n' "$CHANGED_MIGRATIONS"
+            fi
+            CHANGED_STORE="$(git diff --name-only "${PREV_TAG}..HEAD" -- docs/store_assets/ android/fastlane/metadata/ || true)"
+            if [ -n "$CHANGED_STORE" ]; then
+              STORE_ASSETS_CHANGED="true"
+              echo "Detected Play Store metadata/assets changed since ${PREV_TAG}:"
+              printf '%s\n' "$CHANGED_STORE"
+            fi
+          fi
+
+          echo "Verified version parity: ${PUBSPEC_VERSION} (is_tag=${IS_TAG}, should_publish_live=${SHOULD_PUBLISH_LIVE}, migrations_changed=${MIGRATIONS_CHANGED}, store_assets_changed=${STORE_ASSETS_CHANGED}, prev_tag=${PREV_TAG:-none})."
+          {
+            echo "version=${PUBSPEC_VERSION}"
+            echo "is_tag=${IS_TAG}"
+            echo "should_publish_live=${SHOULD_PUBLISH_LIVE}"
+            echo "migrations_changed=${MIGRATIONS_CHANGED}"
+            echo "store_assets_changed=${STORE_ASSETS_CHANGED}"
+            echo "prev_tag=${PREV_TAG}"
+          } >> "$GITHUB_OUTPUT"
+
+  pre-migration-backup:
+    name: Pre-Migration Database Backup
+    needs: preflight
+    if: needs.preflight.outputs.should_publish_live == 'true' && needs.preflight.outputs.migrations_changed == 'true'
+    uses: ./.github/workflows/backup.yml
+    with:
+      label: pre_${{ github.ref_name }}
+    secrets: inherit
+
+  migration-dry-run:
+    name: Preview Production DB Migrations (Dry Run)
+    needs: preflight
+    if: needs.preflight.outputs.should_publish_live == 'true' && needs.preflight.outputs.migrations_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: v2.117.0
+
+      - name: Dry-Run Pending Migrations
+        env:
+          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_SESSION_URL" ]; then
+            echo "::error::Missing SUPABASE_DB_SESSION_URL secret required for production DB migrations."
+            exit 1
+          fi
+          DRY_RUN_OUT="$(supabase db push --db-url "$SUPABASE_DB_SESSION_URL" --dry-run 2>&1)"
+          printf '%s\n' "$DRY_RUN_OUT"
+          {
+            echo "### Pending Production DB Migrations (\`--dry-run\`)"
+            echo ""
+            echo '```text'
+            printf '%s\n' "$DRY_RUN_OUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  migrate-production-db:
+    name: Apply Production DB Migrations (Approval Gate)
+    needs: [preflight, pre-migration-backup, migration-dry-run]
+    if: needs.preflight.outputs.should_publish_live == 'true' && needs.preflight.outputs.migrations_changed == 'true'
+    environment: production-db
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: v2.117.0
+
+      - name: Apply Pending Migrations to Hosted Production
+        env:
+          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
+        run: |
+          set -euo pipefail
+          supabase db push --db-url "$SUPABASE_DB_SESSION_URL" --yes
+
+  build-android:
+    name: Build Android (.aab & Split APKs)
+    needs: [preflight, migrate-production-db]
+    if: >-
+      always()
+      && needs.preflight.result == 'success'
+      && (needs.migrate-production-db.result == 'success' || needs.migrate-production-db.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      has_upload_keystore: ${{ steps.signing.outputs.has_upload_keystore }}
+      has_play_credentials: ${{ steps.signing.outputs.has_play_credentials }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up Flutter & Dependencies
         uses: ./.github/actions/setup-flutter
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'zulu'
           java-version: '17'
+
+      - name: Set up Gradle Cache
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Generate Environment File
         env:
@@ -118,9 +284,12 @@ jobs:
       - name: Build Android App Bundle (for Google Play)
         run: flutter build appbundle --flavor prod --release
 
+      - name: Export Play Store What's New
+        run: dart run tool/export_play_whatsnew.dart whatsnew/whatsnew-en-US
+
       - name: Upload Signed App Bundle Artifact
         if: steps.signing.outputs.has_upload_keystore == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postfolio-prod-aab
           path: |
@@ -128,53 +297,172 @@ jobs:
             build/app/outputs/mapping/prodRelease/mapping.txt
           retention-days: 14
 
+      - name: Upload Play Store What's New Artifact
+        if: steps.signing.outputs.has_upload_keystore == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postfolio-play-whatsnew
+          path: whatsnew/whatsnew-en-US
+          retention-days: 1
+
       - name: Build Split APKs (for GitHub Release)
         run: flutter build apk --flavor prod --split-per-abi --release
 
+      - name: Upload Split APKs Artifact
+        if: needs.preflight.outputs.is_tag == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postfolio-split-apks
+          path: build/app/outputs/flutter-apk/app-*.apk
+          retention-days: 1
+
+      - name: Attest Build Provenance (SLSA)
+        if: needs.preflight.outputs.is_tag == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/app/outputs/bundle/prodRelease/app-prod-release.aab
+            build/app/outputs/flutter-apk/app-*.apk
+
+  build-web:
+    name: Build Web (Wasm + JS Fallback)
+    needs: [preflight, migrate-production-db]
+    if: >-
+      always()
+      && needs.preflight.result == 'success'
+      && (needs.migrate-production-db.result == 'success' || needs.migrate-production-db.result == 'skipped')
+      && vars.SKIP_WEB_DEPLOY != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter & Dependencies
+        uses: ./.github/actions/setup-flutter
+
+      - name: Generate Environment File
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          cat <<EOF > .env
+          SUPABASE_URL=$SUPABASE_URL
+          SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
+          GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID
+          GOOGLE_IOS_CLIENT_ID=$GOOGLE_IOS_CLIENT_ID
+          EOF
+
+      - name: Run Code Generation
+        run: |
+          dart run slang
+          dart run build_runner build
+
       - name: Build Web Release (Wasm + JS Fallback)
-        if: vars.SKIP_WEB_DEPLOY != 'true'
         run: flutter build web --wasm
 
-      - name: Extract Release Notes
-        id: release_notes
-        uses: ffurrer2/extract-release-notes@v2
+      - name: Upload Web Bundle Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postfolio-web-bundle
+          path: build/web
+          retention-days: 1
 
-      - name: Write Release Notes to File
-        env:
-          CHANGELOG: ${{ steps.release_notes.outputs.release_notes }}
-        run: |
-          printf '%s\n' "$CHANGELOG" > release-notes.txt
-          # Generate Play Store "What's new" (<=500 chars, plain text) from the
-          # single user-facing changelog source shared with the in-app sheet.
-          dart run tool/export_play_whatsnew.dart whatsnew/whatsnew-en-US
+  publish-play:
+    name: Publish to Google Play
+    needs: [preflight, build-android]
+    if: >-
+      needs.preflight.outputs.should_publish_live == 'true'
+      && needs.build-android.outputs.has_upload_keystore == 'true'
+      && needs.build-android.outputs.has_play_credentials == 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download Signed App Bundle & Mapping
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postfolio-prod-aab
+          path: play-bundle
+
+      - name: Download Play Store What's New
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postfolio-play-whatsnew
+          path: whatsnew
 
       - name: Upload to Google Play
-        if: >-
-          (startsWith(github.ref, 'refs/tags/v') || inputs.deploy_live == true)
-          && steps.signing.outputs.has_upload_keystore == 'true'
-          && steps.signing.outputs.has_play_credentials == 'true'
-        uses: r0adkll/upload-google-play@v1
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: dev.darshanas.postfolio
-          releaseFiles: build/app/outputs/bundle/prodRelease/app-prod-release.aab
-          mappingFile: build/app/outputs/mapping/prodRelease/mapping.txt
+          releaseFiles: play-bundle/bundle/prodRelease/app-prod-release.aab
+          mappingFile: play-bundle/mapping/prodRelease/mapping.txt
           tracks: ${{ inputs.play_track || vars.PLAY_STORE_TRACK || 'alpha' }}
           status: ${{ vars.PLAY_STORE_RELEASE_STATUS || 'completed' }}
           whatsNewDirectory: whatsnew
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  publish-github-release:
+    name: Publish GitHub Release
+    needs: [preflight, build-android]
+    if: needs.preflight.outputs.is_tag == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          files: build/app/outputs/flutter-apk/app-*.apk
+          fetch-depth: 0
+
+      - name: Extract Release Notes
+        id: release_notes
+        uses: ffurrer2/extract-release-notes@273da39a24fb7db106a35526c8162815faffd31d # v3.1.0
+
+      - name: Download Split APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postfolio-split-apks
+          path: apks
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: apks/app-*.apk
           body: ${{ steps.release_notes.outputs.release_notes }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  publish-web:
+    name: Deploy Web to Firebase Hosting & Smoke Check
+    needs: [preflight, build-web]
+    if: needs.preflight.outputs.should_publish_live == 'true' && vars.SKIP_WEB_DEPLOY != 'true'
+    environment:
+      name: production
+      url: https://postfolio.darshanas.dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository (firebase.json)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Web Bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postfolio-web-bundle
+          path: build/web
+
       - name: Deploy to Firebase Hosting
-        if: (startsWith(github.ref, 'refs/tags/v') || inputs.deploy_live == true) && vars.SKIP_WEB_DEPLOY != 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_CREDENTIAL_FILE_CONTENT }}
@@ -185,3 +473,78 @@ jobs:
           # Bump deliberately; the CI service account needs Firebase Hosting Admin +
           # Service Usage Consumer.
           firebaseToolsVersion: 15.35.0
+
+      - name: Post-Deploy Firebase Web Hosting Smoke Check
+        run: |
+          set -euo pipefail
+          for path in "/" "/privacy-policy.html" "/og-image.png"; do
+            url="https://postfolio.darshanas.dev${path}"
+            code="$(curl -fsS --retry 3 --retry-delay 5 -o /dev/null -w '%{http_code}' "$url")"
+            echo "Smoke check ${url} -> HTTP ${code}"
+            [ "$code" -eq 200 ]
+          done
+
+  sync-store-listing:
+    name: Sync Play Store Listing (When Store Assets Changed)
+    needs: [preflight, publish-play]
+    if: needs.preflight.outputs.should_publish_live == 'true' && needs.preflight.outputs.store_assets_changed == 'true'
+    uses: ./.github/workflows/sync-store-listing.yml
+    with:
+      locale: en-US
+      track: ${{ inputs.play_track || vars.PLAY_STORE_TRACK || 'alpha' }}
+      upload_metadata: true
+      upload_images: true
+      validate_only: false
+      changes_not_sent_for_review: false
+    secrets: inherit
+
+  release-summary:
+    name: Write Release Summary
+    needs:
+      - preflight
+      - pre-migration-backup
+      - migration-dry-run
+      - migrate-production-db
+      - build-android
+      - build-web
+      - publish-play
+      - publish-github-release
+      - publish-web
+      - sync-store-listing
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Write Summary Table
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          PREFLIGHT: ${{ needs.preflight.result }}
+          PRE_MIGRATION_BACKUP: ${{ needs.pre-migration-backup.result }}
+          MIGRATION_DRY_RUN: ${{ needs.migration-dry-run.result }}
+          MIGRATE_DB: ${{ needs.migrate-production-db.result }}
+          BUILD_ANDROID: ${{ needs.build-android.result }}
+          BUILD_WEB: ${{ needs.build-web.result }}
+          PUBLISH_PLAY: ${{ needs.publish-play.result }}
+          PUBLISH_GH: ${{ needs.publish-github-release.result }}
+          PUBLISH_WEB: ${{ needs.publish-web.result }}
+          SYNC_STORE: ${{ needs.sync-store-listing.result }}
+        run: |
+          {
+            echo "### App Release Pipeline Summary"
+            echo ""
+            echo "| Stage | Status |"
+            echo "| :--- | :--- |"
+            echo "| **Ref / Version** | \`${REF_NAME}\` (\`${VERSION:-n/a}\`) |"
+            echo "| **Preflight** | \`${PREFLIGHT}\` |"
+            echo "| **Pre-Migration Backup** | \`${PRE_MIGRATION_BACKUP}\` |"
+            echo "| **Migration Dry-Run** | \`${MIGRATION_DRY_RUN}\` |"
+            echo "| **Migrate Production DB** | \`${MIGRATE_DB}\` |"
+            echo "| **Build Android** | \`${BUILD_ANDROID}\` |"
+            echo "| **Build Web** | \`${BUILD_WEB}\` |"
+            echo "| **Publish Google Play** | \`${PUBLISH_PLAY}\` |"
+            echo "| **Publish GitHub Release** | \`${PUBLISH_GH}\` |"
+            echo "| **Publish Web + Smoke Check** | \`${PUBLISH_WEB}\` |"
+            echo "| **Sync Store Listing** | \`${SYNC_STORE}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

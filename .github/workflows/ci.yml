@@ -17,14 +17,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      flutter: ${{ steps.filter.outputs.flutter }}
+      supabase: ${{ steps.filter.outputs.supabase }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Classify Changed Paths
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            flutter:
+              - 'lib/**'
+              - 'test/**'
+              - 'tool/**'
+              - 'assets/**'
+              - 'web/**'
+              - 'android/**'
+              - 'ios/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - 'analysis_options.yaml'
+              - 'dart_test.yaml'
+              - '.fvmrc'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/setup-flutter/**'
+            supabase:
+              - 'supabase/**'
+              - 'lib/**'
+              - 'test/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - '.fvmrc'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/setup-flutter/**'
+
   analyze-and-unit-tests:
     name: Analyze, Unit/Widget Tests & Coverage Ratchet
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.flutter == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Flutter & Dependencies
         uses: ./.github/actions/setup-flutter
@@ -62,18 +109,20 @@ jobs:
 
   supabase-contracts-and-e2e:
     name: Supabase Migrations, SQL Contracts & E2E Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.supabase == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Flutter & Dependencies
         uses: ./.github/actions/setup-flutter
 
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v3
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           # Pinned to match the local CLI and avoid GitHub API rate limits on `latest`.
           version: v2.117.0

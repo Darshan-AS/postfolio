@@ -41,6 +41,38 @@ on:
         required: true
         default: false
         type: boolean
+  workflow_call:
+    inputs:
+      locale:
+        description: 'Play Store listing locale'
+        required: false
+        default: 'en-US'
+        type: string
+      track:
+        description: 'Active Play track used for API edit lookup'
+        required: false
+        default: 'alpha'
+        type: string
+      upload_metadata:
+        description: 'Sync title, short description, and full description'
+        required: false
+        default: true
+        type: boolean
+      upload_images:
+        description: 'Sync app icon, feature graphic, and screenshots'
+        required: false
+        default: true
+        type: boolean
+      validate_only:
+        description: 'Validate with Play API without publishing changes (dry run)'
+        required: false
+        default: false
+        type: boolean
+      changes_not_sent_for_review:
+        description: 'Save changes as draft in Play Console without sending for review'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -52,10 +84,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Ruby & Fastlane
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           ruby-version: '3.3'
           bundler-cache: true

@@ -11,11 +11,21 @@ updates:
     commit-message:
       prefix: "Chore(deps)"
 
-  # Update GitHub Actions dependencies
+  # Update GitHub Actions dependencies (grouped into one monthly PR)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
       - "actions"
+    commit-message:
+      prefix: "Chore(ci)"
+    open-pull-requests-limit: 1
