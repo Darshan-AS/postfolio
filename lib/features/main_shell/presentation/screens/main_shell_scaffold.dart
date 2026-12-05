@@ -6,6 +6,8 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
+import 'package:postfolio/features/app_update/presentation/controllers/app_update_controller.dart';
+import 'package:postfolio/features/app_update/presentation/widgets/app_update_banner.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/whats_new/presentation/controllers/whats_new_controller.dart';
@@ -63,6 +65,21 @@ class MainShellScaffold extends HookConsumerWidget {
       }
       return null;
     }, [unseenEntries]);
+
+    final updateChecked = useRef(false);
+    useEffect(() {
+      if (!updateChecked.value && unseenEntries.isEmpty) {
+        updateChecked.value = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          ref
+              .read(appUpdateControllerProvider.notifier)
+              .checkForUpdate()
+              .ignore();
+        });
+      }
+      return null;
+    }, [unseenEntries.isEmpty]);
 
     // Accounts two or more months behind, from the one-row-per-account summary cache.
     final arrears = ref.watch(
@@ -133,9 +150,16 @@ class MainShellScaffold extends HookConsumerWidget {
                     ),
                   ),
                   Expanded(
-                    child: ShellLayoutScope(
-                      hasRail: true,
-                      child: navigationShell,
+                    child: Stack(
+                      children: [
+                        ShellLayoutScope(hasRail: true, child: navigationShell),
+                        const Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: SafeArea(top: false, child: AppUpdateBanner()),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -145,7 +169,17 @@ class MainShellScaffold extends HookConsumerWidget {
 
           // Mobile layout
           return Scaffold(
-            body: navigationShell,
+            body: Stack(
+              children: [
+                navigationShell,
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: AppUpdateBanner(),
+                ),
+              ],
+            ),
             bottomNavigationBar: AppNavigationBar(
               destinations: destinations,
               selectedIndex: navigationShell.currentIndex,

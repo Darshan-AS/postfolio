@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations;
@@ -22,6 +25,7 @@ import 'package:postfolio/core/widgets/common/local_backend_banner.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/admin/presentation/widgets/acting_as_banner.dart';
+import 'package:postfolio/features/app_update/presentation/controllers/app_update_controller.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
@@ -74,6 +78,10 @@ class PostfolioApp extends HookConsumerWidget {
       ref.invalidate(rdLedgerSummariesProvider);
     }
 
+    void handleUpdateResume() {
+      ref.read(appUpdateControllerProvider.notifier).checkForUpdate().ignore();
+    }
+
     ThemeData lightTheme = AppTheme.lightTheme;
     ThemeData darkTheme = AppTheme.darkTheme;
     ThemeMode materialThemeMode = ThemeMode.system;
@@ -97,76 +105,97 @@ class PostfolioApp extends HookConsumerWidget {
 
     return AppResumeListener(
       now: clock,
-      onResume: handleQuietResume,
-      child: DynamicColorBuilder(
-        builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-          ThemeData effectiveLightTheme = lightTheme;
-          ThemeData effectiveDarkTheme = darkTheme;
+      minAwayDuration: Duration.zero,
+      onResume: handleUpdateResume,
+      child: AppResumeListener(
+        now: clock,
+        onResume: handleQuietResume,
+        child: DynamicColorBuilder(
+          builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+            ThemeData effectiveLightTheme = lightTheme;
+            ThemeData effectiveDarkTheme = darkTheme;
 
-          // If the user explicitly wants the accessible theme or disables wallpaper colors,
-          // ignore Monet so strict high-contrast / brand colors stay intact.
-          if (themeMode == AppThemeMode.accessibleSystem) {
-            effectiveLightTheme = AppTheme.accessibleLightTheme;
-            effectiveDarkTheme = AppTheme.accessibleDarkTheme;
-          } else if (prefs.useDynamicColor) {
-            if (lightDynamic != null) {
-              effectiveLightTheme = AppTheme.buildTheme(
-                lightDynamic.harmonized(),
-              );
+            // If the user explicitly wants the accessible theme or disables wallpaper colors,
+            // ignore Monet so strict high-contrast / brand colors stay intact.
+            if (themeMode == AppThemeMode.accessibleSystem) {
+              effectiveLightTheme = AppTheme.accessibleLightTheme;
+              effectiveDarkTheme = AppTheme.accessibleDarkTheme;
+            } else if (prefs.useDynamicColor) {
+              if (lightDynamic != null) {
+                effectiveLightTheme = AppTheme.buildTheme(
+                  lightDynamic.harmonized(),
+                );
+              }
+              if (darkDynamic != null) {
+                effectiveDarkTheme = AppTheme.buildTheme(
+                  darkDynamic.harmonized(),
+                );
+              }
             }
-            if (darkDynamic != null) {
-              effectiveDarkTheme = AppTheme.buildTheme(
-                darkDynamic.harmonized(),
-              );
-            }
-          }
 
-          return MaterialApp.router(
-            title: t.appTitle,
-            theme: effectiveLightTheme,
-            darkTheme: effectiveDarkTheme,
-            themeMode: materialThemeMode,
-            scrollBehavior: const AppScrollBehavior(),
-            routerConfig: goRouter,
-            builder: (context, child) {
-              final scheme = Theme.of(context).colorScheme;
-              return RouteTitle(
-                router: goRouter,
-                child: AppExpressiveTheme(
-                  child: SkeletonizerConfig(
-                    data: AppTheme.skeletonizerConfig(scheme),
-                    child: _AppBannerFrame(
-                      child: child ?? const SizedBox.shrink(),
+            return MaterialApp.router(
+              title: t.appTitle,
+              theme: effectiveLightTheme,
+              darkTheme: effectiveDarkTheme,
+              themeMode: materialThemeMode,
+              scrollBehavior: const AppScrollBehavior(),
+              routerConfig: goRouter,
+              builder: (context, child) {
+                final scheme = Theme.of(context).colorScheme;
+                return RouteTitle(
+                  router: goRouter,
+                  child: AppExpressiveTheme(
+                    child: SkeletonizerConfig(
+                      data: AppTheme.skeletonizerConfig(scheme),
+                      child: _AppBannerFrame(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
-            locale: TranslationProvider.of(context).flutterLocale,
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: AppLocaleUtils.supportedLocales,
-          );
-        },
+                );
+              },
+              locale: TranslationProvider.of(context).flutterLocale,
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocaleUtils.supportedLocales,
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-/// Pins environment/mode banners ([ActingAsBanner], [DemoBanner], [LocalBackendBanner]) above
-/// the root navigator so they stay visible on pushed detail, form, profile, and settings
-/// routes, removing redundant top safe-area padding below each visible banner while keeping
-/// the router subtree topology invariant.
-class _AppBannerFrame extends ConsumerWidget {
+/// Overlays environment/mode banners ([ActingAsBanner], [DemoBanner], [LocalBackendBanner])
+/// at the top of the viewport while keeping the root navigator full-screen.
+///
+/// Keeping the navigator full-screen (instead of shrinking it below a [Column]) preserves
+/// native Android predictive-back corner geometry so exiting pages never curve underneath a
+/// flat banner edge, while injecting the banner's measured height into [MediaQuery.padding.top]
+/// so app bars and [SafeArea]s lay out cleanly below it.
+class _AppBannerFrame extends ConsumerStatefulWidget {
   const _AppBannerFrame({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AppBannerFrame> createState() => _AppBannerFrameState();
+}
+
+class _AppBannerFrameState extends ConsumerState<_AppBannerFrame> {
+  double _bannerHeight = 0;
+
+  void _handleHeightChanged(double height) {
+    if ((height - _bannerHeight).abs() < 0.5) return;
+    if (!mounted) return;
+    setState(() => _bannerHeight = height);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isActingAs = ref.watch(
       actingAsControllerProvider.select((state) => state.isActingAs),
     );
@@ -174,25 +203,84 @@ class _AppBannerFrame extends ConsumerWidget {
     final showLocalBanner = ref.watch(localBackendBannerVisibleProvider);
     final hasAnyBanner = isActingAs || isDemoMode || showLocalBanner;
 
-    return Column(
+    final mq = MediaQuery.of(context);
+    final effectiveTop = hasAnyBanner
+        ? math.max(mq.padding.top, _bannerHeight)
+        : mq.padding.top;
+    final effectiveViewTop = hasAnyBanner
+        ? math.max(mq.viewPadding.top, _bannerHeight)
+        : mq.viewPadding.top;
+
+    return Stack(
       children: [
-        const ActingAsBanner(),
-        MediaQuery.removePadding(
-          context: context,
-          removeTop: isActingAs,
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [DemoBanner(), LocalBackendBanner()],
+        Positioned.fill(
+          child: MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(top: effectiveTop),
+              viewPadding: mq.viewPadding.copyWith(top: effectiveViewTop),
+            ),
+            child: widget.child,
           ),
         ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: hasAnyBanner,
-            child: child,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _BannerHeightMeasurer(
+            onHeightChanged: _handleHeightChanged,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ActingAsBanner(),
+                MediaQuery.removePadding(
+                  context: context,
+                  removeTop: isActingAs,
+                  child: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [DemoBanner(), LocalBackendBanner()],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _BannerHeightMeasurer extends SingleChildRenderObjectWidget {
+  const _BannerHeightMeasurer({required this.onHeightChanged, super.child});
+
+  final ValueChanged<double> onHeightChanged;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBannerHeightMeasurer(onHeightChanged);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderBannerHeightMeasurer renderObject,
+  ) {
+    renderObject.onHeightChanged = onHeightChanged;
+  }
+}
+
+class _RenderBannerHeightMeasurer extends RenderProxyBox {
+  _RenderBannerHeightMeasurer(this.onHeightChanged);
+
+  ValueChanged<double> onHeightChanged;
+  double? _lastReportedHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (_lastReportedHeight == height) return;
+    _lastReportedHeight = height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      onHeightChanged(height);
+    });
   }
 }

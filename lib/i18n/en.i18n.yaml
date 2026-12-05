@@ -846,6 +846,10 @@ whatsNew:
   title: "What's New"
   gotIt: "Got it"
 
+appUpdate:
+  readyToInstall: "Update downloaded and ready to install"
+  restart: "Restart"
+
 lifecycle:
   extendDeposit: "Extend deposit"
   discontinueDeposit: "Discontinue deposit"

@@ -104,7 +104,7 @@
 - [ ] **Biometric App Lock & Privacy Shield**: Fingerprint / Face ID / device PIN lock on resume + optional Android `FLAG_SECURE` / app-switcher blur, hidden cleanly on Web (`kIsWeb`).
 - [ ] **Offline / Connectivity Banner**: Non-intrusive connectivity banner matching `DemoBanner` / `LocalBackendBanner` when network drops.
 - [ ] **Portfolio Data Export (CSV / JSON)**: Export customers, deposits, and RD ledger for agent backup / portability.
-- [ ] **Android In-App Updates**: Play Core flexible/immediate update prompt on Android.
+- [x] **Android In-App Updates**: Play Core flexible/immediate update prompt on Android (`features/app_update/`, `in_app_update: ^5.0.0`, 24h flexible prompt cooldown, priority >= 4 immediate updates, immediate `onHide -> onShow` resume check, docked `AppUpdateBanner` above `AppNavigationBar`, full-screen `Stack` `_AppBannerFrame` predictive-back corner fix, **21** unit/widget tests; log: `.agents/session_logs/2026-12-05_session_3.md`).
 - [ ] **Local Reminders / Notifications**: Local maturity and monthly RD collection reminders.
 - [ ] **Regional Language Selector**: Expand Slang (`lib/i18n/`) to regional languages (e.g., Kannada, Hindi) with an in-app locale picker in Settings.
 - [ ] **New-Agent Onboarding**: Lightweight first-run walkthrough / profile setup for brand-new accounts.
