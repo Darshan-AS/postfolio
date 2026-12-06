@@ -16,6 +16,7 @@ import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_menu.dart';
 import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
@@ -23,6 +24,7 @@ import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_reposi
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
@@ -1003,6 +1005,96 @@ void main() {
           });
         }
       }
+    },
+  );
+
+  testWidgets(
+    'RDMonthlyOperationCard exposes Deposit menu action when prior months are in hand and renders from-pocket caption on prior receivable',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800) * 2.0;
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 4, 20);
+      final deposit = source.recurringDeposits.first.copyWith(
+        startDate: DateTime(2026, 1, 10),
+        initialPaidInstallments: 0,
+      );
+      final summaryInHand = RDLedgerSummary(
+        rdId: deposit.id,
+        factsVersion: 1,
+        projectedOn: now,
+        paidThroughNo: 3,
+        depositedThroughNo: 1,
+        cashInHandCash: 2000,
+      );
+      final inst4 = summaryInHand.installmentFor(deposit, 4, now);
+      var depositTapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(AppDimensions.pageMargin),
+              child: RDMonthlyOperationCard(
+                item: RDMonthlyOperationItem(
+                  deposit: deposit,
+                  installment: inst4,
+                  summary: summaryInHand,
+                ),
+                evaluationDate: now,
+                onTap: () {},
+                onCollect: () {},
+                onDeposit: () => depositTapped = true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.textContaining(ops.card.readyForPoCaption(n: 2)),
+        findsOneWidget,
+      );
+      final menu = tester.widget<AppMenu>(find.byType(AppMenu));
+      final depositEntry = menu.entries.singleWhere(
+        (e) => e.label == ops.card.deposit,
+      );
+      expect(depositEntry.onPressed, isNotNull);
+      depositEntry.onPressed!();
+      expect(depositTapped, isTrue);
+
+      // Now verify prior-month receivable caption alongside arrears.
+      final summaryRec = RDLedgerSummary(
+        rdId: deposit.id,
+        factsVersion: 1,
+        projectedOn: now,
+        paidThroughNo: 0,
+        depositedThroughNo: 2,
+        receivable: 2000,
+      );
+      final priors = summaryRec.priorOpenInstallments(deposit, 4, now);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: RDMonthlyOperationCard(
+              item: RDMonthlyOperationItem(
+                deposit: deposit,
+                installment: summaryRec.installmentFor(deposit, 4, now),
+                summary: summaryRec,
+                priorOpen: priors,
+              ),
+              evaluationDate: now,
+              onTap: () {},
+              onCollect: () {},
+              onDeposit: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining(ops.card.fromPocketCaption), findsOneWidget);
     },
   );
 }

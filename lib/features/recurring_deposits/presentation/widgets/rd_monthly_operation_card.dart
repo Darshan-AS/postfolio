@@ -140,10 +140,18 @@ class RDMonthlyOperationCard extends StatelessWidget {
     final card = t.recurringDeposits.monthlyOperations.card;
     return switch (item.captionAt(evaluationDate)) {
       null => null,
-      RDHubPendingChargesCaption(:final feeDue, :final priorOverdueCount) => [
-        if (feeDue > 0) card.inclFee(amount: feeDue.toRupeeFormat()),
-        if (priorOverdueCount > 0) card.arrears(n: priorOverdueCount),
-      ].join(t.format.bulletSeparator),
+      RDHubPendingChargesCaption(
+        :final feeDue,
+        :final priorOverdueCount,
+        :final readyForPoCount,
+        :final hasReceivable,
+      ) =>
+        [
+          if (feeDue > 0) card.inclFee(amount: feeDue.toRupeeFormat()),
+          if (priorOverdueCount > 0) card.arrears(n: priorOverdueCount),
+          if (hasReceivable) card.fromPocketCaption,
+          if (readyForPoCount > 0) card.readyForPoCaption(n: readyForPoCount),
+        ].join(t.format.bulletSeparator),
       RDHubPartialCaption(:final paid, :final due) => card.partialCaption(
         paid: paid.toRupeeFormat(),
         due: due.toRupeeFormat(),
@@ -291,6 +299,15 @@ class RDMonthlyOperationCard extends StatelessWidget {
         ],
       ),
       actions: [
+        if (item.isCustomerPending && item.readyForPoCount > 0 && !isBusy)
+          EntityAction(
+            label: card.deposit,
+            icon: const AppIcon(
+              HugeIcons.strokeRoundedBuilding03,
+              size: AppDimensions.iconMd,
+            ),
+            onTap: onDeposit,
+          ),
         if (canDepositFromPocket)
           EntityAction(
             label: card.depositFromPocket,

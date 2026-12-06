@@ -1,15 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
@@ -1485,6 +1490,459 @@ void main() {
         expect(entries.last.endInstallmentNo, 3);
         expect(entries.last.unpaidFromPocketCount, 0);
         expect(entries.last.isLatest, isFalse);
+      },
+    );
+
+    test(
+      'stale paidThroughNo in cached summary self-heals so prior arrears still stack',
+      () {
+        // Account started Jan 2026, initialPaidInstallments lowered to 0, but cached summary
+        // still carries a stale paidThroughNo = 4 with no matching settled openItems.
+        final deposit = _deposit('rd-stale', initialPaid: 0);
+        final staleSummary = RDLedgerSummary(
+          rdId: deposit.id,
+          factsVersion: 0,
+          projectedOn: _today,
+          paidThroughNo: 4,
+          depositedThroughNo: 4,
+        );
+
+        expect(staleSummary.effectivePaidThroughNo(deposit), 0);
+        final priors = staleSummary.priorOpenInstallments(deposit, 4, _today);
+        expect(priors.map((i) => i.installmentNo).toList(), [1, 2, 3]);
+        expect(staleSummary.arrearsCountAsOf(deposit, _today), 4);
+
+        final inst4 = staleSummary.installmentFor(deposit, 4, _today);
+        final item = RDMonthlyOperationItem(
+          deposit: deposit,
+          installment: inst4,
+          summary: staleSummary,
+          priorOpen: priors,
+        );
+        expect(item.priorOverdueCount, 3);
+        expect(item.arrearsMonthsAt(_today), 4);
+        expect(
+          item.stepTrackAt(_today),
+          const RDHubTwoStepTrack(
+            customer: RDCustomerOverdue(months: 4),
+            po: RDPoStep.pending,
+          ),
+        );
+        expect(
+          item.captionAt(_today),
+          isA<RDHubPendingChargesCaption>().having(
+            (c) => c.priorOverdueCount,
+            'priorOverdueCount',
+            3,
+          ),
+        );
+      },
+    );
+
+    test(
+      'lowering initialPaidInstallments rebuilds summary from the saved deposit rather than stale stream state',
+      () async {
+        final rd = _deposit('rd-edit', initialPaid: 3).copyWith(termYears: 5);
+        final h = _harness(deposits: [rd]);
+        final c = h.container;
+        _keepHub(c);
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+        expect(h.ledger.summaryOf('rd-edit')?.paidThroughNo, 3);
+
+        final res = await c
+            .read(recurringDepositsControllerProvider.notifier)
+            .saveRecurringDeposit(
+              id: rd.id,
+              serialNo: rd.serialNo,
+              accountNo: rd.accountNo,
+              installmentAmount: rd.installmentAmount.toString(),
+              termYears: rd.termYears,
+              termMonths: rd.termMonths,
+              interestRate: rd.interestRate.toString(),
+              customerId: rd.customerId,
+              schemeType: rd.schemeType,
+              startDate: rd.startDate,
+              initialPaidInstallments: '0',
+            );
+        expect(res, isA<Success<void, String>>());
+        await _settle();
+
+        final updatedSummary = h.ledger.summaryOf('rd-edit');
+        expect(updatedSummary?.paidThroughNo, 0);
+        final updatedDeposit = rd.copyWith(initialPaidInstallments: 0);
+        expect(
+          updatedSummary?.priorOpenInstallments(updatedDeposit, 4, _today),
+          hasLength(3),
+        );
+        expect(updatedSummary?.arrearsCountAsOf(updatedDeposit, _today), 4);
+      },
+    );
+
+    test(
+      'past-maturity active RDs stay visible in current Hub while obligations remain, and hide when settled or on future months',
+      () async {
+        // _today is 20 Apr 2026. Both 60-month RDs started Mar 2021 (last installment #60 = Feb 2026;
+        // Apr 2026 is rawNo = 62 > 60).
+        final maturedPending = _deposit(
+          'rd-matured-pending',
+          start: DateTime(2021, 3, 10),
+          initialPaid: 56, // #57..#60 unpaid (4 months pending)
+        ).copyWith(termYears: 5);
+        final maturedSettled = _deposit(
+          'rd-matured-settled',
+          start: DateTime(2021, 3, 10),
+          initialPaid: 60, // fully settled
+        ).copyWith(termYears: 5);
+        final h = _harness(deposits: [maturedPending, maturedSettled]);
+        final c = h.container;
+        _keepHub(c);
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+
+        final currentItems = await c.read(monthlyOperationItemsProvider.future);
+        expect(currentItems.map((i) => i.deposit.id).toList(), [
+          'rd-matured-pending',
+        ]);
+        final pendingItem = currentItems.single;
+        expect(pendingItem.installmentNumber, 60);
+        expect(pendingItem.priorOverdueCount, 3);
+        expect(pendingItem.arrearsMonthsAt(_today), 4);
+
+        // Future month hides past-maturity accounts so planning views stay calm.
+        c.read(rDHubMonthProvider.notifier).setMonth(DateTime(2026, 5, 1));
+        await _settle();
+        final futureItems = await c.read(monthlyOperationItemsProvider.future);
+        expect(futureItems, isEmpty);
+      },
+    );
+
+    test(
+      'prior in-hand PO deposits remain surfaced in captionAt when current month is unpaid',
+      () async {
+        // Customer paid #1..#3 (collected in hand, not deposited at PO yet); #4 is upcoming (due 30 Apr on 20 Apr).
+        final rdInHand = _deposit('rd-in-hand', start: DateTime(2026, 1, 25));
+        // Customer paid #1 (in hand, not deposited), missed #2..#3, and #4 is due 30 Apr.
+        final rdMixed = _deposit('rd-mixed', start: DateTime(2026, 1, 25));
+        final h = _harness(
+          deposits: [rdInHand, rdMixed],
+          transactions: {
+            'rd-in-hand': [
+              _tx('rd-in-hand', 't-in-hand', 3000, DateTime(2026, 1, 26)),
+            ],
+            'rd-mixed': [
+              _tx('rd-mixed', 't-mixed', 1000, DateTime(2026, 1, 26)),
+            ],
+          },
+        );
+        final c = h.container;
+        _keepHub(c);
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+
+        final items = await c.read(monthlyOperationItemsProvider.future);
+        final inHandItem = items.singleWhere(
+          (i) => i.deposit.id == 'rd-in-hand',
+        );
+        expect(inHandItem.isCustomerPending, isTrue);
+        expect(inHandItem.readyForPoCount, 3);
+        expect(
+          inHandItem.captionAt(_today),
+          const RDHubReadyForPoCaption(count: 3),
+        );
+
+        final mixedItem = items.singleWhere((i) => i.deposit.id == 'rd-mixed');
+        expect(mixedItem.isCustomerPending, isTrue);
+        expect(mixedItem.readyForPoCount, 1);
+        expect(mixedItem.priorOverdueCount, 2);
+        expect(
+          mixedItem.captionAt(_today),
+          isA<RDHubPendingChargesCaption>()
+              .having((c) => c.priorOverdueCount, 'priorOverdueCount', 2)
+              .having((c) => c.readyForPoCount, 'readyForPoCount', 1),
+        );
+      },
+    );
+
+    test(
+      'stale rd_ledger_summary triggers automatic ensureSummaries rebuild and globalAgentFloat falls back to pristine',
+      () async {
+        final rdStale = _deposit('rd-stale-flag', initialPaid: 0);
+        final rdNew = _deposit(
+          'rd-new-unbaked',
+          initialPaid: 0,
+        ).copyWith(openingReceivable: 1500);
+        final h = _harness(deposits: [rdStale, rdNew]);
+        final c = h.container;
+        _keepHub(c);
+
+        // Seed a stale summary for rdStale; leave rdNew with no summary at all.
+        await h.ledger.upsertSummaries([
+          RDLedgerSummary(
+            rdId: rdStale.id,
+            factsVersion: 0,
+            projectedOn: _today,
+            paidThroughNo: 3,
+            depositedThroughNo: 3,
+            isStale: true,
+          ),
+        ]);
+        await _settle();
+
+        // Even before ensureSummaries, globalAgentFloat includes rdNew via pristine fallback.
+        final floatBefore = c.read(globalAgentFloatProvider);
+        expect(floatBefore.receivableAmount, 1500);
+        expect(floatBefore.arrearsAccounts, 2);
+
+        // Missing-summary detector flags both the stale row and the absent row.
+        final missing = await c.read(rdIdsMissingSummaryProvider.future);
+        expect(missing, containsAll(['rd-stale-flag', 'rd-new-unbaked']));
+
+        // ensureSummaries rebuilds both and clears isStale.
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+        expect(h.ledger.summaryOf('rd-stale-flag')?.isStale, isFalse);
+        expect(h.ledger.summaryOf('rd-stale-flag')?.paidThroughNo, 0);
+        expect(
+          h.ledger.summaryOf('rd-new-unbaked')?.openingReceivableLeft,
+          1500,
+        );
+      },
+    );
+
+    test(
+      'extension-coupled base terms are locked on both RD and OTD while extensions exist',
+      () {
+        final rdExt = DepositExtension(
+          id: 'ext-rd-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2031, 1, 10),
+          addedYears: 5,
+          addedMonths: 0,
+          interestRate: 6.7,
+          rdMode: RDExtensionMode.withDeposits,
+        );
+        final rd = _deposit(
+          'rd-ext',
+        ).copyWith(termYears: 5, extensions: [rdExt]);
+        expect(
+          RecurringDeposit.validateUpdate(
+            existing: rd,
+            updated: rd.copyWith(startDate: DateTime(2026, 2, 10)),
+            hasPayments: false,
+          ),
+          isA<Failure<void, String>>(),
+        );
+        expect(
+          RecurringDeposit.validateUpdate(
+            existing: rd,
+            updated: rd.copyWith(accountNo: '0200011111'),
+            hasPayments: false,
+          ),
+          isA<Success<void, String>>(),
+        );
+
+        final otdExt = DepositExtension(
+          id: 'ext-otd-1',
+          extensionNo: 1,
+          extendedFromDate: DateTime(2031, 1, 10),
+          addedYears: 5,
+          addedMonths: 0,
+          interestRate: 7.5,
+        );
+        final otd = OneTimeDeposit(
+          id: 'otd-ext',
+          principalAmount: 50000,
+          termYears: 5,
+          termMonths: 0,
+          interestRate: 7.5,
+          customerId: 'c1',
+          schemeType: OneTimeSchemeType.timeDeposit,
+          status: OneTimeDepositStatus.active,
+          startDate: DateTime(2026, 1, 10),
+          extensions: [otdExt],
+        );
+        expect(
+          OneTimeDeposit.validateUpdate(
+            existing: otd,
+            updated: otd.copyWith(
+              schemeType: OneTimeSchemeType.monthlyIncomeScheme,
+            ),
+          ),
+          isA<Failure<void, String>>(),
+        );
+        expect(
+          OneTimeDeposit.validateUpdate(
+            existing: otd,
+            updated: otd.copyWith(startDate: DateTime(2026, 2, 10)),
+          ),
+          isA<Failure<void, String>>(),
+        );
+        expect(
+          OneTimeDeposit.validateUpdate(
+            existing: otd,
+            updated: otd.copyWith(accountNo: '0300011111'),
+          ),
+          isA<Success<void, String>>(),
+        );
+      },
+    );
+
+    test(
+      'discontinued and withoutDeposits RDs surface agent float in Hub and globalAgentFloat without inflating arrears',
+      () async {
+        final discReceivable = _deposit('rd-disc-rec', initialPaid: 1).copyWith(
+          status: RecurringDepositStatus.discontinued,
+          discontinuedAt: DateTime(2026, 3, 20),
+        );
+        final discClean = _deposit('rd-disc-clean', initialPaid: 2).copyWith(
+          status: RecurringDepositStatus.discontinued,
+          discontinuedAt: DateTime(2026, 3, 20),
+        );
+        final noDepInHand = _deposit('rd-nodep-hand', initialPaid: 1).copyWith(
+          extensions: [
+            DepositExtension(
+              id: 'ext-nodep',
+              extensionNo: 1,
+              extendedFromDate: DateTime(2027, 1, 10),
+              addedYears: 5,
+              addedMonths: 0,
+              interestRate: 6.7,
+              rdMode: RDExtensionMode.withoutDeposits,
+            ),
+          ],
+        );
+
+        final h = _harness(
+          deposits: [discReceivable, discClean, noDepInHand],
+          poDeposits: {
+            // Agent paid month #2 from pocket before discontinuation -> ₹1,000 receivable.
+            'rd-disc-rec': [
+              RDPoDeposit(
+                id: 'po-disc-rec',
+                rdId: 'rd-disc-rec',
+                depositedOn: DateTime(2026, 2, 10),
+                installmentCount: 1,
+                amount: 1000,
+              ),
+            ],
+          },
+          transactions: {
+            // Customer paid month #2 in cash, not deposited at PO yet -> ₹1,000 in hand.
+            'rd-nodep-hand': [
+              _tx('rd-nodep-hand', 'tx-nodep', 1000, DateTime(2026, 2, 10)),
+            ],
+          },
+        );
+        final c = h.container;
+        _keepHub(c);
+        await c.read(recurringDepositsControllerProvider.future);
+        await c.read(rdLedgerSummariesProvider.future);
+        await c.read(rDLedgerControllerProvider.notifier).rebuildSummaries([
+          discReceivable,
+          discClean,
+          noDepInHand,
+        ]);
+        await _settle();
+
+        final float = c.read(globalAgentFloatProvider);
+        expect(float.receivableAmount, 1000);
+        expect(float.receivableAccounts, 1);
+        expect(float.cashInHandTotal, 1000);
+        expect(float.cashInHandAccounts, 1);
+        expect(
+          float.arrearsAccounts,
+          0,
+          reason:
+              'discontinued and withoutDeposits RDs must not inflate arrears badge',
+        );
+
+        final items = await c.read(monthlyOperationItemsProvider.future);
+        expect(
+          items.map((i) => i.deposit.id).toSet(),
+          {'rd-disc-rec', 'rd-nodep-hand'},
+          reason:
+              'discontinued RD without float stays hidden; float-bearing ones stay visible',
+        );
+        final recItem = items.singleWhere((i) => i.deposit.id == 'rd-disc-rec');
+        expect(recItem.hasReceivable, isTrue);
+        expect(recItem.installmentNumber, 2);
+
+        final handItem = items.singleWhere(
+          (i) => i.deposit.id == 'rd-nodep-hand',
+        );
+        expect(handItem.hasReadyForPo, isTrue);
+        expect(handItem.installmentNumber, 2);
+      },
+    );
+
+    test(
+      'discontinued RD with openingReceivable anchors past baseline so Collect remains available',
+      () async {
+        final discOpeningRec = _deposit('rd-disc-open-rec', initialPaid: 2)
+            .copyWith(
+              openingReceivable: 2500,
+              status: RecurringDepositStatus.discontinued,
+              discontinuedAt: DateTime(2026, 3, 20),
+            );
+        final h = _harness(deposits: [discOpeningRec]);
+        final c = h.container;
+        _keepHub(c);
+
+        final items = await c.read(monthlyOperationItemsProvider.future);
+        final item = items.single;
+        expect(item.installmentNumber, 3);
+        expect(item.installment.isOpeningBaseline, isFalse);
+        expect(item.isCustomerPending, isTrue);
+        expect(item.hasReceivable, isTrue);
+        expect(item.receivableAmount, 2500);
+      },
+    );
+
+    test(
+      'prior from-pocket receivable is flagged in RDHubPendingChargesCaption when current month is unpaid',
+      () async {
+        final rd = _deposit('rd-prior-rec', start: DateTime(2026, 1, 25));
+        final h = _harness(
+          deposits: [rd],
+          poDeposits: {
+            'rd-prior-rec': [
+              RDPoDeposit(
+                id: 'po-prior-rec',
+                rdId: 'rd-prior-rec',
+                depositedOn: DateTime(2026, 3, 10),
+                installmentCount: 3,
+                amount: 3000,
+              ),
+            ],
+          },
+        );
+        final c = h.container;
+        _keepHub(c);
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+
+        final item = (await c.read(
+          monthlyOperationItemsProvider.future,
+        )).single;
+        expect(item.hasReceivable, isTrue);
+        expect(item.priorOverdueCount, 3);
+        expect(
+          item.captionAt(_today),
+          isA<RDHubPendingChargesCaption>()
+              .having((cap) => cap.priorOverdueCount, 'priorOverdueCount', 3)
+              .having((cap) => cap.hasReceivable, 'hasReceivable', isTrue),
+        );
       },
     );
   });

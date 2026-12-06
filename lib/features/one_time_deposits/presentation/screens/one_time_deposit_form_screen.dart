@@ -172,6 +172,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
                         startDateController: state.startDateController,
                         projection: state.projection,
                         state: state,
+                        isExtensionLocked: editDeposit?.isExtended ?? false,
                       ),
                       InvestmentProjectionCard(projection: state.projection),
                       AppSpacings.gapLg,
@@ -233,6 +234,7 @@ Widget _buildInvestmentDetails(
   required TextEditingController startDateController,
   required InvestmentProjection projection,
   required OneTimeDepositFormState state,
+  bool isExtensionLocked = false,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final emphasized = AppTypography.emphasizedOf(context);
@@ -241,9 +243,14 @@ Widget _buildInvestmentDetails(
   return FormSection(
     title: t.oneTimeDeposits.sections.investmentDetails,
     children: [
+      if (isExtensionLocked) ...[
+        FormFieldSupportingText(t.lifecycle.extensions.otdBaseTermsLocked),
+        AppSpacings.gapSm,
+      ],
       AppSegmentedButtonField<OneTimeSchemeType>(
         value: selectedScheme.value,
         labelText: t.oneTimeDeposits.fields.schemeType,
+        enabled: !isExtensionLocked,
         segments: OneTimeSchemeType.values
             .map((s) => AppSegment(value: s, label: s.shortName))
             .toList(),
@@ -288,6 +295,7 @@ Widget _buildInvestmentDetails(
           controller: startDateController,
           labelText: t.oneTimeDeposits.fields.startDate,
           isRequired: true,
+          enabled: !isExtensionLocked,
           showPrefixIcon: stacked,
           onTap: () async {
             final picked = await showDatePicker(
@@ -331,6 +339,7 @@ Widget _buildInvestmentDetails(
         allowedTenuresInYears: selectedScheme.value.allowedTenuresInYears,
         selectedYears: selectedTermYears.value,
         selectedMonths: selectedTermMonths.value,
+        enabled: !isExtensionLocked,
         derivedString: projection is WealthAccumulation
             ? projection.note
             : null,

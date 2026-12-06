@@ -1,7 +1,6 @@
 import 'dart:collection';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
@@ -166,16 +165,43 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
   final items = <RDMonthlyOperationItem>[];
 
   for (var deposit in deposits) {
-    if (!deposit.isCollectingMonthly) continue;
+    if (deposit.isClosed) continue;
     final liveName = customerNames[deposit.customerId];
     if (liveName != null && liveName != deposit.customerName) {
       deposit = deposit.copyWith(customerName: liveName);
     }
-    final no = RDScheduleFactory.installmentNoFor(deposit.startDate, month);
-    if (no < 1 || no > deposit.totalMonths) continue;
+    final rawNo = RDScheduleFactory.installmentNoFor(deposit.startDate, month);
+    if (rawNo < 1) continue;
 
     final summary =
         summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
+    final int no;
+    if (!deposit.isCollectingMonthly) {
+      // Discontinued and `withoutDeposits`-extended RDs stop regular monthly collection,
+      // but remain visible on current/past Hub views while the agent still holds cash in
+      // hand or an unrecovered from-pocket receivable, anchored to the relevant month.
+      if (isFutureMonth || deposit.totalMonths < 1 || !summary.hasAgentFloat) {
+        continue;
+      }
+      final anchor = summary.readyForPoCount > 0
+          ? summary.paidThroughNo
+          : (summary.depositedThroughNo > deposit.initialPaidInstallments
+                ? summary.depositedThroughNo
+                : deposit.initialPaidInstallments + 1);
+      no = anchor.clamp(1, deposit.totalMonths);
+    } else if (rawNo > deposit.totalMonths) {
+      // Past the final scheduled month: keep active accounts visible on current/past
+      // Hub views only while they still carry unresolved arrears, cash in hand, or
+      // unrecovered receivables, anchored to their final installment.
+      if (isFutureMonth ||
+          deposit.totalMonths < 1 ||
+          !summary.hasUnresolvedObligations(deposit)) {
+        continue;
+      }
+      no = deposit.totalMonths;
+    } else {
+      no = rawNo;
+    }
     final installment = summary.installmentFor(deposit, no, now);
     final allPriors = summary.priorOpenInstallments(deposit, no, now);
     // On future-month planning views, suppress un-matured current/upcoming months so healthy
@@ -193,7 +219,9 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
         installment: installment,
         summary: summary,
         priorOpen: priors,
-        hasSummary: summaries.containsKey(deposit.id),
+        hasSummary:
+            summaries.containsKey(deposit.id) &&
+            !(summaries[deposit.id]?.isStale ?? false),
       ),
     );
   }
@@ -338,11 +366,10 @@ sealed class RDAgentFloatSummary with _$RDAgentFloatSummary {
 @riverpod
 RDAgentFloatSummary globalAgentFloat(Ref ref) {
   final summaries = ref.watch(rdLedgerSummariesProvider).value ?? const {};
-  final deposits = ref.watch(recurringDepositsControllerProvider).value;
+  final deposits =
+      ref.watch(recurringDepositsControllerProvider).value ??
+      const <RecurringDeposit>[];
   final now = ref.watch(currentDateProvider);
-  final byId = {
-    for (final d in deposits ?? const <RecurringDeposit>[]) d.id: d,
-  };
 
   var cashInHandCash = 0.0;
   var cashInHandDigital = 0.0;
@@ -352,11 +379,10 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
   var absorbedFeesTotal = 0.0;
   var arrearsAccounts = 0;
 
-  for (final summary in summaries.values) {
-    final deposit = byId[summary.rdId];
-    if (deposit == null || deposit.status != RecurringDepositStatus.active) {
-      continue;
-    }
+  for (final deposit in deposits) {
+    if (deposit.isClosed) continue;
+    final summary =
+        summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
     if (summary.cashInHand > 0) {
       cashInHandCash += summary.cashInHandCash;
       cashInHandDigital += summary.cashInHandDigital;
@@ -367,9 +393,11 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
       receivableAccounts++;
     }
     absorbedFeesTotal += summary.absorbedTotal;
-    // Evaluate arrears as of today: the cached count is only as fresh as the last write.
-    if (summary.arrearsCountAsOf(deposit, now) >=
-        RDLedgerRules.standard.arrearsAlertThresholdMonths) {
+    // Evaluate arrears as of today for collecting RDs only: discontinued and
+    // `withoutDeposits` RDs do not accrue new monthly arrears.
+    if (deposit.isCollectingMonthly &&
+        summary.arrearsCountAsOf(deposit, now) >=
+            RDLedgerRules.standard.arrearsAlertThresholdMonths) {
       arrearsAccounts++;
     }
   }
@@ -524,9 +552,11 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
 
     final deposits = <RecurringDeposit>[
       for (final d in allDeposits)
-        if (d.isCollectingMonthly)
-          if (_isActiveInMonth(d, targetMonth) &&
-              (rebuildAll || !summaries.containsKey(d.id)))
+        if (!d.isClosed)
+          if (_isEligibleForMonth(d, targetMonth, summaries[d.id]) &&
+              (rebuildAll ||
+                  !summaries.containsKey(d.id) ||
+                  (summaries[d.id]?.isStale ?? false)))
             d,
     ];
     if (deposits.isEmpty) return const Success(null);
@@ -535,8 +565,20 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
         .rebuildSummaries(deposits);
   }
 
-  static bool _isActiveInMonth(RecurringDeposit deposit, DateTime month) {
+  static bool _isEligibleForMonth(
+    RecurringDeposit deposit,
+    DateTime month,
+    RDLedgerSummary? summary,
+  ) {
     final no = RDScheduleFactory.installmentNoFor(deposit.startDate, month);
-    return no >= 1 && no <= deposit.totalMonths;
+    if (no < 1 || deposit.totalMonths < 1) return false;
+    if (!deposit.isCollectingMonthly) {
+      if (summary != null) return summary.hasAgentFloat;
+      return deposit.openingReceivable > 0;
+    }
+    if (no <= deposit.totalMonths) return true;
+    if (summary != null) return summary.hasUnresolvedObligations(deposit);
+    return deposit.initialPaidInstallments < deposit.totalMonths ||
+        deposit.openingReceivable > 0;
   }
 }

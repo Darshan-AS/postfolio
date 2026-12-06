@@ -300,15 +300,43 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
         deposit = d;
     }
 
-    final repository = ref.read(oneTimeDepositRepositoryProvider);
-    final Result<void, String> result = id != null
-        ? await repository.updateOneTimeDeposit(deposit)
-        : await repository.createOneTimeDeposit(deposit);
+    final link = ref.keepAlive();
+    try {
+      final repository = ref.read(oneTimeDepositRepositoryProvider);
+      var toSave = deposit;
+      if (id != null) {
+        var existing = state.value?.where((d) => d.id == id).firstOrNull;
+        if (existing == null) {
+          switch (await repository.watchOneTimeDepositById(id).first) {
+            case Success(value: final found):
+              existing = found;
+            case Failure(:final error):
+              return Failure(error);
+          }
+        }
+        final validation = OneTimeDeposit.validateUpdate(
+          existing: existing,
+          updated: deposit,
+        );
+        if (validation case Failure(error: final err)) {
+          return Failure(err);
+        }
+        if (existing.extensions.isNotEmpty) {
+          toSave = deposit.copyWith(extensions: existing.extensions);
+        }
+      }
 
-    return switch (result) {
-      Success() => const Success<void, String>(null),
-      Failure(error: final err) => Failure<void, String>(err),
-    };
+      final Result<void, String> result = id != null
+          ? await repository.updateOneTimeDeposit(toSave)
+          : await repository.createOneTimeDeposit(toSave);
+
+      return switch (result) {
+        Success() => const Success<void, String>(null),
+        Failure(error: final err) => Failure<void, String>(err),
+      };
+    } finally {
+      link.close();
+    }
   }
 
   Future<Result<void, String>> deleteOneTimeDeposit(String id) async {

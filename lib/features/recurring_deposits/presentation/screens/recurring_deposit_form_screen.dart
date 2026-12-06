@@ -208,6 +208,8 @@ class _RecurringDepositForm extends HookConsumerWidget {
                                 startDateController: state.startDateController,
                                 showOnboarding: showOnboarding,
                                 state: state,
+                                isExtensionLocked:
+                                    editDeposit?.isExtended ?? false,
                               ),
                             InvestmentProjectionCard(
                               projection: state.projection,
@@ -366,6 +368,7 @@ Widget _buildInvestmentDetails(
   required TextEditingController startDateController,
   required ValueNotifier<bool> showOnboarding,
   required RecurringDepositFormState state,
+  bool isExtensionLocked = false,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final emphasized = AppTypography.emphasizedOf(context);
@@ -461,6 +464,7 @@ Widget _buildInvestmentDetails(
           controller: startDateController,
           labelText: t.recurringDeposits.fields.startDate,
           isRequired: true,
+          enabled: !isExtensionLocked,
           showPrefixIcon: stacked,
           onTap: () async {
             final picked = await showDatePicker(
@@ -503,11 +507,16 @@ Widget _buildInvestmentDetails(
         allowedTenuresInYears: selectedScheme.value.allowedTenuresInYears,
         selectedYears: selectedTermYears.value,
         selectedMonths: selectedTermMonths.value,
+        enabled: !isExtensionLocked,
         onChanged: (years, months) {
           selectedTermYears.value = years;
           selectedTermMonths.value = months;
         },
       ),
+      if (isExtensionLocked) ...[
+        AppSpacings.gapXs,
+        FormFieldSupportingText(t.lifecycle.extensions.rdBaseTermsLocked),
+      ],
       AppSpacings.gapMd,
       Align(
         alignment: AlignmentDirectional.centerStart,

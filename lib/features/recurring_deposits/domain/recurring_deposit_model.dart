@@ -359,6 +359,15 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
       !Money.equals(existing.openingReceivable, updated.openingReceivable) ||
       existing.startDate.toLocalDate() != updated.startDate.toLocalDate();
 
+  /// Whether [updated] changes any base schedule term coupled to `deposit_extensions`.
+  static bool extensionCoupledTermsChanged({
+    required RecurringDeposit existing,
+    required RecurringDeposit updated,
+  }) =>
+      existing.termYears != updated.termYears ||
+      existing.termMonths != updated.termMonths ||
+      existing.startDate.toLocalDate() != updated.startDate.toLocalDate();
+
   static Result<void, String> validateUpdate({
     required RecurringDeposit existing,
     required RecurringDeposit updated,
@@ -367,6 +376,10 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     if (hasPayments &&
         financialTermsChanged(existing: existing, updated: updated)) {
       return Failure(t.recurringDeposits.fields.financialTermsLocked);
+    }
+    if (existing.isExtended &&
+        extensionCoupledTermsChanged(existing: existing, updated: updated)) {
+      return Failure(t.lifecycle.extensions.rdBaseTermsLocked);
     }
     return const Success(null);
   }

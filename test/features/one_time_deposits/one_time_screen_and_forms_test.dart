@@ -11,6 +11,8 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
+import 'package:postfolio/core/widgets/forms/app_duration_input.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
@@ -359,6 +361,58 @@ void main() {
           find.byType(AppSegmentedButtonField<OneTimeDepositStatus>),
           findsNothing,
         );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'OneTimeDepositFormScreen locks scheme, startDate, and duration when deposit has extensions',
+      (tester) async {
+        final source = FakeDataSource();
+        final base = source.oneTimeDeposits.firstWhere(
+          (d) => d.schemeType == OneTimeSchemeType.timeDeposit,
+        );
+        final extended = base.copyWith(
+          extensions: [
+            DepositExtension(
+              id: 'ext-lock-ui',
+              extensionNo: 1,
+              extendedFromDate: base.maturityDate,
+              addedYears: 5,
+              addedMonths: 0,
+              interestRate: 7.5,
+            ),
+          ],
+        );
+
+        await pumpWithRouter(
+          tester,
+          child: OneTimeDepositFormScreen(depositId: extended.id),
+          customerRepo: FakeCustomerRepository(customers: source.customers),
+          otdRepo: FakeOneTimeDepositRepository(deposits: [extended]),
+        );
+
+        expect(
+          find.text(t.lifecycle.extensions.otdBaseTermsLocked),
+          findsOneWidget,
+        );
+        final schemeField = tester
+            .widget<AppSegmentedButtonField<OneTimeSchemeType>>(
+              find.byType(AppSegmentedButtonField<OneTimeSchemeType>),
+            );
+        expect(schemeField.enabled, isFalse);
+
+        final dateField = tester.widget<AppDateField>(
+          find.byType(AppDateField),
+        );
+        expect(dateField.enabled, isFalse);
+
+        final durationField = tester.widget<AppDurationInput>(
+          find.byType(AppDurationInput),
+        );
+        expect(durationField.enabled, isFalse);
+
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       },

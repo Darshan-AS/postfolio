@@ -300,7 +300,7 @@ class RecurringDepositsController extends _$RecurringDepositsController {
         openingReceivable: openingReceivableAmount,
       );
 
-      final RecurringDeposit deposit;
+      RecurringDeposit deposit;
       switch (createResult) {
         case Failure(error: final err):
           return Failure(err);
@@ -329,6 +329,13 @@ class RecurringDepositsController extends _$RecurringDepositsController {
         );
         // Only a terms change needs the ledger; metadata edits never depend on reading it.
         if (termsChangedOnExisting) {
+          if (existing.isExtended &&
+              RecurringDeposit.extensionCoupledTermsChanged(
+                existing: existing,
+                updated: deposit,
+              )) {
+            return Failure(t.lifecycle.extensions.rdBaseTermsLocked);
+          }
           final bool isLocked;
           switch (await _hasLedgerActivity(existing)) {
             case Success(:final value):
@@ -347,13 +354,19 @@ class RecurringDepositsController extends _$RecurringDepositsController {
             return Failure(err);
           }
         }
+        if (existing.extensions.isNotEmpty) {
+          // Preserve loaded extensions when rebuilding the cached summary.
+          deposit = deposit.copyWith(extensions: existing.extensions);
+        }
       }
 
       final saveResult = await repository.saveRecurringDeposit(deposit);
       if (saveResult case Success() when termsChangedOnExisting) {
-        await ref
-            .read(rDLedgerControllerProvider.notifier)
-            .rebuildSummary(deposit.id);
+        // Pass the saved deposit directly instead of reading from the Realtime stream,
+        // which may still hold the pre-edit `initialPaidInstallments` / terms.
+        await ref.read(rDLedgerControllerProvider.notifier).rebuildSummaries([
+          deposit,
+        ]);
       }
       return saveResult;
     } finally {
@@ -447,7 +460,7 @@ class RecurringDepositsController extends _$RecurringDepositsController {
     final link = ref.keepAlive();
     try {
       final repository = ref.read(recurringDepositRepositoryProvider);
-      final RecurringDeposit deposit;
+      RecurringDeposit deposit;
       switch (await repository.watchRecurringDepositById(accountId).first) {
         case Success(value: final found):
           deposit = found;

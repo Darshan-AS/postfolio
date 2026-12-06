@@ -169,14 +169,18 @@ BEGIN
   INSERT INTO public.rd_transactions (rd_id, agent_id, paid_date, amount, payment_mode)
     VALUES (v_rec.id, auth.uid(), '2026-07-20', 1000, 'cash');
 
-  -- Domain locking lives in Dart (RecurringDepositsController); SQL envelope persists cleanly.
-  v_saved := public.save_recurring_deposit(
-    v_rec.id, v_rec.customer_id, v_rec.status, v_rec.scheme_type,
-    NULL, NULL, v_rec.installment_amount + 100, v_rec.interest_rate,
-    v_rec.term_years, v_rec.term_months, v_rec.start_date, '[]'::jsonb,
-    v_rec.initial_paid_installments, v_rec.opening_receivable
-  );
-  ASSERT v_saved = v_rec.id, 'CASE 6b FAILED: expected save_recurring_deposit envelope to persist';
+  -- Structural integrity trigger on recurring_deposits rejects financial-term edits once facts exist.
+  BEGIN
+    v_saved := public.save_recurring_deposit(
+      v_rec.id, v_rec.customer_id, v_rec.status, v_rec.scheme_type,
+      NULL, NULL, v_rec.installment_amount + 100, v_rec.interest_rate,
+      v_rec.term_years, v_rec.term_months, v_rec.start_date, '[]'::jsonb,
+      v_rec.initial_paid_installments, v_rec.opening_receivable
+    );
+    RAISE EXCEPTION 'CASE 6b FAILED: expected financial-term edit on locked RD to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
 END $$;
 ROLLBACK;
 
@@ -242,37 +246,42 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== CASE 10: set_deposit_status preserves nominees, opening_receivable, and rd_ledger_summary (expect OK)'
+\echo '== CASE 10: set_deposit_status preserves nominees, opening_receivable, and fact-bearing rd_ledger_summary (expect OK)'
 BEGIN;
-UPDATE public.recurring_deposits SET opening_receivable = 750 WHERE id = :'rd_id';
 INSERT INTO public.rd_ledger_summary (rd_id, agent_id, facts_version, projected_on, open_items)
 VALUES (:'rd_id', :'owner', 42, '2026-07-20', '[]'::jsonb)
-ON CONFLICT (rd_id) DO UPDATE SET facts_version = 42;
+ON CONFLICT (rd_id) DO UPDATE SET facts_version = 42, is_stale = false;
+SELECT set_config('test.case10_rd', :'rd_id', true) \gset junk
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
 DO $$
 DECLARE
-  v_rd_id UUID := (SELECT id FROM public.recurring_deposits WHERE opening_receivable = 750 LIMIT 1);
+  v_rd_id UUID := current_setting('test.case10_rd')::uuid;
   v_status TEXT;
-  v_receivable NUMERIC;
+  v_receivable_before NUMERIC;
+  v_receivable_after NUMERIC;
   v_nominees INT;
   v_summary_ver BIGINT;
+  v_summary_stale BOOLEAN;
 BEGIN
+  SELECT opening_receivable INTO v_receivable_before FROM public.recurring_deposits WHERE id = v_rd_id;
   PERFORM public.set_deposit_status(v_rd_id, 'closed');
   SELECT
     d.status,
     d.opening_receivable,
     jsonb_array_length(v.nominees),
-    (SELECT s.facts_version FROM public.rd_ledger_summary s WHERE s.rd_id = v_rd_id)
-  INTO v_status, v_receivable, v_nominees, v_summary_ver
+    (SELECT s.facts_version FROM public.rd_ledger_summary s WHERE s.rd_id = v_rd_id),
+    (SELECT s.is_stale FROM public.rd_ledger_summary s WHERE s.rd_id = v_rd_id)
+  INTO v_status, v_receivable_after, v_nominees, v_summary_ver, v_summary_stale
   FROM public.recurring_deposits d
   JOIN public.recurring_deposit_details_view v ON v.id = d.id
   WHERE d.id = v_rd_id;
 
   ASSERT v_status = 'closed', 'CASE 10 FAILED: status was not updated to closed';
-  ASSERT v_receivable = 750, 'CASE 10 FAILED: opening_receivable was clobbered';
+  ASSERT v_receivable_after = v_receivable_before, 'CASE 10 FAILED: opening_receivable was clobbered';
   ASSERT v_nominees >= 1, 'CASE 10 FAILED: nominees were wiped by set_deposit_status';
   ASSERT v_summary_ver = 42, 'CASE 10 FAILED: rd_ledger_summary was deleted by set_deposit_status';
+  ASSERT v_summary_stale = TRUE, 'CASE 10 FAILED: fact-bearing rd_ledger_summary was not marked is_stale';
 END $$;
 ROLLBACK;
 
@@ -1837,4 +1846,252 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 25 SQL CONTRACT ASSERTIONS PASSED =='
+-- ------------------------------------------------------------------------------------------
+-- CASE 26: Structural Integrity Triggers & Atomic `rd_ledger_summary` Cache Invalidation
+-- ------------------------------------------------------------------------------------------
+BEGIN;
+SELECT set_config('test.int_owner', :'owner', true) \gset junk
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+
+DO $$
+DECLARE
+  v_owner UUID := current_setting('test.int_owner')::uuid;
+  v_cust UUID := 'aaaaaaaa-0000-4000-8000-000000000026';
+  v_rd_free UUID := 'bbbbbbbb-0000-4000-8000-000000000026';
+  v_rd_facts UUID := 'cccccccc-0000-4000-8000-000000000026';
+  v_otd_ext UUID := 'dddddddd-0000-4000-8000-000000000026';
+  v_ext_rd UUID := 'eeeeeeee-0000-4000-8000-000000000026';
+  v_ext_otd UUID := 'ffffffff-0000-4000-8000-000000000026';
+  v_caught BOOLEAN;
+  v_stale BOOLEAN;
+BEGIN
+  PERFORM public.save_customer_with_sb_account(
+    p_id => v_cust,
+    p_name => 'Integrity Guard Customer'
+  );
+
+  -- Create fact-free RD and seed a cached summary row
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd_free,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'recurringDeposit',
+    p_account_no => '0200099926',
+    p_installment_amount => 1000,
+    p_interest_rate => 6.70,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2025-01-10',
+    p_initial_paid_installments => 10
+  );
+  INSERT INTO public.rd_ledger_summary (rd_id, agent_id, facts_version, projected_on, paid_through_no, open_items)
+  VALUES (v_rd_free, v_owner, 0, DATE '2026-12-05', 10, '[]'::jsonb);
+
+  -- 26a. Fact-free RD: lowering initial_paid_installments deletes rd_ledger_summary atomically.
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd_free,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'recurringDeposit',
+    p_account_no => '0200099926',
+    p_installment_amount => 1000,
+    p_interest_rate => 6.70,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2025-01-10',
+    p_initial_paid_installments => 6
+  );
+  ASSERT NOT EXISTS (SELECT 1 FROM public.rd_ledger_summary WHERE rd_id = v_rd_free),
+    'CASE 26a FAILED: fact-free RD summary was not deleted after initial_paid_installments edit';
+
+  -- 26b. Fact-bearing RD: status & extension edits mark is_stale = true; apply_rd_ledger_change clears it.
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd_facts,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'recurringDeposit',
+    p_account_no => '0200099927',
+    p_installment_amount => 1000,
+    p_interest_rate => 6.70,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2021-01-10',
+    p_initial_paid_installments => 55
+  );
+  PERFORM public.apply_rd_ledger_change(
+    p_upsert_transactions => jsonb_build_array(jsonb_build_object(
+      'id', gen_random_uuid(),
+      'rd_id', v_rd_facts,
+      'paid_date', '2025-09-10',
+      'amount', 1000,
+      'payment_mode', 'cash'
+    )),
+    p_summaries => jsonb_build_array(jsonb_build_object(
+      'rd_id', v_rd_facts,
+      'facts_version', 1,
+      'projected_on', '2026-12-05',
+      'paid_through_no', 56,
+      'deposited_through_no', 55,
+      'open_items', '[]'::jsonb
+    ))
+  );
+  SELECT is_stale INTO v_stale FROM public.rd_ledger_summary WHERE rd_id = v_rd_facts;
+  ASSERT v_stale = FALSE, 'CASE 26b FAILED: fresh summary started as stale';
+
+  PERFORM public.set_deposit_status(
+    p_id => v_rd_facts,
+    p_status => 'discontinued',
+    p_discontinued_at => DATE '2026-12-05'
+  );
+  SELECT is_stale INTO v_stale FROM public.rd_ledger_summary WHERE rd_id = v_rd_facts;
+  ASSERT v_stale = TRUE, 'CASE 26b FAILED: fact-bearing RD summary was not marked is_stale on status change';
+
+  -- Rewriting summary via apply_rd_ledger_change clears is_stale back to false.
+  PERFORM public.apply_rd_ledger_change(
+    p_summaries => jsonb_build_array(jsonb_build_object(
+      'rd_id', v_rd_facts,
+      'facts_version', 1,
+      'projected_on', '2026-12-05',
+      'paid_through_no', 56,
+      'deposited_through_no', 55,
+      'open_items', '[]'::jsonb
+    ))
+  );
+  SELECT is_stale INTO v_stale FROM public.rd_ledger_summary WHERE rd_id = v_rd_facts;
+  ASSERT v_stale = FALSE, 'CASE 26b FAILED: apply_rd_ledger_change did not clear is_stale';
+
+  PERFORM public.set_deposit_status(p_id => v_rd_facts, p_status => 'active');
+  PERFORM public.apply_rd_ledger_change(
+    p_summaries => jsonb_build_array(jsonb_build_object(
+      'rd_id', v_rd_facts,
+      'facts_version', 1,
+      'projected_on', '2026-12-05',
+      'paid_through_no', 56,
+      'deposited_through_no', 55,
+      'open_items', '[]'::jsonb
+    ))
+  );
+  PERFORM public.save_deposit_extension(
+    p_id => v_ext_rd,
+    p_account_id => v_rd_facts,
+    p_extension_no => 1,
+    p_extended_from_date => DATE '2026-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 6.70,
+    p_rd_mode => 'withDeposits'
+  );
+  SELECT is_stale INTO v_stale FROM public.rd_ledger_summary WHERE rd_id = v_rd_facts;
+  ASSERT v_stale = TRUE, 'CASE 26b FAILED: save_deposit_extension did not mark fact-bearing RD summary is_stale';
+
+  -- 26c. BEFORE UPDATE trigger blocks financial-term edits on fact-bearing RD.
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.save_recurring_deposit(
+      p_id => v_rd_facts,
+      p_customer_id => v_cust,
+      p_status => 'active',
+      p_scheme_type => 'recurringDeposit',
+      p_account_no => '0200099927',
+      p_installment_amount => 2000,
+      p_interest_rate => 6.70,
+      p_term_years => 5,
+      p_term_months => 0,
+      p_start_date => DATE '2021-01-10',
+      p_initial_paid_installments => 55
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 26c FAILED: financial-term edit on fact-bearing RD was not blocked';
+
+  -- 26d. BEFORE UPDATE trigger blocks start_date edit on fact-free RD with extension.
+  PERFORM public.save_deposit_extension(
+    p_id => gen_random_uuid(),
+    p_account_id => v_rd_free,
+    p_extension_no => 1,
+    p_extended_from_date => DATE '2030-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 6.70,
+    p_rd_mode => 'withoutDeposits'
+  );
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.save_recurring_deposit(
+      p_id => v_rd_free,
+      p_customer_id => v_cust,
+      p_status => 'active',
+      p_scheme_type => 'recurringDeposit',
+      p_account_no => '0200099926',
+      p_installment_amount => 1000,
+      p_interest_rate => 6.70,
+      p_term_years => 5,
+      p_term_months => 0,
+      p_start_date => DATE '2025-02-10',
+      p_initial_paid_installments => 6
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 26d FAILED: start_date edit on extended RD was not blocked';
+
+  -- 26e. BEFORE UPDATE trigger blocks scheme_type/start_date/tenure edits on extended OTD.
+  PERFORM public.save_one_time_deposit(
+    p_id => v_otd_ext,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'timeDeposit',
+    p_account_no => '0300099926',
+    p_principal_amount => 50000,
+    p_interest_rate => 7.50,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2021-01-10'
+  );
+  PERFORM public.save_deposit_extension(
+    p_id => v_ext_otd,
+    p_account_id => v_otd_ext,
+    p_extension_no => 1,
+    p_extended_from_date => DATE '2026-01-10',
+    p_added_years => 5,
+    p_added_months => 0,
+    p_interest_rate => 7.50
+  );
+  v_caught := FALSE;
+  BEGIN
+    PERFORM public.save_one_time_deposit(
+      p_id => v_otd_ext,
+      p_customer_id => v_cust,
+      p_status => 'active',
+      p_scheme_type => 'monthlyIncomeScheme',
+      p_account_no => '0300099926',
+      p_principal_amount => 50000,
+      p_interest_rate => 7.50,
+      p_term_years => 5,
+      p_term_months => 0,
+      p_start_date => DATE '2021-01-10'
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_caught := TRUE;
+  END;
+  ASSERT v_caught, 'CASE 26e FAILED: scheme_type edit on extended OTD was not blocked';
+
+  -- Non-coupled edit (account_no) on extended OTD succeeds.
+  PERFORM public.save_one_time_deposit(
+    p_id => v_otd_ext,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'timeDeposit',
+    p_account_no => '0300099929',
+    p_principal_amount => 50000,
+    p_interest_rate => 7.50,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2021-01-10'
+  );
+END $$;
+ROLLBACK;
+
+\echo '== ALL 26 SQL CONTRACT ASSERTIONS PASSED =='

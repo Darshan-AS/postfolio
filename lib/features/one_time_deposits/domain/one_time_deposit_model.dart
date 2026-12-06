@@ -295,4 +295,25 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
       ),
     );
   }
+
+  /// Whether [updated] changes any base schedule term coupled to `deposit_extensions`.
+  static bool extensionCoupledTermsChanged({
+    required OneTimeDeposit existing,
+    required OneTimeDeposit updated,
+  }) =>
+      existing.schemeType != updated.schemeType ||
+      existing.termYears != updated.termYears ||
+      existing.termMonths != updated.termMonths ||
+      existing.startDate.toLocalDate() != updated.startDate.toLocalDate();
+
+  static Result<void, String> validateUpdate({
+    required OneTimeDeposit existing,
+    required OneTimeDeposit updated,
+  }) {
+    if (existing.isExtended &&
+        extensionCoupledTermsChanged(existing: existing, updated: updated)) {
+      return Failure(t.lifecycle.extensions.otdBaseTermsLocked);
+    }
+    return const Success(null);
+  }
 }

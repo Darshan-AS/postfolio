@@ -29,20 +29,27 @@ final class RDHubPendingChargesCaption extends RDHubRowCaption {
   const RDHubPendingChargesCaption({
     required this.feeDue,
     required this.priorOverdueCount,
+    this.readyForPoCount = 0,
+    this.hasReceivable = false,
   });
 
   final double feeDue;
   final int priorOverdueCount;
+  final int readyForPoCount;
+  final bool hasReceivable;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is RDHubPendingChargesCaption &&
           feeDue == other.feeDue &&
-          priorOverdueCount == other.priorOverdueCount;
+          priorOverdueCount == other.priorOverdueCount &&
+          readyForPoCount == other.readyForPoCount &&
+          hasReceivable == other.hasReceivable;
 
   @override
-  int get hashCode => Object.hash(feeDue, priorOverdueCount);
+  int get hashCode =>
+      Object.hash(feeDue, priorOverdueCount, readyForPoCount, hasReceivable);
 }
 
 final class RDHubPartialCaption extends RDHubRowCaption {
@@ -263,6 +270,8 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
         return RDHubPendingChargesCaption(
           feeDue: totalFeeDue,
           priorOverdueCount: priorOverdueCount,
+          readyForPoCount: readyForPoCount,
+          hasReceivable: hasReceivable,
         );
       }
       final status = displayStatus(now);
@@ -274,6 +283,9 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
       }
       if (status == RDInstallmentDisplayStatus.paidFromPocket) {
         return const RDHubFromPocketCaption();
+      }
+      if (readyForPoCount > 0) {
+        return RDHubReadyForPoCaption(count: readyForPoCount);
       }
       return null;
     }

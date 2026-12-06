@@ -79,6 +79,10 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     /// Fee component of [owedByCustomer] (informational).
     @Default(0.0) double feeDue,
     @Default(<RDOpenItem>[]) List<RDOpenItem> openItems,
+
+    /// Set by Postgres when the parent RD or its extensions change while ledger facts exist,
+    /// signalling the Hub to re-project without flashing a pristine fallback.
+    @Default(false) bool isStale,
     @TimestampConverter() DateTime? updatedAt,
   }) = _RDLedgerSummary;
 
@@ -165,6 +169,21 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     );
   }
 
+  /// Effective consecutive paid-through month verified against [deposit.initialPaidInstallments]
+  /// and [openItems]. Guards against a stale cached `paidThroughNo` that exceeds the deposit's
+  /// baseline without matching settled `openItems` (for example after `initialPaidInstallments`
+  /// was lowered).
+  int effectivePaidThroughNo(RecurringDeposit deposit) {
+    var through = deposit.initialPaidInstallments;
+    if (paidThroughNo <= through) return through;
+    for (var no = through + 1; no <= paidThroughNo; no++) {
+      final item = openItemFor(no);
+      if (item == null || !item.isSettled) break;
+      through = no;
+    }
+    return through;
+  }
+
   /// Unsettled months whose due date has passed by [asOf], evaluated now rather than at
   /// [projectedOn] — the stored [arrearsCount] goes stale across month boundaries for
   /// accounts with no recent writes.
@@ -175,7 +194,11 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
   }) {
     final day = RDLedgerProjector.effectiveAsOfFor(deposit, asOf);
     var count = 0;
-    for (var no = paidThroughNo + 1; no <= deposit.totalMonths; no++) {
+    for (
+      var no = effectivePaidThroughNo(deposit) + 1;
+      no <= deposit.totalMonths;
+      no++
+    ) {
       if (no <= deposit.initialPaidInstallments) continue;
       final inst = installmentFor(deposit, no, day, rules: rules);
       if (!inst.dueDate.isBefore(day)) break;
@@ -192,11 +215,28 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     RDLedgerRules rules = RDLedgerRules.standard,
   }) {
     final result = <RDInstallment>[];
-    for (var no = paidThroughNo + 1; no < installmentNo; no++) {
+    for (
+      var no = effectivePaidThroughNo(deposit) + 1;
+      no < installmentNo;
+      no++
+    ) {
       if (no <= deposit.initialPaidInstallments) continue;
       final inst = installmentFor(deposit, no, asOf, rules: rules);
       if (!inst.isCustomerSettled) result.add(inst);
     }
     return result;
   }
+
+  /// Whether the agent still has unresolved money on this account (cash in hand
+  /// awaiting PO deposit or unrecovered from-pocket receivable).
+  bool get hasAgentFloat =>
+      readyForPoCount > 0 ||
+      cashInHand > 0 ||
+      receivable > 0 ||
+      openingReceivableLeft > 0;
+
+  /// Whether [deposit] still has any unresolved obligation after its final scheduled month:
+  /// unpaid installments, cash in hand awaiting PO deposit, or an unrecovered receivable.
+  bool hasUnresolvedObligations(RecurringDeposit deposit) =>
+      effectivePaidThroughNo(deposit) < deposit.totalMonths || hasAgentFloat;
 }
