@@ -21,6 +21,8 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dar
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
@@ -808,6 +810,133 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    test(
+      'RDMonthlyOperationItem.periodLabel shows single month normally and full unpaid range with arrears',
+      () {
+        final summary = RDLedgerSummary.pristine(rd, today);
+        final dec = RDInstallment(
+          id: 'i-1',
+          rdId: rd.id,
+          installmentNo: 1,
+          installmentDate: DateTime(2025, 12, 5),
+          dueDate: DateTime(2025, 12, 15),
+          installmentAmount: 1000,
+        );
+        final feb = RDInstallment(
+          id: 'i-3',
+          rdId: rd.id,
+          installmentNo: 3,
+          installmentDate: DateTime(2026, 2, 5),
+          dueDate: DateTime(2026, 2, 15),
+          installmentAmount: 1000,
+        );
+
+        final single = RDMonthlyOperationItem(
+          deposit: rd,
+          installment: feb,
+          summary: summary,
+        );
+        expect(single.periodLabel, 'Feb 2026 (#3)');
+
+        final arrears = RDMonthlyOperationItem(
+          deposit: rd,
+          installment: feb,
+          summary: summary,
+          priorOpen: [dec],
+        );
+        expect(arrears.periodLabel, 'Dec 2025 – Feb 2026 (#1–3)');
+      },
+    );
+
+    testWidgets(
+      'RecurringDepositDetailScreen header merges Owes and from-pocket into a single line',
+      (tester) async {
+        final customerRepo = FakeCustomerRepository(
+          customers: [
+            Customer(
+              id: rd.customerId,
+              name: rd.customerName ?? 'Bruce Wayne',
+              phone: '9876543210',
+            ),
+          ],
+        );
+
+        // Case 1: owed == receivable (only opening receivable, no overdue installments).
+        final allFromPocketRd = rd.copyWith(
+          initialPaidInstallments: 4,
+          openingReceivable: 10000,
+        );
+        final ledgerRepo1 = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo1.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              recurringDepositRepositoryProvider.overrideWithValue(
+                FakeRecurringDepositRepository(deposits: [allFromPocketRd]),
+              ),
+              rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo1),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: RecurringDepositDetailScreen(depositId: allFromPocketRd.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.owesFromPocket(
+              amount: 10000.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Receivable'), findsNothing);
+
+        // Case 2: owed > receivable > 0 (opening receivable + 1 overdue month with fee).
+        final mixedRd = rd.copyWith(
+          initialPaidInstallments: 3,
+          openingReceivable: 1000,
+        );
+        final ledgerRepo2 = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo2.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              recurringDepositRepositoryProvider.overrideWithValue(
+                FakeRecurringDepositRepository(deposits: [mixedRd]),
+              ),
+              rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo2),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: RecurringDepositDetailScreen(depositId: mixedRd.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.owesWithFeeAndFromPocket(
+              amount: 2010.0.toRupeeFormat(),
+              fee: 10.0.toRupeeFormat(),
+              fromPocket: 1000.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Receivable'), findsNothing);
       },
     );
   });

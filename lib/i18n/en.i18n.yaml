@@ -338,8 +338,11 @@ recurringDeposits:
       other: "${n} months from pocket"
     owes: "Owes ${amount}"
     owesWithFee: "Owes ${amount} (incl. ${fee} fee)"
+    owesFromPocket: "Owes ${amount} (from pocket)"
+    owesFromPocketWithFee: "Owes ${amount} (incl. ${fee} fee · from pocket)"
+    owesPartFromPocket: "Owes ${amount} (${fromPocket} from pocket)"
+    owesWithFeeAndFromPocket: "Owes ${amount} (incl. ${fee} fee · ${fromPocket} from pocket)"
     credit: "Credit ${amount}"
-    receivable: "Receivable ${amount}"
     allSettled: "All settled"
   fields:
     status: "Status"

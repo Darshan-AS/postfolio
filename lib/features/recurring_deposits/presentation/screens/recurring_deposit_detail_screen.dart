@@ -15,6 +15,7 @@ import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
@@ -481,26 +482,46 @@ class _LedgerProgress extends StatelessWidget {
     final isSettled =
         projection != null && projection.nextDue == null && owed <= 0;
 
+    final isAllFromPocket = receivable > 0 && Money.equals(owed, receivable);
+    final hasPartialFromPocket = receivable > 0 && !isAllFromPocket;
+    final owedLine = owed > 0
+        ? (
+            text: isAllFromPocket
+                ? (feeDue > 0
+                      ? tabs.owesFromPocketWithFee(
+                          amount: owed.toRupeeFormat(),
+                          fee: feeDue.toRupeeFormat(),
+                        )
+                      : tabs.owesFromPocket(amount: owed.toRupeeFormat()))
+                : hasPartialFromPocket
+                ? (feeDue > 0
+                      ? tabs.owesWithFeeAndFromPocket(
+                          amount: owed.toRupeeFormat(),
+                          fee: feeDue.toRupeeFormat(),
+                          fromPocket: receivable.toRupeeFormat(),
+                        )
+                      : tabs.owesPartFromPocket(
+                          amount: owed.toRupeeFormat(),
+                          fromPocket: receivable.toRupeeFormat(),
+                        ))
+                : (feeDue > 0
+                      ? tabs.owesWithFee(
+                          amount: owed.toRupeeFormat(),
+                          fee: feeDue.toRupeeFormat(),
+                        )
+                      : tabs.owes(amount: owed.toRupeeFormat())),
+            color: isAllFromPocket
+                ? financial.receivable.onContainer
+                : financial.overdue.onContainer,
+          )
+        : null;
+
     final moneyLines = <({String text, Color color})>[
-      if (owed > 0)
-        (
-          text: feeDue > 0
-              ? tabs.owesWithFee(
-                  amount: owed.toRupeeFormat(),
-                  fee: feeDue.toRupeeFormat(),
-                )
-              : tabs.owes(amount: owed.toRupeeFormat()),
-          color: financial.overdue.onContainer,
-        ),
+      ?owedLine,
       if (credit > 0)
         (
           text: tabs.credit(amount: credit.toRupeeFormat()),
           color: scheme.primary,
-        ),
-      if (receivable > 0)
-        (
-          text: tabs.receivable(amount: receivable.toRupeeFormat()),
-          color: financial.receivable.onContainer,
         ),
       if (isSettled)
         (text: tabs.allSettled, color: financial.settled.onContainer),

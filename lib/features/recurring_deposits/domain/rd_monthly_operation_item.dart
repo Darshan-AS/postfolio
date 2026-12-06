@@ -1,10 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 
 export 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
 
@@ -106,6 +108,22 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
   }) = _RDMonthlyOperationItem;
 
   int get installmentNumber => installment.installmentNo;
+
+  /// Month-year label for the Hub row subtitle: `"Dec 2026 (#14)"` normally, or the full
+  /// unpaid range `"Sep–Dec 2026 (#11–14)"` when prior arrears are carried into this row.
+  String get periodLabel {
+    if (!hasPriorArrears || !isCustomerPending) {
+      return installment.monthYearLabel;
+    }
+    final earliest = priorOpen.first;
+    return t.recurringDeposits.ledger.format.rangeWithNos(
+      range: earliest.installmentDate.toShortMonthYearRangeTo(
+        installment.installmentDate,
+      ),
+      from: earliest.installmentNo.toString(),
+      to: installment.installmentNo.toString(),
+    );
+  }
 
   RDInstallmentDisplayStatus displayStatus(DateTime now) =>
       installment.displayStatusAt(now);

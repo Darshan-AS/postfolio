@@ -258,6 +258,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
         child: _IdentityLine(
           deposit: deposit,
           installment: inst,
+          periodLabel: item.periodLabel,
           status: status,
           now: now,
         ),
@@ -350,16 +351,18 @@ class RDMonthlyOperationCard extends StatelessWidget {
   }
 }
 
-/// `Inst 10 · A/c …7890 · due 15 Nov` (since `#serial` lives in the avatar).
+/// `Dec 2026 (#14) · A/c …7890 · due 15 Dec` (or `Sep–Dec 2026 (#11–14)` when in arrears).
 class _IdentityLine extends StatelessWidget {
   final RecurringDeposit deposit;
   final RDInstallment installment;
+  final String periodLabel;
   final RDInstallmentDisplayStatus status;
   final DateTime now;
 
   const _IdentityLine({
     required this.deposit,
     required this.installment,
+    required this.periodLabel,
     required this.status,
     required this.now,
   });
@@ -378,7 +381,7 @@ class _IdentityLine extends StatelessWidget {
         ? accountNo.substring(accountNo.length - _accountTailLength)
         : (accountNo.isEmpty ? t.common.notProvided : accountNo);
     final identityText = card.installmentIdentity(
-      installment: installment.monthYearLabel,
+      installment: periodLabel,
       account: card.accountTail(last4: last4),
     );
 
