@@ -294,7 +294,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         closureNotes: closureNotes?.trim().isEmpty == true
             ? null
             : closureNotes?.trim(),
-        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+        notes: BaseDeposit.normalizeNote(notes),
       ),
     );
   }

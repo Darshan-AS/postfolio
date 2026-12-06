@@ -436,8 +436,10 @@ SELECT seed.customer(
   'bruce.wayne@wayne.example'
 );
 SELECT seed.rd('bruce-a', 5, 5000, seed.dt(20, 10), 18, 'bruce');
+UPDATE public.recurring_deposits SET notes = 'Wayne Manor' WHERE id = seed.id('rd:bruce-a');
 SELECT seed.on_time('bruce-a', 2, 0);
 SELECT seed.rd('bruce-b', 6, 1500, seed.dt(7, 22), 5, 'bruce');
+UPDATE public.recurring_deposits SET notes = 'Damian school fund' WHERE id = seed.id('rd:bruce-b');
 SELECT seed.on_time('bruce-b', 2, 1);
 SELECT seed.otd('bruce-td2', 'bruce', 'timeDeposit', 1, 200000, 7.0, 2, 0, seed.dt(14, 12));
 SELECT seed.otd('bruce-td5', 'bruce', 'timeDeposit', 2, 500000, 7.5, 5, 0, seed.dt(38, 12));

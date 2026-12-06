@@ -1,9 +1,11 @@
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 import 'package:uuid/uuid.dart';
 
 /// Pure calendar arithmetic for an RD schedule. No money logic lives here.
@@ -99,5 +101,34 @@ abstract final class RDScheduleFactory {
     final elapsed =
         (asOf.year - startDate.year) * 12 + (asOf.month - startDate.month);
     return elapsed.clamp(0, totalMonths);
+  }
+
+  /// Live calendar preview for an onboarding baseline input (`"Through Dec 2026 · Next due: Jan 2027"`
+  /// or `"All 60 installments settled (through Dec 2030)"`), or `null` when input is empty/out of range.
+  static String? formatOnboardingPreview({
+    required DateTime startDate,
+    required int totalMonths,
+    required String rawPaidCount,
+  }) {
+    final parsed = int.tryParse(rawPaidCount.trim()) ?? 0;
+    if (parsed <= 0 || parsed > totalMonths) return null;
+    final through = installmentDateFor(
+      startDate,
+      parsed,
+    ).toShortMonthYearFormat();
+    if (parsed == totalMonths) {
+      return t.recurringDeposits.fields.initialPaidAllSettled(
+        count: parsed.toString(),
+        through: through,
+      );
+    }
+    final next = installmentDateFor(
+      startDate,
+      parsed + 1,
+    ).toShortMonthYearFormat();
+    return t.recurringDeposits.fields.initialPaidPreview(
+      through: through,
+      next: next,
+    );
   }
 }

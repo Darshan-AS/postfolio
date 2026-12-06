@@ -140,6 +140,7 @@ class FakeDataSource {
       DateTime? closedAt,
       ClosureReason? closureReason,
       String? closureNotes,
+      String? notes,
       double rate = 6.7,
       double openingReceivable = 0,
       List<Nominee> nominees = const [],
@@ -164,6 +165,7 @@ class FakeDataSource {
         closedAt: closedAt,
         closureReason: closureReason,
         closureNotes: closureNotes,
+        notes: notes,
         nominees: nominees,
       );
       rdList.add(rd);
@@ -469,6 +471,7 @@ class FakeDataSource {
       _dt(20, 10),
       18,
       customerKey: 'bruce',
+      notes: 'Wayne Manor',
       nominees: dickNominee,
     );
     onTime('bruce-a', 2, 0);
@@ -479,6 +482,7 @@ class FakeDataSource {
       _dt(7, 22),
       5,
       customerKey: 'bruce',
+      notes: 'Damian school fund',
       nominees: damianNominee,
     );
     onTime('bruce-b', 2, 1);

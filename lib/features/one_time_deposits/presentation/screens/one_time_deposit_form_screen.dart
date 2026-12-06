@@ -22,6 +22,7 @@ import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
 import 'package:postfolio/core/widgets/forms/app_duration_input.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
+import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 
 import 'package:postfolio/features/one_time_deposits/presentation/hooks/use_one_time_deposit_form.dart';
@@ -233,7 +234,9 @@ Widget _buildAccountInformation({
           HugeIcons.strokeRoundedNote,
           size: AppDimensions.iconMd,
         ),
-        inputFormatters: [LengthLimitingTextInputFormatter(80)],
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(BaseDeposit.maxNoteLength),
+        ],
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.next,
       ),

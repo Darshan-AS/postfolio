@@ -12,6 +12,7 @@ import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/core/services/projection_calculator.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
@@ -41,6 +42,7 @@ class RecurringDepositFormState {
   final ValueNotifier<bool> isSaving;
   final InvestmentProjection projection;
   final String amountInWords;
+  final String? initialPaidPreview;
   final CurrencyTextInputFormatter amountFormatter;
   final void Function(RecurringSchemeType scheme) onSchemeChanged;
   final void Function(DateTime pickedDate) onStartDateChanged;
@@ -71,6 +73,7 @@ class RecurringDepositFormState {
     required this.isSaving,
     required this.projection,
     required this.amountInWords,
+    this.initialPaidPreview,
     required this.amountFormatter,
     required this.onSchemeChanged,
     required this.onStartDateChanged,
@@ -167,6 +170,21 @@ RecurringDepositFormState useRecurringDepositForm({
   // Live Projection Calculation
   useListenable(installmentAmountController);
   useListenable(interestRateController);
+  useListenable(initialPaidInstallmentsController);
+
+  final initialPaidPreview = useMemoized(
+    () => RDScheduleFactory.formatOnboardingPreview(
+      startDate: startDate.value,
+      totalMonths: selectedTermYears.value * 12 + selectedTermMonths.value,
+      rawPaidCount: initialPaidInstallmentsController.text,
+    ),
+    [
+      startDate.value,
+      selectedTermYears.value,
+      selectedTermMonths.value,
+      initialPaidInstallmentsController.text,
+    ],
+  );
 
   final amountInWords = useMemoized(() {
     if (installmentAmountController.text.trim().isEmpty) return '';
@@ -315,6 +333,7 @@ RecurringDepositFormState useRecurringDepositForm({
     isSaving: isSaving,
     projection: projection,
     amountInWords: amountInWords,
+    initialPaidPreview: initialPaidPreview,
     amountFormatter: amountFormatter,
     onSchemeChanged: onSchemeChanged,
     onStartDateChanged: onStartDateChanged,

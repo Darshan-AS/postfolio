@@ -47,6 +47,18 @@ abstract interface class BaseDeposit {
 
   InvestmentProjection projectWithExtension(DepositExtension draft);
 
+  /// Maximum length for the optional one-line Account Note on RD and OTD.
+  static const int maxNoteLength = 80;
+
+  /// Trims [raw] and returns `null` when empty, clamping to [maxNoteLength] characters.
+  static String? normalizeNote(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed.length > maxNoteLength
+        ? trimmed.substring(0, maxNoteLength)
+        : trimmed;
+  }
+
   static String? validateAccountNo(String? accountNo) {
     return null;
   }

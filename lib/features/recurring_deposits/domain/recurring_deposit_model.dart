@@ -342,7 +342,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
         closureNotes: closureNotes?.trim().isEmpty == true
             ? null
             : closureNotes?.trim(),
-        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+        notes: BaseDeposit.normalizeNote(notes),
         initialPaidInstallments: initialPaidInstallments,
         openingReceivable: openingReceivable,
       ),

@@ -15,7 +15,6 @@ import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
-import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
@@ -32,6 +31,7 @@ import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
@@ -486,44 +486,43 @@ class _LedgerProgress extends StatelessWidget {
 
     final owed = summary?.owedByCustomer ?? 0.0;
     final credit = summary?.customerCredit ?? 0.0;
-    final receivable = summary?.receivable ?? 0.0;
-    final feeDue = summary?.feeDue ?? 0.0;
     final isSettled =
         projection != null && projection.nextDue == null && owed <= 0;
 
-    final isAllFromPocket = receivable > 0 && Money.equals(owed, receivable);
-    final hasPartialFromPocket = receivable > 0 && !isAllFromPocket;
-    final owedLine = owed > 0
-        ? (
-            text: isAllFromPocket
-                ? (feeDue > 0
-                      ? tabs.owesFromPocketWithFee(
-                          amount: owed.toRupeeFormat(),
-                          fee: feeDue.toRupeeFormat(),
-                        )
-                      : tabs.owesFromPocket(amount: owed.toRupeeFormat()))
-                : hasPartialFromPocket
-                ? (feeDue > 0
-                      ? tabs.owesWithFeeAndFromPocket(
-                          amount: owed.toRupeeFormat(),
-                          fee: feeDue.toRupeeFormat(),
-                          fromPocket: receivable.toRupeeFormat(),
-                        )
-                      : tabs.owesPartFromPocket(
-                          amount: owed.toRupeeFormat(),
-                          fromPocket: receivable.toRupeeFormat(),
-                        ))
-                : (feeDue > 0
-                      ? tabs.owesWithFee(
-                          amount: owed.toRupeeFormat(),
-                          fee: feeDue.toRupeeFormat(),
-                        )
-                      : tabs.owes(amount: owed.toRupeeFormat())),
-            color: isAllFromPocket
-                ? financial.receivable.onContainer
-                : financial.overdue.onContainer,
-          )
-        : null;
+    final owedLine = switch (summary?.owedBreakdown ?? const RDOwedNone()) {
+      RDOwedNone() => null,
+      RDOwedAllFromPocket(:final amount, :final feeDue) => (
+        text: feeDue > 0
+            ? tabs.owesFromPocketWithFee(
+                amount: amount.toRupeeFormat(),
+                fee: feeDue.toRupeeFormat(),
+              )
+            : tabs.owesFromPocket(amount: amount.toRupeeFormat()),
+        color: financial.receivable.onContainer,
+      ),
+      RDOwedMixed(:final amount, :final fromPocket, :final feeDue) => (
+        text: feeDue > 0
+            ? tabs.owesWithFeeAndFromPocket(
+                amount: amount.toRupeeFormat(),
+                fee: feeDue.toRupeeFormat(),
+                fromPocket: fromPocket.toRupeeFormat(),
+              )
+            : tabs.owesPartFromPocket(
+                amount: amount.toRupeeFormat(),
+                fromPocket: fromPocket.toRupeeFormat(),
+              ),
+        color: financial.overdue.onContainer,
+      ),
+      RDOwedStandard(:final amount, :final feeDue) => (
+        text: feeDue > 0
+            ? tabs.owesWithFee(
+                amount: amount.toRupeeFormat(),
+                fee: feeDue.toRupeeFormat(),
+              )
+            : tabs.owes(amount: amount.toRupeeFormat()),
+        color: financial.overdue.onContainer,
+      ),
+    };
 
     final moneyLines = <({String text, Color color})>[
       ?owedLine,

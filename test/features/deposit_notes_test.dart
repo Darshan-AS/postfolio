@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
@@ -21,11 +22,13 @@ import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_rep
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_form_screen.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_account_identity.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/recurring_deposit_card.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -84,6 +87,52 @@ void main() {
         expect(
           (blankOtd as Success<OneTimeDeposit, String>).value.notes,
           isNull,
+        );
+
+        // Domain note clamping & sheet identity inclusion.
+        final longNote = 'x' * (BaseDeposit.maxNoteLength + 20);
+        expect(
+          BaseDeposit.normalizeNote(longNote)?.length,
+          BaseDeposit.maxNoteLength,
+        );
+        expect(
+          rdAccountIdentity(
+            rd.copyWith(serialNo: '10', accountNo: '0200010010'),
+          ),
+          'Sl 10 · A/c …0010 · Bakery MG Road',
+        );
+
+        // Domain onboarding preview & owed breakdown helpers.
+        expect(
+          RDScheduleFactory.formatOnboardingPreview(
+            startDate: DateTime(2026, 1, 5),
+            totalMonths: 60,
+            rawPaidCount: '12',
+          ),
+          t.recurringDeposits.fields.initialPaidPreview(
+            through: 'Dec 2026',
+            next: 'Jan 2027',
+          ),
+        );
+        expect(
+          RDLedgerSummary(
+            rdId: rd.id,
+            factsVersion: 1,
+            projectedOn: today,
+            owedByCustomer: 1000,
+            receivable: 1000,
+          ).owedBreakdown,
+          isA<RDOwedAllFromPocket>(),
+        );
+        expect(
+          RDLedgerSummary(
+            rdId: rd.id,
+            factsVersion: 1,
+            projectedOn: today,
+            owedByCustomer: 2000,
+            receivable: 1000,
+          ).owedBreakdown,
+          isA<RDOwedMixed>(),
         );
       },
     );

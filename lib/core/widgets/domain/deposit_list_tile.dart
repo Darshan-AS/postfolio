@@ -4,6 +4,7 @@ import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -107,6 +108,8 @@ class DepositListTile extends StatelessWidget {
     final financial = AppFinancialColors.of(context);
     final emphasized = AppTypography.emphasizedOf(context);
 
+    final trimmedNote = BaseDeposit.normalizeNote(note);
+
     final needsAttention =
         urgency == MaturityUrgency.maturingSoon ||
         urgency == MaturityUrgency.matured;
@@ -138,6 +141,15 @@ class DepositListTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (trimmedNote != null) ...[
+              Text(
+                trimmedNote,
+                style: emphasized.bodySmall?.copyWith(color: scheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (subtitle.isNotEmpty) AppSpacings.gapXxs,
+            ],
             if (subtitle.isNotEmpty)
               EntityHero(
                 tag: titleIsAccount ? null : heroTag,
@@ -151,21 +163,8 @@ class DepositListTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-            if (note != null && note!.trim().isNotEmpty) ...[
-              if (subtitle.isNotEmpty) AppSpacings.gapXxs,
-              Text(
-                note!.trim(),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
             if (needsAttention) ...[
-              if (subtitle.isNotEmpty ||
-                  (note != null && note!.trim().isNotEmpty))
-                AppSpacings.gapXs,
+              if (subtitle.isNotEmpty || trimmedNote != null) AppSpacings.gapXs,
               Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

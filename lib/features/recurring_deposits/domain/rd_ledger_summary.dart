@@ -107,6 +107,23 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
 
   double get cashInHand => Money.round(cashInHandCash + cashInHandDigital);
 
+  /// Classifies [owedByCustomer] relative to [receivable] so UI headers never duplicate
+  /// total debt alongside its from-pocket subset.
+  RDOwedBreakdown get owedBreakdown {
+    if (owedByCustomer <= 0) return const RDOwedNone();
+    if (receivable > 0 && Money.equals(owedByCustomer, receivable)) {
+      return RDOwedAllFromPocket(amount: owedByCustomer, feeDue: feeDue);
+    }
+    if (receivable > 0) {
+      return RDOwedMixed(
+        amount: owedByCustomer,
+        fromPocket: receivable,
+        feeDue: feeDue,
+      );
+    }
+    return RDOwedStandard(amount: owedByCustomer, feeDue: feeDue);
+  }
+
   /// Date of the most recent Post Office visit recorded after onboarding, if any.
   DateTime? get lastPoVisitOn {
     DateTime? latest;
@@ -239,4 +256,37 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
   /// unpaid installments, cash in hand awaiting PO deposit, or an unrecovered receivable.
   bool hasUnresolvedObligations(RecurringDeposit deposit) =>
       effectivePaidThroughNo(deposit) < deposit.totalMonths || hasAgentFloat;
+}
+
+/// Pure domain classification of a customer's current debt relative to the agent's
+/// from-pocket receivable so presentation headers render one clear line via `switch`.
+sealed class RDOwedBreakdown {
+  const RDOwedBreakdown();
+}
+
+final class RDOwedNone extends RDOwedBreakdown {
+  const RDOwedNone();
+}
+
+final class RDOwedAllFromPocket extends RDOwedBreakdown {
+  final double amount;
+  final double feeDue;
+  const RDOwedAllFromPocket({required this.amount, required this.feeDue});
+}
+
+final class RDOwedMixed extends RDOwedBreakdown {
+  final double amount;
+  final double fromPocket;
+  final double feeDue;
+  const RDOwedMixed({
+    required this.amount,
+    required this.fromPocket,
+    required this.feeDue,
+  });
+}
+
+final class RDOwedStandard extends RDOwedBreakdown {
+  final double amount;
+  final double feeDue;
+  const RDOwedStandard({required this.amount, required this.feeDue});
 }

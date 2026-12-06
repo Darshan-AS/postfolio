@@ -2,6 +2,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -171,6 +172,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
 
     final inst = item.installment;
     final deposit = item.deposit;
+    final trimmedNote = BaseDeposit.normalizeNote(deposit.notes);
     final status = item.displayStatus(now);
     final inArrears = item.hasPriorArrears && status.isCustomerPending;
 
@@ -257,12 +259,10 @@ class RDMonthlyOperationCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (deposit.notes != null && deposit.notes!.trim().isNotEmpty) ...[
+            if (trimmedNote != null) ...[
               Text(
-                deposit.notes!.trim(),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                trimmedNote,
+                style: emphasized.bodySmall?.copyWith(color: scheme.onSurface),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

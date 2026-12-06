@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/customers/presentation/widgets/customer_selection_field.dart';
@@ -295,7 +296,9 @@ Widget _buildAccountInformation(
           HugeIcons.strokeRoundedNote,
           size: AppDimensions.iconMd,
         ),
-        inputFormatters: [LengthLimitingTextInputFormatter(80)],
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(BaseDeposit.maxNoteLength),
+        ],
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.next,
       ),
@@ -429,55 +432,20 @@ Widget _buildInvestmentDetails(
                   ),
               textInputAction: TextInputAction.next,
             ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: state.initialPaidInstallmentsController,
-              builder: (context, value, _) {
-                final totalMonths =
-                    selectedTermYears.value * 12 + selectedTermMonths.value;
-                final parsed = int.tryParse(value.text.trim()) ?? 0;
-                final preview = parsed > 0 && parsed <= totalMonths
-                    ? (parsed == totalMonths
-                          ? t.recurringDeposits.fields.initialPaidAllSettled(
-                              count: parsed.toString(),
-                              through: RDScheduleFactory.installmentDateFor(
-                                startDate.value,
-                                parsed,
-                              ).toShortMonthYearFormat(),
-                            )
-                          : t.recurringDeposits.fields.initialPaidPreview(
-                              through: RDScheduleFactory.installmentDateFor(
-                                startDate.value,
-                                parsed,
-                              ).toShortMonthYearFormat(),
-                              next: RDScheduleFactory.installmentDateFor(
-                                startDate.value,
-                                parsed + 1,
-                              ).toShortMonthYearFormat(),
-                            ))
-                    : null;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (preview != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: AppDimensions.paddingLg,
-                          end: AppDimensions.paddingLg,
-                          top: AppDimensions.paddingXs,
-                        ),
-                        child: Text(
-                          preview,
-                          style: emphasized.bodySmall?.copyWith(
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                    FormFieldSupportingText(
-                      t.recurringDeposits.fields.initialPaidInstallmentsHelper,
-                    ),
-                  ],
-                );
-              },
+            if (state.initialPaidPreview != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppDimensions.paddingLg,
+                  end: AppDimensions.paddingLg,
+                  top: AppDimensions.paddingXs,
+                ),
+                child: Text(
+                  state.initialPaidPreview!,
+                  style: emphasized.bodySmall?.copyWith(color: scheme.primary),
+                ),
+              ),
+            FormFieldSupportingText(
+              t.recurringDeposits.fields.initialPaidInstallmentsHelper,
             ),
             AppSpacings.gapLg,
             AppTextField(
