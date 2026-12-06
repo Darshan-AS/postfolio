@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🚀 Production Release `v3.3.0+29` (Play Store + Firebase Web Hosting — 2026-12-06)
+*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-06_session_1.md`. Includes 2 additive Supabase migrations (`20261205000000_deposit_integrity_and_cache_invalidation.sql`, `20261206000000_deposit_notes.sql`).*
+- [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.2.1+28` -> `3.3.0+29` covering Account Notes on RD & OTD, calendar month-year labels, Monthly Hub arrears range & unified RD Detail owes line, and summary-cache/term-lock hardening.
+- [ ] **Local Builds, CI Gate, Approval-Gated Prod DB Migrations & Tag `v3.3.0+29`**: Verify local prod `.aab` + Web Wasm builds, push `main`, clear `CI Quality & Database Contract Gate`, push tag `v3.3.0+29`, and approve `production-db` migration in `App Release Pipeline`.
+- [ ] **Device Smoke Test**: Install and smoke-test the `v3.3.0+29` production build on device.
+
 ## 📝 Deposit Account Notes on RD & OTD (2026-12-06)
 *Log: `.agents/session_logs/2026-12-06_session_1.md`.*
 - [x] **Migration & SQL Contracts (`20261206000000_deposit_notes.sql`, `rd_ledger_facts_rls.sql`)**: Added nullable `notes TEXT` to `recurring_deposits` and `one_time_deposits`, exposed on both detail views, extended `save_recurring_deposit` / `save_one_time_deposit` (`p_notes`), and verified **27/27** SQL contract assertions.

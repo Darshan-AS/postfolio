@@ -8,6 +8,17 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.3.0',
+    title: 'Account Notes & Clear Month-Year Labels',
+    date: 'Dec 2026',
+    highlights: [
+      'Add a 1-line Account Note to any RD or One-Time Deposit to tell same-name accounts apart, searchable in Monthly Hub and deposit lists.',
+      'Month and year labels now appear everywhere across Passbook, Monthly Hub, Collect, Deposit, and Transactions instead of bare installment numbers.',
+      'Cleaner Monthly Hub rows with full arrears ranges and a single unified Owes line showing from-pocket amounts on RD details.',
+      'Hardened arrears tracking, past-maturity float visibility, and account term locks.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.2.1',
     title: 'In-App Updates & Smoother Back Transitions',
     date: 'Dec 2026',

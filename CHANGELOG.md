@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0+29] - 2026-12-06
+
+Account Notes for disambiguating same-name RD & OTD accounts, calendar month-year labels across every RD screen and sheet, unified RD Detail owes/from-pocket display, and hardened Monthly Hub arrears stacking & deposit structural integrity guards.
+
+### Added
+- **Account Notes on RD & OTD (`20261206000000_deposit_notes.sql`)**:
+  - Added optional 1-line `Account Note` (`notes TEXT`, 80-char normalized limit via `BaseDeposit.maxNoteLength`) to both `recurring_deposits` and `one_time_deposits`, always editable even on ledger-locked or extended accounts.
+  - Surfaced `Account Note` directly under the customer name on Monthly Hub cards, RD/OTD list tiles, Collect/Deposit sheet headers (`rdAccountIdentity`), and Account Info on both detail screens, and indexed it in Monthly Hub, RD, and OTD search.
+- **Calendar Month-Year Labels Across All RD Surfaces**:
+  - Replaced bare `Inst N`, `Inst 0`, `Inst X–X`, year-less dates, and ordinal-only `Year N` accordion headers with unified calendar labels (`Nov 2026 (#14)`, `Oct–Nov 2026 (#13–14)`, `Year 3 · Apr 2025 – Mar 2026`) across RD Detail, Passbook, Month Inspector, Collect/Deposit sheets, Transactions, and Monthly Hub.
+  - Added live calendar preview (`Through Dec 2026 · Next due: Jan 2027`) for onboarding baseline installments on Create/Edit RD forms, and showed the full unpaid month range (`Sep–Dec 2026 (#11–14)`) on Monthly Hub rows with carried arrears.
+- **Deposit Structural Integrity & Atomic Cache Invalidation (`20261205000000_deposit_integrity_and_cache_invalidation.sql`)**:
+  - Added `rd_ledger_summary.is_stale` + hybrid invalidation triggers (`DELETE` on fact-free RDs, `is_stale = true` on fact-bearing RDs) and table-level `BEFORE UPDATE` locks protecting RD ledger-activity terms and RD/OTD extension-coupled base terms.
+
+### Changed
+- **RD Detail Header & Monthly Hub Clarity**:
+  - Unified RD Detail `Owes` and `Receivable` into a single debt line (`Owes ₹10,000 (from pocket)` in purple when all debt is from pocket, or `Owes ₹2,000 (₹1,000 from pocket)` when mixed) via pure domain `RDOwedBreakdown`.
+  - Removed the redundant `A/c …XXXX` tail from Monthly Hub row subtitles so rows stay focused on month/range, due date, and optional Account Note.
+
+### Fixed
+- **Monthly Hub Arrears Self-Healing & Agent Float Visibility**:
+  - Fixed a stale `rd_ledger_summary` rebuild race when editing RD terms (`saveRecurringDeposit` now projects from the saved deposit directly) and added `effectivePaidThroughNo` self-healing.
+  - Kept past-maturity active RDs and discontinued/`withoutDeposits` RDs visible in Monthly Hub & `globalAgentFloat` while unresolved obligations or agent float remain, and surfaced prior in-hand `Deposit` actions on unpaid Hub rows.
+
+### Notes
+- Includes 2 additive Supabase migrations (`20261205000000_deposit_integrity_and_cache_invalidation.sql`, `20261206000000_deposit_notes.sql`), applied via `release.yml`'s approval-gated `migrate-production-db` job before publishing.
+
 ## [3.2.1+28] - 2026-12-05
 
 Google Play In-App Updates on Android, smoother predictive-back transitions under root banners, and hardened CI/CD release & nightly backup workflows.
