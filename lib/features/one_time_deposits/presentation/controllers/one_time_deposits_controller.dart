@@ -192,7 +192,8 @@ Future<UnmodifiableListView<OneTimeDeposit>> filteredOneTimeDeposits(
           (d.customerName ?? customerMap[d.customerId])?.toLowerCase() ?? '';
       return (d.accountNo?.toLowerCase().contains(query) ?? false) ||
           customerName.contains(query) ||
-          d.schemeType.displayName.toLowerCase().contains(query);
+          d.schemeType.displayName.toLowerCase().contains(query) ||
+          (d.notes?.toLowerCase().contains(query) ?? false);
     }).toList();
   }
 
@@ -264,6 +265,7 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     List<Nominee> nominees = const [],
   }) async {
     final depositId = id ?? const Uuid().v7();
@@ -287,6 +289,7 @@ class OneTimeDepositsController extends _$OneTimeDepositsController {
       closedAt: closedAt,
       closureReason: closureReason,
       closureNotes: closureNotes,
+      notes: notes,
       startDate: startDate,
       nominees: nominees,
       postalRateService: postalRateService,

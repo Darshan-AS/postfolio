@@ -443,7 +443,8 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> filteredMonthlyOperations(
       final d = item.deposit;
       return (d.serialNo?.toLowerCase().contains(q) ?? false) ||
           (d.accountNo?.toLowerCase().contains(q) ?? false) ||
-          (d.customerName?.toLowerCase().contains(q) ?? false);
+          (d.customerName?.toLowerCase().contains(q) ?? false) ||
+          (d.notes?.toLowerCase().contains(q) ?? false);
     });
   }
 

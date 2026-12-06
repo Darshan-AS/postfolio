@@ -40,6 +40,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     @NullableDateOnlyConverter() DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? createdAt,
     @TimestampConverter() @JsonKey(includeIfNull: false) DateTime? updatedAt,
     @JsonKey(includeIfNull: false) String? migrationSource,
@@ -214,6 +215,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     PostalRateService postalRateService = const PostalRateService(),
   }) {
     final postalTerms = postalRateService.resolveOneTimeSchemeTerms(
@@ -292,6 +294,7 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         closureNotes: closureNotes?.trim().isEmpty == true
             ? null
             : closureNotes?.trim(),
+        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       ),
     );
   }

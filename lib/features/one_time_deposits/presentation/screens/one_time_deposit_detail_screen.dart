@@ -303,6 +303,15 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                     onTap: () =>
                         CustomerDetailRoute(deposit.customerId).push(context),
                   ),
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedNote,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.oneTimeDeposits.fields.notes,
+                    value: deposit.notes,
+                    hideIfNull: true,
+                  ),
                 ],
               ),
               if (deposit.extensions.isNotEmpty) ...[

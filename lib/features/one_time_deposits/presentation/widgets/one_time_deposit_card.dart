@@ -145,6 +145,7 @@ class _OneTimeDepositTile extends StatelessWidget {
       titleIsAccount: titleIsAccount,
       title: title,
       subtitle: subtitle,
+      note: deposit.notes,
       avatarText: deposit.schemeType.shortName,
       avatarSubtext: deposit.schemeTermLabel,
       avatarShape: deposit.schemeType.avatarShape,

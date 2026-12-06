@@ -156,6 +156,7 @@ class _RecurringDepositTile extends StatelessWidget {
       titleIsAccount: titleIsAccount,
       title: title,
       subtitle: subtitle,
+      note: deposit.notes,
       avatarText: deposit.avatarLabel,
       avatarShape: RecurringSchemeType.recurringDeposit.avatarShape,
       avatarBackgroundColor: scheme.secondaryContainer,

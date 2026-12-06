@@ -49,7 +49,7 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
       'serial_no,installment_amount,interest_rate,term_years,term_months,'
       'start_date,initial_paid_installments,opening_receivable,'
       'discontinued_at,closed_at,closure_reason,closure_notes,'
-      'extensions,created_at,updated_at';
+      'extensions,notes,created_at,updated_at';
 
   @override
   Stream<Result<List<RecurringDeposit>, String>> watchRecurringDeposits() {
@@ -234,6 +234,7 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           'p_closed_at': deposit.closedAt?.toDateOnlyString(),
           'p_closure_reason': deposit.closureReason?.toJson(),
           'p_closure_notes': deposit.closureNotes,
+          'p_notes': deposit.notes,
           if (_isActingAsOther) 'p_agent_id': _agentId,
         },
       );

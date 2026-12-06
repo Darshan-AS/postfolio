@@ -25,6 +25,7 @@ class RecurringDepositFormState {
   final GlobalKey<FormState> formKey;
   final TextEditingController serialNoController;
   final TextEditingController accountNoController;
+  final TextEditingController notesController;
   final TextEditingController installmentAmountController;
   final TextEditingController interestRateController;
   final TextEditingController startDateController;
@@ -54,6 +55,7 @@ class RecurringDepositFormState {
     required this.formKey,
     required this.serialNoController,
     required this.accountNoController,
+    required this.notesController,
     required this.installmentAmountController,
     required this.interestRateController,
     required this.startDateController,
@@ -122,6 +124,7 @@ RecurringDepositFormState useRecurringDepositForm({
   final accountNoController = useTextEditingController(
     text: deposit?.accountNo,
   );
+  final notesController = useTextEditingController(text: deposit?.notes);
   final installmentAmountController = useTextEditingController(
     text: deposit != null
         ? amountFormatter.formatDouble(deposit.installmentAmount)
@@ -270,6 +273,7 @@ RecurringDepositFormState useRecurringDepositForm({
             closedAt: isClosed ? deposit?.closedAt : null,
             closureReason: isClosed ? deposit?.closureReason : null,
             closureNotes: isClosed ? deposit?.closureNotes : null,
+            notes: notesController.text,
             startDate: startDate.value,
             nominees: nominees.value,
             initialPaidInstallments: initialPaidInstallmentsController.text,
@@ -295,6 +299,7 @@ RecurringDepositFormState useRecurringDepositForm({
     formKey: formKey,
     serialNoController: serialNoController,
     accountNoController: accountNoController,
+    notesController: notesController,
     installmentAmountController: installmentAmountController,
     interestRateController: interestRateController,
     startDateController: startDateController,

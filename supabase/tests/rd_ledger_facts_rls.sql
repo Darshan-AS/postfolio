@@ -2094,4 +2094,95 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 26 SQL CONTRACT ASSERTIONS PASSED =='
+\echo '== CASE 27: Deposit notes persist on RD & OTD, trim blanks to NULL, and stay editable when ledger-locked =='
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_cust UUID := (SELECT id FROM public.customers WHERE agent_id = auth.uid() LIMIT 1);
+  v_rd UUID := gen_random_uuid();
+  v_otd UUID := gen_random_uuid();
+  v_rd_note TEXT;
+  v_otd_note TEXT;
+  v_stale BOOLEAN;
+BEGIN
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'recurringDeposit',
+    p_account_no => '0200099927',
+    p_serial_no => '927',
+    p_installment_amount => 1000,
+    p_interest_rate => 6.70,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2026-01-10',
+    p_notes => '  Bakery MG Road  '
+  );
+  SELECT notes INTO v_rd_note FROM public.recurring_deposit_details_view WHERE id = v_rd;
+  ASSERT v_rd_note = 'Bakery MG Road', 'CASE 27a FAILED: RD notes not trimmed/exposed in view';
+
+  -- Record a ledger transaction + summary, then edit notes: must succeed and NOT mark summary stale.
+  PERFORM public.apply_rd_ledger_change(
+    p_upsert_transactions => jsonb_build_array(jsonb_build_object(
+      'id', gen_random_uuid(), 'rd_id', v_rd, 'paid_date', '2026-02-10', 'amount', 1000, 'payment_mode', 'cash')),
+    p_summaries => jsonb_build_array(jsonb_build_object(
+      'rd_id', v_rd, 'facts_version', 1, 'projected_on', '2026-02-10', 'paid_through_no', 1))
+  );
+  PERFORM public.save_recurring_deposit(
+    p_id => v_rd,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'recurringDeposit',
+    p_account_no => '0200099927',
+    p_serial_no => '927',
+    p_installment_amount => 1000,
+    p_interest_rate => 6.70,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2026-01-10',
+    p_notes => 'Daughter RD'
+  );
+  SELECT notes INTO v_rd_note FROM public.recurring_deposit_details_view WHERE id = v_rd;
+  SELECT is_stale INTO v_stale FROM public.rd_ledger_summary WHERE rd_id = v_rd;
+  ASSERT v_rd_note = 'Daughter RD' AND NOT v_stale,
+    'CASE 27b FAILED: RD notes edit failed or wrongly invalidated summary';
+
+  -- Whitespace-only note normalizes to NULL on OTD.
+  PERFORM public.save_one_time_deposit(
+    p_id => v_otd,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'timeDeposit',
+    p_account_no => '0300099927',
+    p_principal_amount => 25000,
+    p_interest_rate => 7.50,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2026-01-10',
+    p_notes => 'Shop FD'
+  );
+  SELECT notes INTO v_otd_note FROM public.one_time_deposit_details_view WHERE id = v_otd;
+  ASSERT v_otd_note = 'Shop FD', 'CASE 27c FAILED: OTD notes not exposed in view';
+
+  PERFORM public.save_one_time_deposit(
+    p_id => v_otd,
+    p_customer_id => v_cust,
+    p_status => 'active',
+    p_scheme_type => 'timeDeposit',
+    p_account_no => '0300099927',
+    p_principal_amount => 25000,
+    p_interest_rate => 7.50,
+    p_term_years => 5,
+    p_term_months => 0,
+    p_start_date => DATE '2026-01-10',
+    p_notes => '   '
+  );
+  SELECT notes INTO v_otd_note FROM public.one_time_deposit_details_view WHERE id = v_otd;
+  ASSERT v_otd_note IS NULL, 'CASE 27d FAILED: blank OTD notes did not normalize to NULL';
+END $$;
+ROLLBACK;
+
+\echo '== ALL 27 SQL CONTRACT ASSERTIONS PASSED =='

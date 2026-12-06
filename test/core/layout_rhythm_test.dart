@@ -240,10 +240,11 @@ void main() {
           tester.getRect(find.byWidget(element.widget)),
       ]..sort((a, b) => a.top.compareTo(b.top));
       expect(fields.length, greaterThan(4));
-      // Serial No. & Account No. share the first row; Installment Amount then Start Date
-      // | Interest Rate sit 16dp apart inside Investment Details.
+      // Serial No. & Account No. share the first row, followed 16dp below by Account Note;
+      // Installment Amount then Start Date | Interest Rate sit 16dp apart inside Investment Details.
       expect(fields[0].top, fields[1].top);
-      expect(fields[3].top - fields[2].bottom, AppDimensions.paddingLg);
+      expect(fields[2].top - fields[0].bottom, AppDimensions.paddingLg);
+      expect(fields[4].top - fields[3].bottom, AppDimensions.paddingLg);
     });
   });
 

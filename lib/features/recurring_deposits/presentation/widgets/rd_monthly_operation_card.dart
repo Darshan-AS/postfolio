@@ -27,8 +27,6 @@ typedef RDOperationActionSpec = ({
   VoidCallback? onPressed,
 });
 
-const int _accountTailLength = 4;
-
 /// One row of the Monthly Hub. Strictly declarative — reads domain properties
 /// from [RDMonthlyOperationItem].
 ///
@@ -255,12 +253,28 @@ class RDMonthlyOperationCard extends StatelessWidget {
       title: deposit.customerName ?? t.recurringDeposits.unnamedCustomer,
       subtitle: Padding(
         padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
-        child: _IdentityLine(
-          deposit: deposit,
-          installment: inst,
-          periodLabel: item.periodLabel,
-          status: status,
-          now: now,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (deposit.notes != null && deposit.notes!.trim().isNotEmpty) ...[
+              Text(
+                deposit.notes!.trim(),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              AppSpacings.gapXxs,
+            ],
+            _IdentityLine(
+              installment: inst,
+              periodLabel: item.periodLabel,
+              status: status,
+              now: now,
+            ),
+          ],
         ),
       ),
       trailing: trailingMoney,
@@ -351,16 +365,14 @@ class RDMonthlyOperationCard extends StatelessWidget {
   }
 }
 
-/// `Dec 2026 (#14) · A/c …7890 · due 15 Dec` (or `Sep–Dec 2026 (#11–14)` when in arrears).
+/// `Dec 2026 (#14)  due 15 Dec` (or `Sep–Dec 2026 (#11–14)` when in arrears).
 class _IdentityLine extends StatelessWidget {
-  final RecurringDeposit deposit;
   final RDInstallment installment;
   final String periodLabel;
   final RDInstallmentDisplayStatus status;
   final DateTime now;
 
   const _IdentityLine({
-    required this.deposit,
     required this.installment,
     required this.periodLabel,
     required this.status,
@@ -371,29 +383,19 @@ class _IdentityLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final card = t.recurringDeposits.monthlyOperations.card;
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
-    );
-
-    final accountNo = deposit.accountNo ?? '';
-    final last4 = accountNo.length > _accountTailLength
-        ? accountNo.substring(accountNo.length - _accountTailLength)
-        : (accountNo.isEmpty ? t.common.notProvided : accountNo);
-    final identityText = card.installmentIdentity(
-      installment: periodLabel,
-      account: card.accountTail(last4: last4),
     );
 
     final (dueText, dueStyle) = _dueText(context);
 
     return Wrap(
-      spacing: AppDimensions.paddingXs,
+      spacing: AppDimensions.paddingSm,
       runSpacing: AppDimensions.paddingXxs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          identityText,
+          periodLabel,
           style: muted,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

@@ -181,7 +181,8 @@ Future<UnmodifiableListView<RecurringDeposit>> filteredRecurringDeposits(
       return (d.accountNo?.toLowerCase().contains(query) ?? false) ||
           customerName.contains(query) ||
           d.schemeType.displayName.toLowerCase().contains(query) ||
-          (d.serialNo?.toLowerCase().contains(query) ?? false);
+          (d.serialNo?.toLowerCase().contains(query) ?? false) ||
+          (d.notes?.toLowerCase().contains(query) ?? false);
     }).toList();
   }
 
@@ -261,6 +262,7 @@ class RecurringDepositsController extends _$RecurringDepositsController {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     List<Nominee> nominees = const [],
     String initialPaidInstallments = '0',
     String openingReceivable = '0',
@@ -293,6 +295,7 @@ class RecurringDepositsController extends _$RecurringDepositsController {
         closedAt: closedAt,
         closureReason: closureReason,
         closureNotes: closureNotes,
+        notes: notes,
         startDate: startDate,
         nominees: nominees,
         postalRateService: postalRateService,

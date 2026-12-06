@@ -44,6 +44,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     @NullableDateOnlyConverter() DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     @Default(0) int initialPaidInstallments,
 
     /// Amount the customer already owed the agent at onboarding (months the agent had
@@ -269,6 +270,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     PostalRateService postalRateService = const PostalRateService(),
     int initialPaidInstallments = 0,
     double openingReceivable = 0.0,
@@ -340,6 +342,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
         closureNotes: closureNotes?.trim().isEmpty == true
             ? null
             : closureNotes?.trim(),
+        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
         initialPaidInstallments: initialPaidInstallments,
         openingReceivable: openingReceivable,
       ),
@@ -403,6 +406,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
+    String? notes,
     int initialPaidInstallments = 0,
     double openingReceivable = 0.0,
   }) {
@@ -432,6 +436,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
       closureNotes: status == RecurringDepositStatus.closed
           ? (closureNotes ?? existing.closureNotes)
           : null,
+      notes: notes,
       initialPaidInstallments: initialPaidInstallments,
       openingReceivable: openingReceivable,
     );

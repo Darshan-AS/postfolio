@@ -41,6 +41,7 @@ class DepositListTile extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.note,
     required this.avatarText,
     this.avatarSubtext,
     required this.avatarShape,
@@ -76,6 +77,7 @@ class DepositListTile extends StatelessWidget {
 
   final String title;
   final String subtitle;
+  final String? note;
   final String avatarText;
   final String? avatarSubtext;
   final AppAvatarShape avatarShape;
@@ -149,8 +151,21 @@ class DepositListTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+            if (note != null && note!.trim().isNotEmpty) ...[
+              if (subtitle.isNotEmpty) AppSpacings.gapXxs,
+              Text(
+                note!.trim(),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
             if (needsAttention) ...[
-              if (subtitle.isNotEmpty) AppSpacings.gapXs,
+              if (subtitle.isNotEmpty ||
+                  (note != null && note!.trim().isNotEmpty))
+                AppSpacings.gapXs,
               Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

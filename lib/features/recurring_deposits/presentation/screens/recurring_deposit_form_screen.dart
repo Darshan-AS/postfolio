@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -81,6 +82,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
         state.selectedCustomerId,
         state.serialNoController,
         state.accountNoController,
+        state.notesController,
         state.selectedStatus,
         state.selectedTermYears,
         state.selectedTermMonths,
@@ -95,6 +97,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
         state.selectedCustomerId.value ?? '',
         state.serialNoController.text,
         state.accountNoController.text,
+        state.notesController.text,
         state.selectedStatus.value.name,
         state.selectedTermYears.value.toString(),
         state.selectedTermMonths.value.toString(),
@@ -179,6 +182,7 @@ class _RecurringDepositForm extends HookConsumerWidget {
                         selectedCustomerId: state.selectedCustomerId,
                         serialNoController: state.serialNoController,
                         accountNoController: state.accountNoController,
+                        notesController: state.notesController,
                       ),
                       AppSpacings.gapLg,
                       // While the ledger lock state resolves the terms are treated as locked
@@ -242,6 +246,7 @@ Widget _buildAccountInformation(
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController serialNoController,
   required TextEditingController accountNoController,
+  required TextEditingController notesController,
 }) {
   final stacked = AppDimensions.isLargeText(context);
   return FormSection(
@@ -280,6 +285,19 @@ Widget _buildAccountInformation(
           validator: RecurringDeposit.validateAccountNo,
           textInputAction: TextInputAction.next,
         ),
+      ),
+      AppSpacings.gapLg,
+      AppTextField(
+        controller: notesController,
+        labelText: t.recurringDeposits.fields.notes,
+        hintText: t.recurringDeposits.fields.notesHint,
+        prefixIcon: const AppIcon(
+          HugeIcons.strokeRoundedNote,
+          size: AppDimensions.iconMd,
+        ),
+        inputFormatters: [LengthLimitingTextInputFormatter(80)],
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
       ),
     ],
   );

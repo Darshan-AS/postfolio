@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -72,6 +73,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
       [
         state.selectedCustomerId,
         state.accountNoController,
+        state.notesController,
         state.selectedStatus,
         state.selectedScheme,
         state.selectedTermYears,
@@ -84,6 +86,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
       () => [
         state.selectedCustomerId.value ?? '',
         state.accountNoController.text,
+        state.notesController.text,
         state.selectedStatus.value.name,
         state.selectedScheme.value.name,
         state.selectedTermYears.value.toString(),
@@ -158,6 +161,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
                       _buildAccountInformation(
                         selectedCustomerId: state.selectedCustomerId,
                         accountNoController: state.accountNoController,
+                        notesController: state.notesController,
                       ),
                       AppSpacings.gapLg,
                       _buildInvestmentDetails(
@@ -197,6 +201,7 @@ class _OneTimeDepositForm extends HookConsumerWidget {
 Widget _buildAccountInformation({
   required ValueNotifier<String?> selectedCustomerId,
   required TextEditingController accountNoController,
+  required TextEditingController notesController,
 }) {
   return FormSection(
     title: t.oneTimeDeposits.sections.accountInformation,
@@ -217,6 +222,19 @@ Widget _buildAccountInformation({
         ),
         autocorrect: false,
         validator: OneTimeDeposit.validateAccountNo,
+        textInputAction: TextInputAction.next,
+      ),
+      AppSpacings.gapLg,
+      AppTextField(
+        controller: notesController,
+        labelText: t.oneTimeDeposits.fields.notes,
+        hintText: t.oneTimeDeposits.fields.notesHint,
+        prefixIcon: const AppIcon(
+          HugeIcons.strokeRoundedNote,
+          size: AppDimensions.iconMd,
+        ),
+        inputFormatters: [LengthLimitingTextInputFormatter(80)],
+        textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.next,
       ),
     ],

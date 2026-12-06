@@ -2,6 +2,11 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📝 Deposit Account Notes on RD & OTD (2026-12-06)
+*Log: `.agents/session_logs/2026-12-06_session_1.md`.*
+- [x] **Migration & SQL Contracts (`20261206000000_deposit_notes.sql`, `rd_ledger_facts_rls.sql`)**: Added nullable `notes TEXT` to `recurring_deposits` and `one_time_deposits`, exposed on both detail views, extended `save_recurring_deposit` / `save_one_time_deposit` (`p_notes`), and verified **27/27** SQL contract assertions.
+- [x] **Domain, Search, Forms, Cards & Tests**: Wired `Account Note` across `BaseDeposit`, RD/OTD models & repositories, RD/OTD/Hub search, Create/Edit forms, `DepositListTile`, `RDMonthlyOperationCard`, both Detail screens, and `deposit_notes_test.dart`.
+
 ## 📅 Calendar Month-Year Labels Across RD Surfaces (2026-12-06)
 *Log: `.agents/session_logs/2026-12-06_session_1.md`.*
 - [x] **Shared Month-Year & Range Helpers (`date_time_extension.dart`, `rd_installment_model.dart`, `rd_ledger_projection.dart`, `en.i18n.yaml`)**: Added `toShortMonthYearFormat()`, `toShortMonthYearRangeTo()`, `monthYearLabel`, `fullMonthYearLabel`, `formatInstallment`, and `formatInstallmentRange`.

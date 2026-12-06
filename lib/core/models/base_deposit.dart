@@ -30,6 +30,7 @@ abstract interface class BaseDeposit {
   DateTime? get closedAt;
   ClosureReason? get closureReason;
   String? get closureNotes;
+  String? get notes;
 
   ClosureReason suggestedClosureReason({
     required DateTime asOf,

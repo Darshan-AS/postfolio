@@ -23,6 +23,7 @@ import 'package:postfolio/core/constants/app_constants.dart';
 class OneTimeDepositFormState {
   final GlobalKey<FormState> formKey;
   final TextEditingController accountNoController;
+  final TextEditingController notesController;
   final TextEditingController principalAmountController;
   final TextEditingController interestRateController;
   final TextEditingController startDateController;
@@ -47,6 +48,7 @@ class OneTimeDepositFormState {
   OneTimeDepositFormState({
     required this.formKey,
     required this.accountNoController,
+    required this.notesController,
     required this.principalAmountController,
     required this.interestRateController,
     required this.startDateController,
@@ -99,6 +101,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
   final accountNoController = useTextEditingController(
     text: deposit?.accountNo,
   );
+  final notesController = useTextEditingController(text: deposit?.notes);
   final principalAmountController = useTextEditingController(
     text: deposit != null
         ? amountFormatter.formatDouble(deposit.principalAmount)
@@ -275,6 +278,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
             closedAt: isClosed ? deposit?.closedAt : null,
             closureReason: isClosed ? deposit?.closureReason : null,
             closureNotes: isClosed ? deposit?.closureNotes : null,
+            notes: notesController.text,
             startDate: startDate.value,
             nominees: nominees.value,
           );
@@ -297,6 +301,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
   return OneTimeDepositFormState(
     formKey: formKey,
     accountNoController: accountNoController,
+    notesController: notesController,
     principalAmountController: principalAmountController,
     interestRateController: interestRateController,
     startDateController: startDateController,

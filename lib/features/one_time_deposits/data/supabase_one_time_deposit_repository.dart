@@ -48,7 +48,7 @@ class SupabaseOneTimeDepositRepository implements OneTimeDepositRepository {
       'id,agent_id,customer_id,customer_name,status,scheme_type,account_no,'
       'principal_amount,interest_rate,term_years,term_months,start_date,'
       'closed_at,closure_reason,closure_notes,'
-      'extensions,created_at,updated_at';
+      'extensions,notes,created_at,updated_at';
 
   @override
   Stream<Result<List<OneTimeDeposit>, String>> watchOneTimeDeposits() {
@@ -233,6 +233,7 @@ class SupabaseOneTimeDepositRepository implements OneTimeDepositRepository {
           'p_closed_at': deposit.closedAt?.toDateOnlyString(),
           'p_closure_reason': deposit.closureReason?.toJson(),
           'p_closure_notes': deposit.closureNotes,
+          'p_notes': deposit.notes,
           if (_isActingAsOther) 'p_agent_id': _agentId,
         },
       );

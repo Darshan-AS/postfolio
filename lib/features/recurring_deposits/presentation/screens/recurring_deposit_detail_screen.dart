@@ -385,6 +385,15 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                         ),
                         DetailItem(
                           icon: const AppIcon(
+                            HugeIcons.strokeRoundedNote,
+                            size: AppDimensions.iconMd,
+                          ),
+                          label: t.recurringDeposits.fields.notes,
+                          value: deposit.notes,
+                          hideIfNull: true,
+                        ),
+                        DetailItem(
+                          icon: const AppIcon(
                             HugeIcons.strokeRoundedUser,
                             size: AppDimensions.iconMd,
                           ),
