@@ -1,6 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
@@ -133,17 +132,22 @@ class _PaymentForm extends HookConsumerWidget {
     String collectedMessage() {
       final who = customer ?? t.recurringDeposits.depositNotFound;
       final amount = draft.amount.toRupeeFormat();
-      final month = draft.firstAllocatedMonth;
-      if (month == null) {
+      final installmentNos = [
+        for (final slice in draft.previewSlices)
+          if (!slice.isCredit && !slice.isOpeningReceivable)
+            slice.installmentNo,
+      ];
+      final previewProjection = draft.preview;
+      if (installmentNos.isEmpty || previewProjection == null) {
         return ledger.collectedNoMonth(amount: amount, customer: who);
       }
       return ledger.collected(
         amount: amount,
         customer: who,
-        month: month.installmentNo.toString(),
-        monthName: DateFormat.MMM(
-          resolvedDateLocale(),
-        ).format(month.installmentDate),
+        months: previewProjection.formatInstallmentRange(
+          installmentNos.first,
+          installmentNos.last,
+        ),
       );
     }
 
@@ -153,6 +157,7 @@ class _PaymentForm extends HookConsumerWidget {
       final successMessage = isEditing
           ? ledger.paymentUpdated
           : collectedMessage();
+      final previewProjection = draft.preview;
       final outcome = await draft.submit();
       if (!context.mounted) return;
       if (outcome.payment is Success<void, String>) {
@@ -184,7 +189,9 @@ class _PaymentForm extends HookConsumerWidget {
             absorption,
             successMessage: ledger.feeAbsorbed(
               amount: outcome.absorbedAmount.toRupeeFormat(),
-              month: outcome.absorbedInstallmentNo.toString(),
+              month: previewProjection.formatInstallmentOrNo(
+                outcome.absorbedInstallmentNo!,
+              ),
             ),
           );
         }
@@ -511,8 +518,11 @@ class _AbsorbFeeTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        ledger.absorbFee(
+                        ledger.absorbFeeForMonth(
                           amount: draft.absorbableFee.toRupeeFormat(),
+                          month: draft.preview.formatInstallmentOrNo(
+                            draft.absorbableInstallmentNo!,
+                          ),
                         ),
                         style: AppTypography.emphasizedOf(context).bodyMedium,
                       ),
@@ -660,9 +670,12 @@ class RDAllocationPreviewCard extends StatelessWidget {
           strings.summaryOpeningPart(amount: slice.amount.toRupeeFormat()),
         );
       } else {
+        final inst = previewValue.byNo(slice.installmentNo);
         parts.add(
           strings.summaryMonthPart(
-            month: slice.installmentNo.toString(),
+            month:
+                inst?.installmentDate.toShortMonthYearFormat() ??
+                previewValue.formatInstallment(slice.installmentNo),
             amount: slice.amount.toRupeeFormat(),
           ),
         );
@@ -693,64 +706,72 @@ class _PreviewMonthRow extends StatelessWidget {
     final after = month.after;
     final visual = after.displayStatusAt(asOf).visualOf(context);
 
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.paddingSm,
+        vertical: AppDimensions.paddingXs,
+      ),
+      decoration: ShapeDecoration(
+        color: visual.background,
+        shape: AppShapes.rounded(AppShapes.small),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(
+            visual.icon,
+            size: AppDimensions.iconXs,
+            color: visual.foreground,
+          ),
+          AppSpacings.gapXs,
+          Flexible(
+            child: Text(
+              after.monthYearLabel,
+              style: emphasized.labelMedium?.copyWith(color: visual.foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          strings.monthPaid(
+            paid: after.customerPaidAmount.toRupeeFormat(),
+            due: after.dueAmount.toRupeeFormat(),
+          ),
+          style: emphasized.bodyMedium,
+        ),
+        if (after.customerFeeDue > 0)
+          Text(
+            strings.monthFee(fee: after.customerFeeDue.toRupeeFormat()),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppFinancialColors.of(context).overdue.onContainer,
+            ),
+          ),
+        Text(
+          visual.label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: visual.foreground,
+          ),
+        ),
+      ],
+    );
+
+    if (AppDimensions.isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [badge, AppSpacings.gapXs, details],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.paddingSm,
-            vertical: AppDimensions.paddingXs,
-          ),
-          decoration: ShapeDecoration(
-            color: visual.background,
-            shape: AppShapes.rounded(AppShapes.small),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(
-                visual.icon,
-                size: AppDimensions.iconXs,
-                color: visual.foreground,
-              ),
-              AppSpacings.gapXs,
-              Text(
-                strings.monthLabel(month: after.installmentNo.toString()),
-                style: emphasized.labelMedium?.copyWith(
-                  color: visual.foreground,
-                ),
-              ),
-            ],
-          ),
-        ),
+        badge,
         AppSpacings.gapMd,
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                strings.monthPaid(
-                  paid: after.customerPaidAmount.toRupeeFormat(),
-                  due: after.dueAmount.toRupeeFormat(),
-                ),
-                style: emphasized.bodyMedium,
-              ),
-              if (after.customerFeeDue > 0)
-                Text(
-                  strings.monthFee(fee: after.customerFeeDue.toRupeeFormat()),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppFinancialColors.of(context).overdue.onContainer,
-                  ),
-                ),
-              Text(
-                visual.label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: visual.foreground,
-                ),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: details),
       ],
     );
   }

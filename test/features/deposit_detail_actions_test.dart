@@ -250,7 +250,9 @@ void main() {
       final pills = tester.widgetList<Text>(
         find.descendant(
           of: find.byType(RDTransactionTile),
-          matching: find.textContaining(RegExp(r'^Inst \d+ ')),
+          matching: find.textContaining(
+            RegExp(r'^[A-Z][a-z]{2} \d{4} \(#\d+\) '),
+          ),
         ),
       );
       expect(pills, isNotEmpty);

@@ -18,6 +18,7 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/hooks/use_deposit_draft.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_sheet_parts.dart';
@@ -74,6 +75,9 @@ class _DepositForm extends HookConsumerWidget {
 
     Future<void> handleSubmit() async {
       final who = customer ?? t.recurringDeposits.depositNotFound;
+      final preProjection = draft.projection.value;
+      final preFacts = draft.facts.value;
+      final startNo = draft.fromNo;
       final result = await draft.submit();
       if (!context.mounted) return;
       switch (result) {
@@ -82,18 +86,31 @@ class _DepositForm extends HookConsumerWidget {
         case Success(value: final saved):
           // The toast describes the deposit as stored. After a retry that is what the first
           // attempt saved, even if the sheet has since moved on to the following months.
-          final installments = ledger.installmentsCount(
-            n: saved.installmentCount,
-          );
+          final existingEntry = (preProjection != null && preFacts != null)
+              ? preProjection
+                    .poVisitEntries(preFacts.poDeposits)
+                    .where((e) => e.deposit.id == saved.id)
+                    .firstOrNull
+              : null;
+          final resolvedStart = existingEntry?.startInstallmentNo ?? startNo;
+          final resolvedEnd =
+              existingEntry?.endInstallmentNo ??
+              (resolvedStart + saved.installmentCount - 1);
+          final months =
+              preProjection?.formatInstallmentRange(
+                resolvedStart,
+                resolvedEnd,
+              ) ??
+              ledger.installmentsCount(n: saved.installmentCount);
           final successMessage = saved.feePaid > 0
               ? ledger.depositDoneWithFee(
-                  installments: installments,
+                  months: months,
                   customer: who,
                   amount: saved.amount.toRupeeFormat(),
                   fee: saved.feePaid.toRupeeFormat(),
                 )
               : ledger.depositDone(
-                  installments: installments,
+                  months: months,
                   customer: who,
                   amount: saved.amount.toRupeeFormat(),
                 );
@@ -209,8 +226,11 @@ class _DepositBody extends HookWidget {
     // Rebuild as the fee is typed: the currency prefix shows only next to a typed value.
     useListenable(feeController);
 
+    final projection = draft.projection.value;
     final throughText = draft.depositedThroughNo > 0
-        ? ledger.depositThrough(month: draft.depositedThroughNo.toString())
+        ? ledger.depositThrough(
+            month: projection.formatInstallmentOrNo(draft.depositedThroughNo),
+          )
         : ledger.depositNothingYet;
 
     return Column(
@@ -387,9 +407,9 @@ class _CountStepper extends StatelessWidget {
                     style: AppTypography.emphasizedOf(context).displaySmall,
                   ),
                   Text(
-                    ledger.depositRange(
-                      from: draft.fromNo.toString(),
-                      to: draft.toNo.toString(),
+                    draft.projection.value.formatInstallmentRangeOrNos(
+                      draft.fromNo,
+                      draft.toNo,
                     ),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(

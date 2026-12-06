@@ -245,17 +245,15 @@ class _RDTransactionsContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final transactionsAsync = ref.watch(rdTransactionsStreamProvider(rdId));
-    final allocationsByTx = ref.watch(
-      rdLedgerProjectionProvider(
-        rdId,
-      ).select((async) => async.value?.allocationsByTransaction ?? const {}),
-    );
+    final projection = ref.watch(rdLedgerProjectionProvider(rdId)).value;
+    final allocationsByTx = projection?.allocationsByTransaction ?? const {};
 
     return switch (transactionsAsync) {
       AsyncData(:final value) => _TransactionList(
         rdId: rdId,
         transactions: value,
         allocationsByTx: allocationsByTx,
+        projection: projection,
         isBusy: isBusy,
         readOnly: readOnly,
         canCollect: canCollect,
@@ -265,6 +263,7 @@ class _RDTransactionsContent extends ConsumerWidget {
         rdId: rdId,
         transactions: value,
         allocationsByTx: allocationsByTx,
+        projection: projection,
         isBusy: isBusy,
         readOnly: readOnly,
         canCollect: canCollect,
@@ -283,6 +282,7 @@ class _TransactionList extends StatelessWidget {
   final String rdId;
   final List<RDTransaction> transactions;
   final Map<String, List<RDAllocationSlice>> allocationsByTx;
+  final RDLedgerProjection? projection;
   final bool isBusy;
   final bool readOnly;
   final bool canCollect;
@@ -292,6 +292,7 @@ class _TransactionList extends StatelessWidget {
     required this.rdId,
     required this.transactions,
     required this.allocationsByTx,
+    this.projection,
     required this.isBusy,
     required this.readOnly,
     required this.canCollect,
@@ -337,6 +338,7 @@ class _TransactionList extends StatelessWidget {
               rdId: rdId,
               transaction: tx,
               allocations: allocationsByTx[tx.id] ?? const [],
+              formatInstallment: projection?.formatInstallment,
               isBusy: isBusy,
               readOnly: readOnly,
               position: AppGroupPosition.at(i, group.items.length),
@@ -356,6 +358,7 @@ class RDTransactionTile extends ConsumerWidget {
   final String rdId;
   final RDTransaction transaction;
   final List<RDAllocationSlice> allocations;
+  final String Function(int installmentNo)? formatInstallment;
   final bool isBusy;
   final bool readOnly;
 
@@ -369,6 +372,7 @@ class RDTransactionTile extends ConsumerWidget {
     required this.isBusy,
     this.readOnly = false,
     this.allocations = const [],
+    this.formatInstallment,
     this.position = AppGroupPosition.single,
   });
 
@@ -482,7 +486,13 @@ class RDTransactionTile extends ConsumerWidget {
                             // something to tap.
                             _AllocationChip(
                               label: ledger.allocations.installmentPill(
-                                month: slice.installmentNo.toString(),
+                                month:
+                                    formatInstallment?.call(
+                                      slice.installmentNo,
+                                    ) ??
+                                    ledger.format.noOnly(
+                                      no: slice.installmentNo.toString(),
+                                    ),
                                 amount: slice.amount.toRupeeFormat(),
                               ),
                               backgroundColor: scheme.inset,
@@ -639,6 +649,7 @@ class _RDPoVisitsList extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     RDPoDeposit latest,
+    String monthsLabel,
   ) async {
     final passbook = t.recurringDeposits.ledger.passbook;
 
@@ -646,7 +657,7 @@ class _RDPoVisitsList extends ConsumerWidget {
       context,
       title: passbook.undoLastDepositTitle,
       content: passbook.undoLastDepositContent(
-        count: latest.installmentCount.toString(),
+        months: monthsLabel,
         date: latest.depositedOn.toAppFormat(),
         amount: latest.amount.toRupeeFormat(),
       ),
@@ -677,6 +688,7 @@ class _RDPoVisitsList extends ConsumerWidget {
     final factsAsync = ref.watch(rdLedgerFactsProvider(rdId));
     final projectionAsync = ref.watch(rdLedgerProjectionProvider(rdId));
 
+    final projection = projectionAsync.value;
     final entries = switch ((factsAsync, projectionAsync)) {
       (AsyncData(value: final facts), AsyncData(value: final projection)) =>
         projection.poVisitEntries(facts.poDeposits),
@@ -694,9 +706,11 @@ class _RDPoVisitsList extends ConsumerWidget {
     // text, which then keeps the full width of the row.
     final stacked = AppDimensions.isLargeText(context);
 
-    Widget undo(RDPoDeposit visit) => AppButton.text(
+    Widget undo(RDPoDeposit visit, String monthsLabel) => AppButton.text(
       label: t.recurringDeposits.ledger.actions.undo,
-      onPressed: isBusy ? null : () => _undoLatest(context, ref, visit),
+      onPressed: isBusy
+          ? null
+          : () => _undoLatest(context, ref, visit, monthsLabel),
     );
 
     if (entries.isEmpty) {
@@ -728,15 +742,10 @@ class _RDPoVisitsList extends ConsumerWidget {
               builder: (context) {
                 final visit = entry.deposit;
                 final hasFromPocket = entry.unpaidFromPocketCount > 0;
-                final monthsLabel =
-                    entry.startInstallmentNo == entry.endInstallmentNo
-                    ? passbook.poDepositInstSingle(
-                        month: entry.startInstallmentNo.toString(),
-                      )
-                    : passbook.poDepositInstRange(
-                        start: entry.startInstallmentNo.toString(),
-                        end: entry.endInstallmentNo.toString(),
-                      );
+                final monthsLabel = projection.formatInstallmentRangeOrNos(
+                  entry.startInstallmentNo,
+                  entry.endInstallmentNo,
+                );
                 final meta = visit.feePaid > 0
                     ? passbook.poDepositMetaWithFee(
                         date: visit.depositedOn.toRelativeOrAppFormat(now),
@@ -818,14 +827,14 @@ class _RDPoVisitsList extends ConsumerWidget {
                               ],
                               if (!readOnly && entry.isLatest && stacked) ...[
                                 AppSpacings.gapXs,
-                                undo(visit),
+                                undo(visit, monthsLabel),
                               ],
                             ],
                           ),
                         ),
                         if (!readOnly && entry.isLatest && !stacked) ...[
                           AppSpacings.gapSm,
-                          undo(visit),
+                          undo(visit, monthsLabel),
                         ],
                       ],
                     ),

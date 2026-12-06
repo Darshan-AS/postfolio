@@ -181,7 +181,7 @@ class _RDHubRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final card = t.recurringDeposits.monthlyOperations.card;
-    final installmentNo = item.installmentNumber.toString();
+    final installmentLabel = item.installment.monthYearLabel;
 
     final isBusy = ref.watch(
       rDLedgerControllerProvider.select((a) => a.isLoading),
@@ -244,7 +244,7 @@ class _RDHubRow extends ConsumerWidget {
         context,
         title: card.absorbFeeConfirmTitle,
         content: card.absorbFeeConfirmMessage(
-          installment: installmentNo,
+          installment: installmentLabel,
           amount: fee,
         ),
         confirmText: t.common.confirm,
@@ -256,7 +256,7 @@ class _RDHubRow extends ConsumerWidget {
         context,
         result,
         successMessage: card.absorbFeeSuccess(
-          installment: installmentNo,
+          installment: installmentLabel,
           amount: fee,
         ),
       );

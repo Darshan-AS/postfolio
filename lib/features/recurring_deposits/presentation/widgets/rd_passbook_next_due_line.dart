@@ -120,7 +120,7 @@ class RDPassbookNextDueLine extends StatelessWidget {
         !Money.equals(collectAmount!, inst.outstandingAmount);
 
     final contextLine = Text(
-      '${passbook.toCollectLabel} · ${passbook.nextDueLine(month: inst.installmentNo.toString(), date: inst.dueDate.toDayMonthFormat())}',
+      '${passbook.toCollectLabel} · ${passbook.nextDueLine(month: inst.monthYearLabel, date: inst.dueDate.toDayMonthFormat())}',
       style: theme.textTheme.labelLarge?.copyWith(
         color: scheme.onSurfaceVariant,
       ),
@@ -139,7 +139,7 @@ class RDPassbookNextDueLine extends StatelessWidget {
     final totalOwedNote = showsMultiMonthTotal
         ? Text(
             passbook.totalOwedNote(
-              month: inst.installmentNo.toString(),
+              month: inst.installmentDate.toShortMonthYearFormat(),
               amount: inst.outstandingAmount.toRupeeFormat(),
             ),
             style: theme.textTheme.bodySmall?.copyWith(

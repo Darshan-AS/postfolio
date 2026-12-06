@@ -116,16 +116,6 @@ class PaymentDraftState {
   List<RDAllocationSlice> get previewSlices =>
       preview?.allocationsByTransaction[previewTransactionId] ?? const [];
 
-  /// First month the draft lands on (`null` when it only repays opening dues / credit).
-  RDInstallment? get firstAllocatedMonth {
-    for (final slice in previewSlices) {
-      if (!slice.isCredit && !slice.isOpeningReceivable) {
-        return preview?.byNo(slice.installmentNo);
-      }
-    }
-    return null;
-  }
-
   /// Whether [quick] matches the current amount (for chip selection).
   bool isQuickAmountSelected(RDQuickAmount quick) =>
       Money.equals(amount, quick.amount);

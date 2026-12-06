@@ -1,10 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 
 part 'rd_ledger_projection.freezed.dart';
 
@@ -89,6 +91,36 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
       installmentNo >= 1 && installmentNo <= installments.length
       ? installments[installmentNo - 1]
       : null;
+
+  /// Formats one installment as `"Nov 2026 (#14)"`, falling back to `"#14"` if out of range.
+  String formatInstallment(int installmentNo) {
+    final inst = byNo(installmentNo);
+    if (inst != null) return inst.monthYearLabel;
+    return t.recurringDeposits.ledger.format.noOnly(
+      no: installmentNo.toString(),
+    );
+  }
+
+  /// Formats a contiguous installment span as `"Oct 2026 (#13)"`, `"Oct–Nov 2026 (#13–14)"`,
+  /// or `"Dec 2026 – Jan 2027 (#15–16)"`.
+  String formatInstallmentRange(int startNo, int endNo) {
+    if (startNo >= endNo) return formatInstallment(startNo);
+    final start = byNo(startNo);
+    final end = byNo(endNo);
+    if (start != null && end != null) {
+      return t.recurringDeposits.ledger.format.rangeWithNos(
+        range: start.installmentDate.toShortMonthYearRangeTo(
+          end.installmentDate,
+        ),
+        from: startNo.toString(),
+        to: endNo.toString(),
+      );
+    }
+    return t.recurringDeposits.ledger.format.rangeNosOnly(
+      from: startNo.toString(),
+      to: endNo.toString(),
+    );
+  }
 
   /// First month the customer still owes on, or null when fully paid.
   RDInstallment? get nextDue =>
@@ -219,5 +251,27 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
       ));
     }
     return List.unmodifiable(buckets);
+  }
+}
+
+/// Null-safe installment formatting on an optional [RDLedgerProjection] so callers never
+/// duplicate the `"#N"` / `"#X–Y"` fallback when a projection is still loading.
+extension RDLedgerProjectionFormatX on RDLedgerProjection? {
+  String formatInstallmentOrNo(int installmentNo) =>
+      this?.formatInstallment(installmentNo) ??
+      t.recurringDeposits.ledger.format.noOnly(no: installmentNo.toString());
+
+  String formatInstallmentRangeOrNos(int startNo, int endNo) {
+    final projection = this;
+    if (projection != null) {
+      return projection.formatInstallmentRange(startNo, endNo);
+    }
+    if (startNo >= endNo) {
+      return t.recurringDeposits.ledger.format.noOnly(no: startNo.toString());
+    }
+    return t.recurringDeposits.ledger.format.rangeNosOnly(
+      from: startNo.toString(),
+      to: endNo.toString(),
+    );
   }
 }

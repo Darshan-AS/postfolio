@@ -50,10 +50,10 @@ class RDInstallmentsSection extends HookConsumerWidget {
 
     // --- providers -------------------------------------------------------------------
     final projectionAsync = ref.watch(rdLedgerProjectionProvider(deposit.id));
-    final latestPoDeposit = ref.watch(
+    final poDeposits = ref.watch(
       rdLedgerFactsProvider(
         deposit.id,
-      ).select((async) => async.value?.latestPoDeposit),
+      ).select((async) => async.value?.poDeposits ?? const <RDPoDeposit>[]),
     );
     final now = ref.watch(clockProvider)();
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
@@ -62,7 +62,7 @@ class RDInstallmentsSection extends HookConsumerWidget {
     Widget loaded(RDLedgerProjection projection) => _Passbook(
       deposit: deposit,
       projection: projection,
-      latestPoDeposit: latestPoDeposit,
+      poDeposits: poDeposits,
       now: now,
       isBusy: isBusy,
     );
@@ -134,14 +134,14 @@ class RDInstallmentsSection extends HookConsumerWidget {
 class _Passbook extends StatelessWidget {
   final RecurringDeposit deposit;
   final RDLedgerProjection projection;
-  final RDPoDeposit? latestPoDeposit;
+  final List<RDPoDeposit> poDeposits;
   final DateTime now;
   final bool isBusy;
 
   const _Passbook({
     required this.deposit,
     required this.projection,
-    required this.latestPoDeposit,
+    required this.poDeposits,
     required this.now,
     required this.isBusy,
   });
@@ -164,6 +164,7 @@ class _Passbook extends StatelessWidget {
     final summary = projection.summary;
     final nextDue = projection.nextDue;
     final readiness = projection.poReadiness;
+    final latestPoVisit = projection.poVisitEntries(poDeposits).firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -212,7 +213,13 @@ class _Passbook extends StatelessWidget {
           RDPassbookPoStrip(
             rdId: rdId,
             readiness: readiness,
-            latestPoDeposit: latestPoDeposit,
+            latestPoDeposit: latestPoVisit?.deposit,
+            latestPoMonthsLabel: latestPoVisit == null
+                ? null
+                : projection.formatInstallmentRange(
+                    latestPoVisit.startInstallmentNo,
+                    latestPoVisit.endInstallmentNo,
+                  ),
             canDepositFromPocket: projection.canDepositFromPocket,
             isBusy: isBusy,
             position: AppGroupPosition.last,

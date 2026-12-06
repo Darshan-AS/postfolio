@@ -378,7 +378,7 @@ class _IdentityLine extends StatelessWidget {
         ? accountNo.substring(accountNo.length - _accountTailLength)
         : (accountNo.isEmpty ? t.common.notProvided : accountNo);
     final identityText = card.installmentIdentity(
-      installment: installment.installmentNo.toString(),
+      installment: installment.monthYearLabel,
       account: card.accountTail(last4: last4),
     );
 

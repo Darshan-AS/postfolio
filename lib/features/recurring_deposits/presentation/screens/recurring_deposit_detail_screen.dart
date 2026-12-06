@@ -510,6 +510,14 @@ class _LedgerProgress extends StatelessWidget {
     final counterStyle = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
     );
+    final collectedLabel = paidThrough > 0
+        ? tabs.collectedThrough(
+            month: projection.formatInstallmentOrNo(paidThrough),
+          )
+        : tabs.notCollectedYet;
+    final atPoLabel = depositedThrough > 0
+        ? tabs.atPo(month: projection.formatInstallmentOrNo(depositedThrough))
+        : tabs.noneAtPo;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -517,20 +525,14 @@ class _LedgerProgress extends StatelessWidget {
         AppLinearProgress(
           // Indeterminate only while the very first projection is loading.
           value: isFirstLoad ? null : progress,
-          semanticsLabel: tabs.collectedThrough(n: paidThrough.toString()),
+          semanticsLabel: collectedLabel,
         ),
         AppSpacings.gapXs,
         Wrap(
           spacing: AppDimensions.paddingMd,
           children: [
-            Text(
-              tabs.collectedThrough(n: paidThrough.toString()),
-              style: counterStyle,
-            ),
-            Text(
-              tabs.atPo(n: depositedThrough.toString()),
-              style: counterStyle,
-            ),
+            Text(collectedLabel, style: counterStyle),
+            Text(atPoLabel, style: counterStyle),
             if (fromPocketMonths > 0)
               Text(
                 tabs.monthsFromPocket(n: fromPocketMonths),

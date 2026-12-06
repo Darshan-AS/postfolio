@@ -112,13 +112,7 @@ class RDInstallmentTile extends StatelessWidget {
         passbook.agentDelay(amount: inst.agentDelayCost.toRupeeFormat()),
     ];
 
-    final month = Text(
-      passbook.monthLabel(
-        month: inst.installmentNo.toString(),
-        monthName: inst.installmentDate.toMonthYearFormat(),
-      ),
-      style: emphasized.bodyLarge,
-    );
+    final month = Text(inst.fullMonthYearLabel, style: emphasized.bodyLarge);
     // Amounts never wrap or truncate: the figure shrinks to the room it has.
     final amount = FittedBox(
       fit: BoxFit.scaleDown,

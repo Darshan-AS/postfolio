@@ -2,6 +2,11 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📅 Calendar Month-Year Labels Across RD Surfaces (2026-12-06)
+*Log: `.agents/session_logs/2026-12-06_session_1.md`.*
+- [x] **Shared Month-Year & Range Helpers (`date_time_extension.dart`, `rd_installment_model.dart`, `rd_ledger_projection.dart`, `en.i18n.yaml`)**: Added `toShortMonthYearFormat()`, `toShortMonthYearRangeTo()`, `monthYearLabel`, `fullMonthYearLabel`, `formatInstallment`, and `formatInstallmentRange`.
+- [x] **Replace Bare `Inst N` & Ordinal Labels Across RD UI**: Updated RD Detail header (`_LedgerProgress`), Passbook (`RDPassbookNextDueLine`, `RDInstallmentTile`, `RDYearlyAccordion`, `RDPassbookPoStrip`), Month Inspector (`RDMonthInspectorCard`), Collect/Edit Payment sheet (`RDAllocationPreviewCard`, `_PreviewMonthRow`, `_AbsorbFeeTile`, toasts), Deposit at PO sheet (`RDDepositSheet`), Transactions tab (`RDTransactionTile`, `_RDPoVisitsList`), Monthly Hub (`RDMonthlyOperationCard`, `RDHubList`), and RD Form (`initialPaidInstallments` live calendar preview + locked terms display).
+
 ## 🚀 Production Release `v3.2.1+28` (Play Store + Firebase Web Hosting — 2026-12-05)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-05_session_3.md`. Zero Supabase migrations required since `v3.2.0+26`. (Tag `v3.2.1+27` skipped publish jobs due to GitHub Actions implicit `success()` over skipped `migrate-production-db`; fixed in `release.yml` and re-tagged as `v3.2.1+28`.)*
 - [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.2.0+26` -> `3.2.1+28` covering Android Google Play In-App Updates, root banner predictive-back `Stack` fix, and CI/backup hardening.

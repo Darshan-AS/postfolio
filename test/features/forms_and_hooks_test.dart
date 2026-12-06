@@ -564,7 +564,7 @@ void main() {
           expect(
             find.text(
               ledger.depositDoneWithFee(
-                installments: ledger.installmentsCount(n: 1),
+                months: ledger.format.monthWithNo(month: 'Jan 2026', no: '1'),
                 customer: 'Anita Sharma',
                 amount: 1030.0.toRupeeFormat(),
                 fee: 30.0.toRupeeFormat(),

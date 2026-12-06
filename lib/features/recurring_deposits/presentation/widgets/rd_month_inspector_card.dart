@@ -95,12 +95,16 @@ class RDMonthInspectorSheet extends ConsumerWidget {
 
     Widget loaded(RDLedgerProjection projection) {
       final inst = projection.byNo(installmentNo);
+      final nextDueNo = projection.summary.nextDueNo;
       return inst == null
           ? ErrorStateView(message: t.recurringDeposits.depositNotFound)
           : _InspectorBody(
               rdId: rdId,
               installment: inst,
-              nextDueNo: projection.summary.nextDueNo,
+              nextDueNo: nextDueNo,
+              nextDueLabel: nextDueNo == null
+                  ? null
+                  : projection.formatInstallment(nextDueNo),
               now: now,
               isBusy: isBusy,
               readOnly: readOnly,
@@ -156,6 +160,7 @@ class _InspectorBody extends ConsumerWidget {
   /// Earliest open month of the account — the only month "Collect" may target, because
   /// payments are applied sequentially by the projector.
   final int? nextDueNo;
+  final String? nextDueLabel;
   final DateTime now;
   final bool isBusy;
   final bool readOnly;
@@ -165,6 +170,7 @@ class _InspectorBody extends ConsumerWidget {
     required this.rdId,
     required this.installment,
     required this.nextDueNo,
+    this.nextDueLabel,
     required this.now,
     required this.isBusy,
     required this.readOnly,
@@ -176,14 +182,14 @@ class _InspectorBody extends ConsumerWidget {
     final inst = installment;
     // The one absorb rule: exactly `absorbableFee`, never principal.
     final amount = inst.absorbableFee;
-    final monthNo = inst.installmentNo.toString();
+    final monthLabel = inst.monthYearLabel;
 
     final confirmed = await AppDialogs.confirmAction(
       context,
       title: inspector.absorbFeeTitle,
       content: inspector.absorbFeeContent(
         amount: amount.toRupeeFormat(),
-        month: monthNo,
+        month: monthLabel,
       ),
       confirmText: inspector.absorbRemainingFee(amount: amount.toRupeeFormat()),
     );
@@ -202,7 +208,7 @@ class _InspectorBody extends ConsumerWidget {
       result,
       successMessage: inspector.absorbFeeSuccess(
         amount: amount.toRupeeFormat(),
-        month: monthNo,
+        month: monthLabel,
       ),
     );
   }
@@ -217,7 +223,7 @@ class _InspectorBody extends ConsumerWidget {
       context,
       result,
       successMessage: inspector.clearAbsorbedFeeSuccess(
-        month: installment.installmentNo.toString(),
+        month: installment.monthYearLabel,
       ),
     );
   }
@@ -246,7 +252,7 @@ class _InspectorBody extends ConsumerWidget {
       _MetricRow(
         label: inspector.installment,
         value: inst.installmentAmount.toRupeeFormat(),
-        trailing: inst.installmentDate.toMonthYearFormat(),
+        trailing: passbook.dueOn(date: inst.dueDate.toAppFormat()),
       ),
       if (inst.lateFee > 0)
         _MetricRow(
@@ -329,10 +335,7 @@ class _InspectorBody extends ConsumerWidget {
           runSpacing: AppDimensions.paddingXs,
           children: [
             Text(
-              inspector.monthTitle(
-                month: inst.installmentNo.toString(),
-                date: inst.dueDate.toAppFormat(),
-              ),
+              inst.fullMonthYearLabel,
               style: AppTypography.emphasizedOf(context).titleLarge,
             ),
             RDHubStageCapsule(track: inst.stepTrackAt(now)),
@@ -347,7 +350,9 @@ class _InspectorBody extends ConsumerWidget {
               horizontal: AppDimensions.paddingLg,
             ),
             child: Text(
-              inspector.collectHint(month: nextDueNo.toString()),
+              inspector.collectHint(
+                month: nextDueLabel ?? nextDueNo.toString(),
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

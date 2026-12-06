@@ -46,6 +46,24 @@ extension DateTimeFormatting on DateTime {
     return DateFormat.yMMMM(resolvedDateLocale()).format(this);
   }
 
+  /// Returns short month and year formatted e.g. "Sep 2026"
+  String toShortMonthYearFormat() {
+    return DateFormat.yMMM(resolvedDateLocale()).format(this);
+  }
+
+  /// Returns compact month-year range e.g. "Oct 2026", "Oct–Nov 2026",
+  /// or "Dec 2026 – Jan 2027".
+  String toShortMonthYearRangeTo(DateTime end) {
+    if (year == end.year && month == end.month) {
+      return toShortMonthYearFormat();
+    }
+    if (year == end.year) {
+      final startMonth = DateFormat.MMM(resolvedDateLocale()).format(this);
+      return '$startMonth–${end.toShortMonthYearFormat()}';
+    }
+    return '${toShortMonthYearFormat()} – ${end.toShortMonthYearFormat()}';
+  }
+
   /// The financial year starts in April.
   /// Returns the start year of the financial year for this date.
   int get financialYearStart {

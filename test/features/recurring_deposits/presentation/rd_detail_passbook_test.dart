@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -10,15 +11,22 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/features/customers/data/customer_repository.dart';
+import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_form_screen.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_tile.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_month_inspector_card.dart';
@@ -140,7 +148,7 @@ void main() {
         expect(
           find.text(
             passbook.totalOwedNote(
-              month: '4',
+              month: 'Apr 2026',
               amount: inst.outstandingAmount.toRupeeFormat(),
             ),
           ),
@@ -148,7 +156,7 @@ void main() {
         );
         expect(
           find.text(
-            '${passbook.toCollectLabel} · ${passbook.nextDueLine(month: '4', date: '15 Apr')}',
+            '${passbook.toCollectLabel} · ${passbook.nextDueLine(month: 'Apr 2026 (#4)', date: '15 Apr')}',
           ),
           findsOneWidget,
         );
@@ -529,8 +537,8 @@ void main() {
           find.text(passbook.poDepositTitle(amount: 2020.0.toRupeeFormat())),
           findsOneWidget,
         );
-        expect(find.textContaining('Inst 2–3'), findsOneWidget);
-        expect(find.textContaining('Inst 1'), findsOneWidget);
+        expect(find.textContaining('Jan–Feb 2026 (#2–3)'), findsOneWidget);
+        expect(find.textContaining('Dec 2025 (#1)'), findsOneWidget);
         expect(
           find.text(passbook.poDepositFromPocketCount(count: '2')),
           findsOneWidget,
@@ -540,6 +548,266 @@ void main() {
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Installment calendar month-year formatting', () {
+    test(
+      'toShortMonthYearRangeTo formats same-month, same-year, and cross-year spans',
+      () {
+        expect(
+          DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 10, 15)),
+          'Oct 2026',
+        );
+        expect(
+          DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 11, 1)),
+          'Oct–Nov 2026',
+        );
+        expect(
+          DateTime(2026, 12, 1).toShortMonthYearRangeTo(DateTime(2027, 1, 1)),
+          'Dec 2026 – Jan 2027',
+        );
+      },
+    );
+
+    test(
+      'RDLedgerProjection formats single installments, ranges, and out-of-range fallbacks',
+      () {
+        final projection = const RDLedgerProjector().project(
+          RDLedgerFacts(deposit: rd.copyWith(startDate: DateTime(2025, 11, 5))),
+          asOf: today,
+        );
+
+        expect(projection.formatInstallment(1), 'Nov 2025 (#1)');
+        expect(projection.formatInstallmentRange(1, 1), 'Nov 2025 (#1)');
+        expect(projection.formatInstallmentRange(1, 2), 'Nov–Dec 2025 (#1–2)');
+        expect(
+          projection.formatInstallmentRange(2, 3),
+          'Dec 2025 – Jan 2026 (#2–3)',
+        );
+        expect(projection.formatInstallment(999), '#999');
+        expect(projection.formatInstallmentRange(998, 999), '#998–999');
+        const RDLedgerProjection? missing = null;
+        expect(missing.formatInstallmentOrNo(4), '#4');
+        expect(missing.formatInstallmentRangeOrNos(4, 4), '#4');
+        expect(missing.formatInstallmentRangeOrNos(4, 6), '#4–6');
+      },
+    );
+
+    testWidgets(
+      'RecurringDepositDetailScreen header shows zero-state labels when unpaid and month-year labels when paid',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo.dispose);
+        final customerRepo = FakeCustomerRepository(
+          customers: [
+            Customer(
+              id: rd.customerId,
+              name: rd.customerName ?? 'Bruce Wayne',
+              phone: '9876543210',
+            ),
+          ],
+        );
+
+        Future<void> pumpDetail(RecurringDeposit deposit) async {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                clockProvider.overrideWithValue(() => today),
+                customerRepositoryProvider.overrideWithValue(customerRepo),
+                recurringDepositRepositoryProvider.overrideWithValue(
+                  FakeRecurringDepositRepository(deposits: [deposit]),
+                ),
+                rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+              ],
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                home: RecurringDepositDetailScreen(depositId: deposit.id),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await pumpDetail(rd);
+        expect(
+          find.text(t.recurringDeposits.detailTabs.notCollectedYet),
+          findsOneWidget,
+        );
+        expect(
+          find.text(t.recurringDeposits.detailTabs.noneAtPo),
+          findsOneWidget,
+        );
+
+        await pumpDetail(rd.copyWith(initialPaidInstallments: 2));
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.collectedThrough(
+              month: 'Feb 2026 (#2)',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.atPo(month: 'Feb 2026 (#2)'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'RDDepositSheet single-month stepper shows single month-year label instead of a range',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              recurringDepositRepositoryProvider.overrideWithValue(
+                FakeRecurringDepositRepository(deposits: [rd]),
+              ),
+              rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showRDDepositSheet(
+                      context,
+                      rdId: rd.id,
+                      initialCount: 1,
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Jan 2026 (#1)'), findsOneWidget);
+        expect(
+          find.textContaining(t.recurringDeposits.ledger.depositNothingYet),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'RecurringDepositFormScreen shows live calendar preview for initialPaidInstallments and month-year when locked',
+      (tester) async {
+        final customerRepo = FakeCustomerRepository(
+          customers: [
+            Customer(
+              id: rd.customerId,
+              name: rd.customerName ?? 'Bruce Wayne',
+              phone: '9876543210',
+            ),
+          ],
+        );
+        final editableRd = rd.copyWith(
+          startDate: DateTime(2026, 1, 5),
+          initialPaidInstallments: 12,
+        );
+        final emptyLedgerRepo = FakeRDLedgerRepository();
+        addTearDown(emptyLedgerRepo.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              recurringDepositRepositoryProvider.overrideWithValue(
+                FakeRecurringDepositRepository(deposits: [editableRd]),
+              ),
+              rdLedgerRepositoryProvider.overrideWithValue(emptyLedgerRepo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: RecurringDepositFormScreen(depositId: editableRd.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            t.recurringDeposits.fields.initialPaidPreview(
+              through: 'Dec 2026',
+              next: 'Jan 2027',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        final paidField = find.widgetWithText(
+          TextFormField,
+          t.recurringDeposits.fields.initialPaidInstallments,
+        );
+        await tester.ensureVisible(paidField);
+        await tester.enterText(paidField, '60');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            t.recurringDeposits.fields.initialPaidAllSettled(
+              count: '60',
+              through: 'Dec 2030',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        final lockedLedgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            editableRd.id: [
+              RDTransaction(
+                id: 'tx-lock',
+                rdId: editableRd.id,
+                amount: 1000,
+                paidDate: DateTime(2026, 4, 10),
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+        addTearDown(lockedLedgerRepo.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              recurringDepositRepositoryProvider.overrideWithValue(
+                FakeRecurringDepositRepository(deposits: [editableRd]),
+              ),
+              rdLedgerRepositoryProvider.overrideWithValue(lockedLedgerRepo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: RecurringDepositFormScreen(depositId: editableRd.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            t.recurringDeposits.fields.initialPaidThrough(
+              count: '12',
+              month: 'Dec 2026',
+            ),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });

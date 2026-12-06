@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
@@ -144,6 +145,10 @@ class _YearSection extends HookWidget {
                     child: Text(
                       ledger.schedule.yearSummary(
                         year: (bucket.yearIndex + 1).toString(),
+                        span: installments.first.installmentDate
+                            .toShortMonthYearRangeTo(
+                              installments.last.installmentDate,
+                            ),
                         settled: bucket.settledCount.toString(),
                         total: installments.length.toString(),
                       ),

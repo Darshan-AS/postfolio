@@ -671,11 +671,13 @@ void main() {
 
         final year1Label = t.recurringDeposits.ledger.schedule.yearSummary(
           year: '1',
+          span: 'Jan–Dec 2021',
           settled: '12',
           total: '12',
         );
         final year10Label = t.recurringDeposits.ledger.schedule.yearSummary(
           year: '10',
+          span: 'Jan–Dec 2030',
           settled: '0',
           total: '12',
         );

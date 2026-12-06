@@ -31,6 +31,9 @@ class RDPassbookPoStrip extends ConsumerWidget {
   final RDPoReadiness readiness;
   final RDPoDeposit? latestPoDeposit;
 
+  /// Human-readable month range of [latestPoDeposit] (e.g. `"Oct–Nov 2026 (#13–14)"`).
+  final String? latestPoMonthsLabel;
+
   /// True when the month right after the ready block is still unpaid/partial, i.e. the
   /// agent could deposit it from pocket in the same visit.
   final bool canDepositFromPocket;
@@ -44,6 +47,7 @@ class RDPassbookPoStrip extends ConsumerWidget {
     required this.rdId,
     required this.readiness,
     required this.latestPoDeposit,
+    this.latestPoMonthsLabel,
     required this.canDepositFromPocket,
     required this.isBusy,
     this.position = AppGroupPosition.single,
@@ -53,12 +57,17 @@ class RDPassbookPoStrip extends ConsumerWidget {
     final passbook = t.recurringDeposits.ledger.passbook;
     final latest = latestPoDeposit;
     if (latest == null) return;
+    final months =
+        latestPoMonthsLabel ??
+        t.recurringDeposits.ledger.installmentsCount(
+          n: latest.installmentCount,
+        );
 
     final confirmed = await AppDialogs.confirmAction(
       context,
       title: passbook.undoLastDepositTitle,
       content: passbook.undoLastDepositContent(
-        count: latest.installmentCount.toString(),
+        months: months,
         date: latest.depositedOn.toAppFormat(),
         amount: latest.amount.toRupeeFormat(),
       ),

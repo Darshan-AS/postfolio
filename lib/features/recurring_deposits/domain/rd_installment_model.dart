@@ -1,10 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 
 part 'rd_installment_model.freezed.dart';
 part 'rd_installment_model.g.dart';
@@ -54,6 +56,19 @@ sealed class RDInstallment with _$RDInstallment {
       _$RDInstallmentFromJson(json);
 
   static const _rules = RDLedgerRules.standard;
+
+  /// Compact calendar label with installment number, e.g. `"Nov 2026 (#14)"`.
+  String get monthYearLabel => t.recurringDeposits.ledger.format.monthWithNo(
+    month: installmentDate.toShortMonthYearFormat(),
+    no: installmentNo.toString(),
+  );
+
+  /// Full month-name calendar label with installment number, e.g. `"November 2026 (#14)"`.
+  String get fullMonthYearLabel =>
+      t.recurringDeposits.ledger.format.monthWithNo(
+        month: installmentDate.toMonthYearFormat(),
+        no: installmentNo.toString(),
+      );
 
   /// What the customer must pay for this month.
   double get dueAmount =>
