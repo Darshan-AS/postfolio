@@ -161,7 +161,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
     customerNames = const {};
   }
 
-  final isFutureMonth = month.isAfter(now.toMonthStart());
+  final scope = RDHubMonthScope.from(month: month, now: now);
   final items = <RDMonthlyOperationItem>[];
 
   for (var deposit in deposits) {
@@ -178,9 +178,11 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
     final int no;
     if (!deposit.isCollectingMonthly) {
       // Discontinued and `withoutDeposits`-extended RDs stop regular monthly collection,
-      // but remain visible on current/past Hub views while the agent still holds cash in
+      // but remain visible on the current Hub view while the agent still holds cash in
       // hand or an unrecovered from-pocket receivable, anchored to the relevant month.
-      if (isFutureMonth || deposit.totalMonths < 1 || !summary.hasAgentFloat) {
+      if (!scope.isCurrent ||
+          deposit.totalMonths < 1 ||
+          !summary.hasAgentFloat) {
         continue;
       }
       final anchor = summary.readyForPoCount > 0
@@ -190,10 +192,10 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
                 : deposit.initialPaidInstallments + 1);
       no = anchor.clamp(1, deposit.totalMonths);
     } else if (rawNo > deposit.totalMonths) {
-      // Past the final scheduled month: keep active accounts visible on current/past
-      // Hub views only while they still carry unresolved arrears, cash in hand, or
+      // Past the final scheduled month: keep active accounts visible on the current
+      // Hub view only while they still carry unresolved arrears, cash in hand, or
       // unrecovered receivables, anchored to their final installment.
-      if (isFutureMonth ||
+      if (!scope.isCurrent ||
           deposit.totalMonths < 1 ||
           !summary.hasUnresolvedObligations(deposit)) {
         continue;
@@ -206,7 +208,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
     final allPriors = summary.priorOpenInstallments(deposit, no, now);
     // On future-month planning views, suppress un-matured current/upcoming months so healthy
     // accounts stay calm, while keeping genuinely past-due arrears (`dueDate < now`) visible.
-    final priors = isFutureMonth
+    final priors = scope.isFuture
         ? [
             for (final p in allPriors)
               if (p.dueDate.isBefore(now)) p,
@@ -266,7 +268,7 @@ RDMonthlyKpiSummary monthlyOperationsKpi(Ref ref) {
       const <RDMonthlyOperationItem>[];
   final now = ref.watch(currentDateProvider);
   final month = ref.watch(rDHubMonthProvider);
-  final isFutureMonth = month.isAfter(now.toMonthStart());
+  final scope = RDHubMonthScope.from(month: month, now: now);
 
   var toCollectAmount = 0.0;
   var toCollectCount = 0;
@@ -291,25 +293,23 @@ RDMonthlyKpiSummary monthlyOperationsKpi(Ref ref) {
       } else {
         secondHalfCount++;
       }
-      toCollectAmount += item.totalOutstanding;
+      toCollectAmount += item.toCollectAmountFor(scope);
       toCollectCount++;
     }
-    if (item.hasReadyForPo) {
-      readyForPoAmount += item.readyForPoAmount;
+    if (item.matchesInHand(scope)) {
+      readyForPoAmount += item.inHandAmountFor(scope);
       readyForPoCount++;
     }
     if (item.isSettled) {
       settledAmount += item.installment.dueAmount;
       settledCount++;
     }
-    if (item.hasReceivable) {
-      receivableAmount += item.receivableAmount;
+    if (item.matchesReceivable(scope)) {
+      receivableAmount += item.receivableAmountFor(scope);
       receivableCount++;
     }
-    if (item.hasOverdueDebt(now)) {
-      overdueAmount += isFutureMonth
-          ? item.priorOverdueAmount
-          : item.totalOutstanding;
+    if (item.matchesOverdue(now, scope)) {
+      overdueAmount += item.overdueAmountFor(scope);
       overdueCount++;
     }
     if (item.priorOverdueCount > 0) {
@@ -418,15 +418,17 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> filteredMonthlyOperations(
 ) async {
   final filters = ref.watch(rDHubFiltersProvider);
   final now = ref.watch(currentDateProvider);
+  final month = ref.watch(rDHubMonthProvider);
+  final scope = RDHubMonthScope.from(month: month, now: now);
   final items = await ref.watch(monthlyOperationItemsProvider.future);
 
   Iterable<RDMonthlyOperationItem> filtered = items.where((item) {
     final matchesStatus = switch (filters.status) {
       RDMonthlyFilter.all => true,
       RDMonthlyFilter.toCollect => item.isCustomerPending,
-      RDMonthlyFilter.readyForPo => item.hasReadyForPo,
+      RDMonthlyFilter.readyForPo => item.matchesInHand(scope),
       RDMonthlyFilter.settled => item.isSettled,
-      RDMonthlyFilter.receivable => item.hasReceivable,
+      RDMonthlyFilter.receivable => item.matchesReceivable(scope),
     };
     if (!matchesStatus) return false;
     return switch (filters.dueWindow) {

@@ -41,6 +41,7 @@ typedef RDOperationActionSpec = ({
 class RDMonthlyOperationCard extends StatelessWidget {
   final RDMonthlyOperationItem item;
   final DateTime evaluationDate;
+  final RDHubMonthScope monthScope;
   final AppGroupPosition position;
   final Object? heroTag;
   final bool isBusy;
@@ -55,6 +56,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.evaluationDate,
+    this.monthScope = RDHubMonthScope.current,
     this.position = AppGroupPosition.single,
     this.heroTag,
     this.isBusy = false,
@@ -143,6 +145,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
         :final feeDue,
         :final priorOverdueCount,
         :final readyForPoCount,
+        :final partialCashInHand,
         :final hasReceivable,
       ) =>
         [
@@ -150,6 +153,8 @@ class RDMonthlyOperationCard extends StatelessWidget {
           if (priorOverdueCount > 0) card.arrears(n: priorOverdueCount),
           if (hasReceivable) card.fromPocketCaption,
           if (readyForPoCount > 0) card.readyForPoCaption(n: readyForPoCount),
+          if (Money.toPaise(partialCashInHand) > 0)
+            card.inHandCaption(amount: partialCashInHand.toRupeeFormat()),
         ].join(t.format.bulletSeparator),
       RDHubPartialCaption(:final paid, :final due) => card.partialCaption(
         paid: paid.toRupeeFormat(),
@@ -194,7 +199,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
     final canAbsorbFee = inst.absorbableFee > 0 && onAbsorbFee != null;
     final canUndoLatest = item.isLatestDeposited && onUndoLatestDeposit != null;
 
-    final money = item.headlineMoneyAt(now);
+    final money = item.headlineMoneyAt(now, scope: monthScope);
     final moneyColor = switch (money.tone) {
       RDHeadlineMoneyTone.overdue => financial.overdue.onContainer,
       RDHeadlineMoneyTone.neutral => scheme.onSurface,

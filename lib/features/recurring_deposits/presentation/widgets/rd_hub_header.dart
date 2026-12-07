@@ -140,7 +140,7 @@ class _KpiGrid extends ConsumerWidget {
         amount: kpis.readyForPoAmount.toRupeeFormat(),
         figure: (value: kpis.readyForPoAmount, format: rupees, of: month),
         caption: kpis.readyForPoCount > 0
-            ? strings.accountsReady(n: kpis.readyForPoCount)
+            ? strings.accountsCount(n: kpis.readyForPoCount)
             : strings.nothingToDeposit,
         count: kpis.readyForPoCount,
         colors: colorsOf(

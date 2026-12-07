@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
+import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
@@ -11,6 +13,28 @@ import 'package:postfolio/i18n/strings.g.dart';
 export 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
 
 part 'rd_monthly_operation_item.freezed.dart';
+
+/// Temporal relationship between the Monthly Hub's selected month and today's month.
+enum RDHubMonthScope {
+  past,
+  current,
+  future;
+
+  factory RDHubMonthScope.from({
+    required DateTime month,
+    required DateTime now,
+  }) {
+    final selected = month.toMonthStart();
+    final today = now.toMonthStart();
+    if (selected.isBefore(today)) return RDHubMonthScope.past;
+    if (selected.isAfter(today)) return RDHubMonthScope.future;
+    return RDHubMonthScope.current;
+  }
+
+  bool get isPast => this == RDHubMonthScope.past;
+  bool get isCurrent => this == RDHubMonthScope.current;
+  bool get isFuture => this == RDHubMonthScope.future;
+}
 
 /// Color emphasis for the primary figure shown on a Monthly Hub card.
 enum RDHeadlineMoneyTone { overdue, neutral, settled, muted }
@@ -32,12 +56,14 @@ final class RDHubPendingChargesCaption extends RDHubRowCaption {
     required this.feeDue,
     required this.priorOverdueCount,
     this.readyForPoCount = 0,
+    this.partialCashInHand = 0.0,
     this.hasReceivable = false,
   });
 
   final double feeDue;
   final int priorOverdueCount;
   final int readyForPoCount;
+  final double partialCashInHand;
   final bool hasReceivable;
 
   @override
@@ -47,11 +73,17 @@ final class RDHubPendingChargesCaption extends RDHubRowCaption {
           feeDue == other.feeDue &&
           priorOverdueCount == other.priorOverdueCount &&
           readyForPoCount == other.readyForPoCount &&
+          partialCashInHand == other.partialCashInHand &&
           hasReceivable == other.hasReceivable;
 
   @override
-  int get hashCode =>
-      Object.hash(feeDue, priorOverdueCount, readyForPoCount, hasReceivable);
+  int get hashCode => Object.hash(
+    feeDue,
+    priorOverdueCount,
+    readyForPoCount,
+    partialCashInHand,
+    hasReceivable,
+  );
 }
 
 final class RDHubPartialCaption extends RDHubRowCaption {
@@ -171,12 +203,14 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
   int get readyForPoCount => summary.readyForPoCount;
 
   /// Total cash in hand awaiting deposit for this account, falling back to this month's due.
-  double get readyForPoAmount =>
-      summary.cashInHand > 0 ? summary.cashInHand : installment.dueAmount;
+  double get readyForPoAmount => Money.toPaise(summary.cashInHand) > 0
+      ? summary.cashInHand
+      : installment.dueAmount;
 
   /// Total agent receivable for this account, falling back to this month's due.
-  double get receivableAmount =>
-      summary.receivable > 0 ? summary.receivable : installment.dueAmount;
+  double get receivableAmount => Money.toPaise(summary.receivable) > 0
+      ? summary.receivable
+      : installment.dueAmount;
 
   /// Can deposit something at the PO: ready months, or pay this month from pocket.
   bool get canDepositToPo =>
@@ -208,25 +242,92 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
 
   bool get hasReadyForPo => isReadyForPo || readyForPoCount > 0;
 
-  bool get hasReceivable => isPaidFromPocket || summary.receivable > 0;
+  /// Whether this account holds any undeposited customer money (including partial
+  /// payments that have not yet finished settling a full installment for PO).
+  bool get hasCashInHand =>
+      Money.toPaise(summary.cashInHand) > 0 || isReadyForPo;
+
+  /// Undeposited customer money collected on this specific month's installment.
+  double get monthCashInHand =>
+      !installment.isPoDeposited && !installment.isOpeningBaseline
+      ? installment.customerPaidAmount
+      : 0.0;
+
+  /// Whether this specific month's installment holds undeposited customer money.
+  bool get hasMonthCashInHand => Money.toPaise(monthCashInHand) > 0;
+
+  bool get hasReceivable =>
+      isPaidFromPocket || Money.toPaise(summary.receivable) > 0;
+
+  /// Whether this row belongs in the "In hand" KPI / filter for [scope].
+  /// Current month reflects live account cash in hand (including partials); past and
+  /// future months stay strictly scoped to that month's installment.
+  bool matchesInHand(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => hasCashInHand,
+    RDHubMonthScope.past || RDHubMonthScope.future => hasMonthCashInHand,
+  };
+
+  /// Amount contributed to the "In hand" KPI for [scope].
+  double inHandAmountFor(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => readyForPoAmount,
+    RDHubMonthScope.past || RDHubMonthScope.future => monthCashInHand,
+  };
+
+  /// Whether this row belongs in the "Receivable" KPI / filter for [scope].
+  bool matchesReceivable(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => hasReceivable,
+    RDHubMonthScope.past || RDHubMonthScope.future => isPaidFromPocket,
+  };
+
+  /// Amount contributed to the "Receivable" KPI for [scope].
+  double receivableAmountFor(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => receivableAmount,
+    RDHubMonthScope.past ||
+    RDHubMonthScope.future => installment.outstandingAmount,
+  };
+
+  /// Amount contributed to the "To collect" KPI for [scope].
+  double toCollectAmountFor(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => totalOutstanding,
+    RDHubMonthScope.past ||
+    RDHubMonthScope.future => installment.outstandingAmount,
+  };
+
+  /// Whether this row counts toward the overdue badge / total for [scope].
+  bool matchesOverdue(DateTime now, RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.future => false,
+    RDHubMonthScope.current => hasOverdueDebt(now),
+    RDHubMonthScope.past => installment.isOverdueAt(now) && isCustomerPending,
+  };
+
+  /// Amount contributed to the overdue total for [scope].
+  double overdueAmountFor(RDHubMonthScope scope) => switch (scope) {
+    RDHubMonthScope.current => totalOutstanding,
+    RDHubMonthScope.past ||
+    RDHubMonthScope.future => installment.outstandingAmount,
+  };
 
   bool get canDepositFromPocket => canDepositToPo && isCustomerPending;
 
   /// Primary headline figure, base installment comparison, and semantic tone for a row.
-  RDHeadlineMoney headlineMoneyAt(DateTime now) {
+  RDHeadlineMoney headlineMoneyAt(
+    DateTime now, {
+    RDHubMonthScope scope = RDHubMonthScope.current,
+  }) {
     final baseAmount = deposit.installmentAmount;
-    if (isCustomerPending && totalOutstanding > 0) {
+    final pendingAmount = toCollectAmountFor(scope);
+    if (isCustomerPending && Money.toPaise(pendingAmount) > 0) {
       return (
-        amount: totalOutstanding,
+        amount: pendingAmount,
         baseAmount: baseAmount,
-        tone: hasOverdueDebt(now)
+        tone: matchesOverdue(now, scope)
             ? RDHeadlineMoneyTone.overdue
             : RDHeadlineMoneyTone.neutral,
       );
     }
-    if (!isCustomerPending && readyForPoCount > 0) {
+    if (!isCustomerPending && matchesInHand(scope)) {
       return (
-        amount: readyForPoAmount,
+        amount: inHandAmountFor(scope),
         baseAmount: baseAmount,
         tone: RDHeadlineMoneyTone.neutral,
       );
@@ -285,10 +386,15 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
   RDHubRowCaption? captionAt(DateTime now) {
     if (isCustomerPending) {
       if (totalFeeDue > 0 || hasPriorArrears) {
+        final partialCash =
+            readyForPoCount == 0 && Money.toPaise(summary.cashInHand) > 0
+            ? summary.cashInHand
+            : 0.0;
         return RDHubPendingChargesCaption(
           feeDue: totalFeeDue,
           priorOverdueCount: priorOverdueCount,
           readyForPoCount: readyForPoCount,
+          partialCashInHand: partialCash,
           hasReceivable: hasReceivable,
         );
       }

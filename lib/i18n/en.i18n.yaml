@@ -396,9 +396,6 @@ recurringDeposits:
       accountsCount:
         one: "1 account"
         other: "${n} accounts"
-      accountsReady:
-        one: "1 account ready"
-        other: "${n} accounts ready"
       nothingToDeposit: "Nothing to deposit"
       tileSemantics: "${label}, ${amount}, ${caption}"
       tileSemanticsDetail: "${label}, ${amount}, ${detail}, ${caption}"
@@ -478,6 +475,7 @@ recurringDeposits:
       readyForPoCaption:
         one: "1 inst ready for PO"
         other: "${n} inst ready for PO"
+      inHandCaption: "${amount} in hand"
       partialCaption: "${paid} paid of ${due}"
       fromPocketCaption: "paid to PO from pocket"
       viewLedger: "View Full Ledger"

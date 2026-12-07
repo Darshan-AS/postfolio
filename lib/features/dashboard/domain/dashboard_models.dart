@@ -248,7 +248,7 @@ abstract final class DashboardCalculator {
 
       totalCount++;
       if (item.isSettled) settledCount++;
-      if (item.hasReadyForPo) inHandAmount += item.readyForPoAmount;
+      if (item.hasCashInHand) inHandAmount += item.readyForPoAmount;
       if (item.hasOverdueDebt(now)) overdueCount++;
     }
 

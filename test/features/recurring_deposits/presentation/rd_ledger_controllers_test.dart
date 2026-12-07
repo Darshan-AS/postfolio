@@ -1945,5 +1945,216 @@ void main() {
         );
       },
     );
+
+    test(
+      'partial collection on an arrear account (e.g. ₹2,000 of ₹2,040) increments current-month In hand KPI and filter even when readyForPoCount is 0',
+      () async {
+        // ₹2,000/mo RD started Jan 5, #1 deposited; on Apr 20, #2 (Feb, 2 mos late -> ₹40 fee,
+        // due ₹2,040), #3 (Mar, 1 mo late -> ₹20 fee, due ₹2,020), #4 (Apr, 1 mo late -> ₹20 fee,
+        // due ₹2,020). Collecting ₹2,000 leaves ₹40 unpaid on #2 so readyForPoCount == 0 while
+        // summary.cashInHand == 2000.
+        final rd = _deposit(
+          'rd-partial-arrear',
+          start: DateTime(2026, 1, 5),
+          initialPaid: 1,
+        ).copyWith(installmentAmount: 2000);
+        final h = _harness(deposits: [rd]);
+        final c = h.container;
+        _keepHub(c);
+        c.read(rDHubMonthProvider.notifier).setMonth(DateTime(2026, 4, 1));
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+
+        final beforeKpi = c.read(monthlyOperationsKpiProvider);
+        expect(beforeKpi.readyForPoAmount, 0);
+        expect(beforeKpi.readyForPoCount, 0);
+        expect(beforeKpi.toCollectAmount, 6080);
+
+        final res = await c
+            .read(rDLedgerControllerProvider.notifier)
+            .recordPayment((
+              rdId: rd.id,
+              transactionId: null,
+              amount: 2000,
+              paidDate: _today,
+              paymentMode: RDPaymentMode.cash,
+            ));
+        expect(res, isA<Success<void, String>>());
+        await _settle();
+        c.invalidate(monthlyOperationItemsProvider);
+        await c.read(monthlyOperationItemsProvider.future);
+
+        final item = (await c.read(
+          monthlyOperationItemsProvider.future,
+        )).single;
+        expect(item.readyForPoCount, 0);
+        expect(item.summary.cashInHand, 2000);
+        expect(item.hasCashInHand, isTrue);
+        expect(
+          item.captionAt(_today),
+          isA<RDHubPendingChargesCaption>().having(
+            (cap) => cap.partialCashInHand,
+            'partialCashInHand',
+            2000,
+          ),
+        );
+
+        final afterKpi = c.read(monthlyOperationsKpiProvider);
+        expect(afterKpi.readyForPoAmount, 2000);
+        expect(afterKpi.readyForPoCount, 1);
+        expect(afterKpi.toCollectAmount, 4080);
+
+        c
+            .read(rDHubFiltersProvider.notifier)
+            .setStatus(RDMonthlyFilter.readyForPo);
+        final filtered = await c.read(filteredMonthlyOperationsProvider.future);
+        expect(filtered.map((i) => i.deposit.id).toList(), [rd.id]);
+      },
+    );
+
+    test(
+      'past and future months scope KPIs and filters strictly to the viewed month without leaking current-month float',
+      () async {
+        // rd1: Jan..Mar settled at PO; Apr collected in hand (₹1,000).
+        final rd1 = _deposit('rd-inhand-apr', serial: '1');
+        // rd2: Jan..Mar settled at PO; Apr deposited from pocket (₹1,000 receivable).
+        final rd2 = _deposit('rd-rec-apr', serial: '2');
+        // rd3: Unpaid Jan..Apr + ₹500 opening receivable.
+        final rd3 = _deposit(
+          'rd-arrears-open',
+          serial: '3',
+        ).copyWith(openingReceivable: 500);
+        // rd4: Paid in advance through May (#1..#5); #1..#4 deposited at PO, #5 in hand.
+        final rd4 = _deposit('rd-adv-may', serial: '4');
+
+        final h = _harness(
+          deposits: [rd1, rd2, rd3, rd4],
+          transactions: {
+            rd1.id: [_tx(rd1.id, 't1', 4000, DateTime(2026, 1, 5))],
+            rd2.id: [_tx(rd2.id, 't2', 3000, DateTime(2026, 1, 5))],
+            rd4.id: [_tx(rd4.id, 't4', 5000, DateTime(2026, 1, 5))],
+          },
+          poDeposits: {
+            rd1.id: [
+              RDPoDeposit(
+                id: 'p1',
+                rdId: rd1.id,
+                depositedOn: DateTime(2026, 3, 10),
+                installmentCount: 3,
+              ),
+            ],
+            rd2.id: [
+              RDPoDeposit(
+                id: 'p2',
+                rdId: rd2.id,
+                depositedOn: DateTime(2026, 4, 10),
+                installmentCount: 4,
+              ),
+            ],
+            rd4.id: [
+              RDPoDeposit(
+                id: 'p4',
+                rdId: rd4.id,
+                depositedOn: DateTime(2026, 4, 10),
+                installmentCount: 4,
+              ),
+            ],
+          },
+        );
+        final c = h.container;
+        _keepHub(c);
+        await c
+            .read(rDMonthlyOperationsActionsProvider.notifier)
+            .ensureSummaries();
+        await _settle();
+
+        Future<void> assertCountsMatchFilters(RDMonthlyKpiSummary kpi) async {
+          final f = c.read(rDHubFiltersProvider.notifier);
+          Future<int> countFor(RDMonthlyFilter filter) async {
+            f.setStatus(filter);
+            return (await c.read(
+              filteredMonthlyOperationsProvider.future,
+            )).length;
+          }
+
+          expect(await countFor(RDMonthlyFilter.toCollect), kpi.toCollectCount);
+          expect(
+            await countFor(RDMonthlyFilter.readyForPo),
+            kpi.readyForPoCount,
+          );
+          expect(await countFor(RDMonthlyFilter.settled), kpi.settledCount);
+          expect(
+            await countFor(RDMonthlyFilter.receivable),
+            kpi.receivableCount,
+          );
+          f.setStatus(RDMonthlyFilter.all);
+        }
+
+        // --- Past month (Mar 2026): rd1, rd2, rd4 are settled; only rd3 is unpaid ---
+        c.read(rDHubMonthProvider.notifier).setMonth(DateTime(2026, 3, 1));
+        await c.read(monthlyOperationItemsProvider.future);
+        final marKpi = c.read(monthlyOperationsKpiProvider);
+        expect(
+          marKpi.readyForPoCount,
+          0,
+          reason: 'Apr/May cash in hand must not leak into settled Mar',
+        );
+        expect(marKpi.readyForPoAmount, 0);
+        expect(
+          marKpi.receivableCount,
+          0,
+          reason: 'Apr fronted & opening receivable must not leak into Mar',
+        );
+        expect(marKpi.receivableAmount, 0);
+        expect(marKpi.settledCount, 3);
+        expect(marKpi.toCollectCount, 1);
+        // Mar (#3) of rd3: ₹1,000 + ₹10 fee (1 defaulted month on Apr 20) = ₹1,010.
+        expect(marKpi.toCollectAmount, 1010);
+        expect(marKpi.overdueCount, 1);
+        expect(marKpi.overdueAmount, 1010);
+        final marRd3 = (await c.read(
+          monthlyOperationItemsProvider.future,
+        )).singleWhere((i) => i.deposit.id == rd3.id);
+        expect(
+          marRd3.headlineMoneyAt(_today, scope: RDHubMonthScope.past).amount,
+          1010,
+          reason: 'Row headline matches past-month KPI',
+        );
+        await assertCountsMatchFilters(marKpi);
+
+        // --- Future month (May 2026): only rd4 is paid in advance (in hand); rd1..rd3 scheduled ---
+        c.read(rDHubMonthProvider.notifier).setMonth(DateTime(2026, 5, 1));
+        await c.read(monthlyOperationItemsProvider.future);
+        final mayKpi = c.read(monthlyOperationsKpiProvider);
+        expect(
+          mayKpi.readyForPoCount,
+          1,
+          reason: 'Only rd4 has advance cash collected for May',
+        );
+        expect(mayKpi.readyForPoAmount, 1000);
+        expect(mayKpi.receivableCount, 0);
+        expect(mayKpi.receivableAmount, 0);
+        expect(mayKpi.settledCount, 0);
+        expect(mayKpi.toCollectCount, 3);
+        expect(
+          mayKpi.toCollectAmount,
+          3000,
+          reason: 'Strictly May installments (3 × ₹1,000), no prior arrears',
+        );
+        expect(mayKpi.overdueCount, 0);
+        expect(mayKpi.overdueAmount, 0);
+        final mayRd3 = (await c.read(
+          monthlyOperationItemsProvider.future,
+        )).singleWhere((i) => i.deposit.id == rd3.id);
+        expect(
+          mayRd3.headlineMoneyAt(_today, scope: RDHubMonthScope.future).amount,
+          1000,
+          reason: 'Row headline matches future-month KPI',
+        );
+        await assertCountsMatchFilters(mayKpi);
+      },
+    );
   });
 }

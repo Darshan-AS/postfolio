@@ -101,6 +101,48 @@ void main() {
     );
 
     test(
+      'computeCurrentMonthRdProgress includes partial cash-in-hand when readyForPoCount is 0',
+      () {
+        final partialRd = RecurringDeposit(
+          id: 'rd-partial',
+          serialNo: '5',
+          customerId: 'c5',
+          schemeType: RecurringSchemeType.recurringDeposit,
+          installmentAmount: 2000,
+          interestRate: 6.7,
+          termYears: 5,
+          termMonths: 0,
+          startDate: DateTime(2026, 9, 5),
+          initialPaidInstallments: 0,
+        );
+        final partialSummary = RDLedgerSummary(
+          rdId: partialRd.id,
+          factsVersion: 1,
+          projectedOn: now,
+          paidThroughNo: 0,
+          depositedThroughNo: 0,
+          cashInHandCash: 2000,
+          openItems: const [
+            RDOpenItem(
+              installmentNo: 1,
+              paid: 2000,
+              customerFee: 40,
+              isSettled: false,
+            ),
+          ],
+        );
+
+        final progress = DashboardCalculator.computeCurrentMonthRdProgress(
+          rds: [partialRd],
+          summaries: {partialRd.id: partialSummary},
+          now: now,
+        );
+
+        expect(progress.inHandAmount, 2000.0);
+      },
+    );
+
+    test(
       'computeFySummary computes current vs previous FY totals and YoY % separately for OTD and RD',
       () {
         final otds = [
