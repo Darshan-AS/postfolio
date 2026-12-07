@@ -53,6 +53,9 @@ class RecurringDepositFormState {
   /// True while the lock state is still being resolved (terms are treated as locked).
   final bool isFinancialTermsLockLoading;
 
+  /// Extra installment-collecting months from `withDeposits` extensions on an existing RD.
+  final int extraCollectingMonths;
+
   RecurringDepositFormState({
     required this.formKey,
     required this.serialNoController,
@@ -81,6 +84,7 @@ class RecurringDepositFormState {
     required this.isUpdating,
     required this.isFinancialTermsLocked,
     this.isFinancialTermsLockLoading = false,
+    this.extraCollectingMonths = 0,
   });
 }
 
@@ -172,16 +176,25 @@ RecurringDepositFormState useRecurringDepositForm({
   useListenable(interestRateController);
   useListenable(initialPaidInstallmentsController);
 
+  final extensions = deposit?.extensions ?? const [];
+  final extraCollectingMonths = RecurringDeposit.collectingExtensionMonths(
+    extensions,
+  );
+
   final initialPaidPreview = useMemoized(
     () => RDScheduleFactory.formatOnboardingPreview(
       startDate: startDate.value,
-      totalMonths: selectedTermYears.value * 12 + selectedTermMonths.value,
+      totalMonths:
+          selectedTermYears.value * 12 +
+          selectedTermMonths.value +
+          extraCollectingMonths,
       rawPaidCount: initialPaidInstallmentsController.text,
     ),
     [
       startDate.value,
       selectedTermYears.value,
       selectedTermMonths.value,
+      extraCollectingMonths,
       initialPaidInstallmentsController.text,
     ],
   );
@@ -220,6 +233,7 @@ RecurringDepositFormState useRecurringDepositForm({
         startDate: startDate.value,
         termYears: selectedTermYears.value,
         termMonths: selectedTermMonths.value,
+        extensions: extensions,
       );
     },
     [
@@ -228,6 +242,7 @@ RecurringDepositFormState useRecurringDepositForm({
       startDate.value,
       selectedTermYears.value,
       selectedTermMonths.value,
+      extensions,
     ],
   );
 
@@ -341,5 +356,6 @@ RecurringDepositFormState useRecurringDepositForm({
     isUpdating: isUpdating,
     isFinancialTermsLocked: isFinancialTermsLocked,
     isFinancialTermsLockLoading: isFinancialTermsLockLoading,
+    extraCollectingMonths: extraCollectingMonths,
   );
 }

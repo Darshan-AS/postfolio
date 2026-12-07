@@ -165,13 +165,16 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
   /// Base opening tenure in months derived from termYears and termMonths.
   int get baseTotalMonths => (termYears * 12) + termMonths;
 
-  /// Total installment-collecting months (base tenure + `withDeposits` extensions).
-  /// `withoutDeposits` extensions do not add monthly installments.
-  int get totalMonths =>
-      baseTotalMonths +
+  /// Extra installment-collecting months contributed by `withDeposits` extensions.
+  static int collectingExtensionMonths(List<DepositExtension> extensions) =>
       extensions
           .where((e) => e.rdMode == RDExtensionMode.withDeposits)
           .fold<int>(0, (sum, e) => sum + e.totalMonths);
+
+  /// Total installment-collecting months (base tenure + `withDeposits` extensions).
+  /// `withoutDeposits` extensions do not add monthly installments.
+  int get totalMonths =>
+      baseTotalMonths + collectingExtensionMonths(extensions);
 
   /// Effective total tenure in months across base tenure and all extensions.
   int get effectiveTermMonths =>
@@ -227,14 +230,15 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
   static String? validateInitialPaidInstallments(
     String? val,
     int termYears,
-    int termMonths,
-  ) {
+    int termMonths, {
+    int extraCollectingMonths = 0,
+  }) {
     if (val == null || val.trim().isEmpty) return null;
     final num = int.tryParse(val.trim());
     if (num == null || num < 0) {
       return t.errors.invalidPositiveNumber;
     }
-    final totalMonths = termYears * 12 + termMonths;
+    final totalMonths = termYears * 12 + termMonths + extraCollectingMonths;
     if (num > totalMonths) {
       return t.errors.invalidInitialPaidInstallments(
         paid: num,
@@ -285,6 +289,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
     final resolvedInterestRate = (interestRate != null && interestRate > 0)
         ? interestRate
         : postalTerms.interestRate;
+    final withDepositsExtensionMonths = collectingExtensionMonths(extensions);
 
     final validationError =
         BaseDeposit.validateAccountNo(accountNo) ??
@@ -301,6 +306,7 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
           initialPaidInstallments.toString(),
           resolvedTermYears,
           resolvedTermMonths,
+          extraCollectingMonths: withDepositsExtensionMonths,
         ) ??
         validateOpeningReceivable(openingReceivable.toString()) ??
         Nominee.validateNominees(nominees);

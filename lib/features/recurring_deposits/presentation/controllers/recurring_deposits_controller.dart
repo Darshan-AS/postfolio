@@ -271,6 +271,22 @@ class RecurringDepositsController extends _$RecurringDepositsController {
     try {
       final depositId = id ?? const Uuid().v7();
       final postalRateService = ref.read(postalRateServiceProvider);
+      final repository = ref.read(recurringDepositRepositoryProvider);
+
+      // Load the stored account before creating the candidate so edits pass
+      // loaded extensions into `RecurringDeposit.create` for totalMonths validation.
+      RecurringDeposit? existing;
+      if (id != null) {
+        existing = state.value?.where((d) => d.id == id).firstOrNull;
+        if (existing == null) {
+          switch (await repository.watchRecurringDepositById(id).first) {
+            case Success(value: final found):
+              existing = found;
+            case Failure(:final error):
+              return Failure(error);
+          }
+        }
+      }
 
       final amount = double.tryParse(installmentAmount.trim()) ?? 0.0;
       final rate = interestRate != null
@@ -298,12 +314,13 @@ class RecurringDepositsController extends _$RecurringDepositsController {
         notes: notes,
         startDate: startDate,
         nominees: nominees,
+        extensions: existing?.extensions ?? const [],
         postalRateService: postalRateService,
         initialPaidInstallments: initialPaid,
         openingReceivable: openingReceivableAmount,
       );
 
-      RecurringDeposit deposit;
+      final RecurringDeposit deposit;
       switch (createResult) {
         case Failure(error: final err):
           return Failure(err);
@@ -311,21 +328,10 @@ class RecurringDepositsController extends _$RecurringDepositsController {
           deposit = d;
       }
 
-      final repository = ref.read(recurringDepositRepositoryProvider);
-
       // An edit must be checked against the stored account. Every branch that cannot
       // establish "this change is allowed" refuses the save rather than letting it through.
       var termsChangedOnExisting = false;
-      if (id != null) {
-        var existing = state.value?.where((d) => d.id == id).firstOrNull;
-        if (existing == null) {
-          switch (await repository.watchRecurringDepositById(id).first) {
-            case Success(value: final found):
-              existing = found;
-            case Failure(:final error):
-              return Failure(error);
-          }
-        }
+      if (existing != null) {
         termsChangedOnExisting = RecurringDeposit.financialTermsChanged(
           existing: existing,
           updated: deposit,
@@ -356,10 +362,6 @@ class RecurringDepositsController extends _$RecurringDepositsController {
           if (lockCheck case Failure(error: final err)) {
             return Failure(err);
           }
-        }
-        if (existing.extensions.isNotEmpty) {
-          // Preserve loaded extensions when rebuilding the cached summary.
-          deposit = deposit.copyWith(extensions: existing.extensions);
         }
       }
 

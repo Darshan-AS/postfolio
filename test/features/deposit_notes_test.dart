@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
+import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
+import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
@@ -397,6 +400,195 @@ void main() {
         );
         expect(noteField, findsOneWidget);
         expect(find.text('Bakery MG Road'), findsOneWidget);
+      },
+    );
+
+    test(
+      'editing notes succeeds on extended 10-year RD with >60 initial paid installments while raw 10-year tenure remains rejected',
+      () async {
+        final extended10YrRd = RecurringDeposit(
+          id: 'rd-ext-10y',
+          serialNo: '352',
+          accountNo: '0200010352',
+          customerId: customer.id,
+          customerName: customer.name,
+          schemeType: RecurringSchemeType.recurringDeposit,
+          status: RecurringDepositStatus.active,
+          installmentAmount: 1000,
+          interestRate: 7.3,
+          termYears: 5,
+          termMonths: 0,
+          startDate: DateTime(2017, 2, 22),
+          initialPaidInstallments: 118,
+          extensions: [
+            DepositExtension(
+              id: 'ext-1',
+              extensionNo: 1,
+              extendedFromDate: DateTime(2022, 2, 22),
+              addedYears: 5,
+              addedMonths: 0,
+              interestRate: 7.3,
+              rdMode: RDExtensionMode.withDeposits,
+            ),
+          ],
+        );
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final rdRepo = FakeRecurringDepositRepository(
+          deposits: [extended10YrRd],
+        );
+        final ledgerRepo = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(
+              FakeCustomerRepository(customers: [customer]),
+            ),
+            recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final rdSub = container.listen(
+          recurringDepositsControllerProvider,
+          (_, _) {},
+        );
+        addTearDown(rdSub.close);
+        await container.read(recurringDepositsControllerProvider.future);
+
+        // 1. Extended 10-year RD with 118 initial paid (>60 base): saving note succeeds.
+        final extRes = await container
+            .read(recurringDepositsControllerProvider.notifier)
+            .saveRecurringDeposit(
+              id: extended10YrRd.id,
+              serialNo: extended10YrRd.serialNo,
+              accountNo: extended10YrRd.accountNo,
+              installmentAmount: extended10YrRd.installmentAmount.toString(),
+              customerId: extended10YrRd.customerId,
+              schemeType: extended10YrRd.schemeType,
+              startDate: extended10YrRd.startDate,
+              termYears: extended10YrRd.termYears,
+              termMonths: extended10YrRd.termMonths,
+              interestRate: extended10YrRd.interestRate.toString(),
+              initialPaidInstallments: extended10YrRd.initialPaidInstallments
+                  .toString(),
+              notes: 'Extended 10Y note',
+            );
+        expect(extRes, isA<Success<void, String>>());
+        final savedExt =
+            (await rdRepo.watchRecurringDepositById(extended10YrRd.id).first
+                    as Success<RecurringDeposit, String>)
+                .value;
+        expect(savedExt.notes, 'Extended 10Y note');
+        expect(savedExt.extensions.length, 1);
+        expect(savedExt.initialPaidInstallments, 118);
+
+        // 2. Non-canonical 10-year base tenure remains strictly rejected.
+        final raw10YrRes = await container
+            .read(recurringDepositsControllerProvider.notifier)
+            .saveRecurringDeposit(
+              installmentAmount: '1000',
+              customerId: customer.id,
+              schemeType: RecurringSchemeType.recurringDeposit,
+              startDate: today,
+              termYears: 10,
+              termMonths: 0,
+              interestRate: '6.7',
+            );
+        expect(raw10YrRes, isA<Failure<void, String>>());
+      },
+    );
+
+    testWidgets(
+      'RecurringDepositFormScreen lets user edit and save notes on an extended 10-year RD with >60 initial paid installments',
+      (tester) async {
+        final extended10YrRd = RecurringDeposit(
+          id: 'rd-ext-form-10y',
+          serialNo: '105',
+          accountNo: '0200010105',
+          customerId: customer.id,
+          customerName: customer.name,
+          schemeType: RecurringSchemeType.recurringDeposit,
+          status: RecurringDepositStatus.active,
+          installmentAmount: 1000,
+          interestRate: 6.7,
+          termYears: 5,
+          termMonths: 0,
+          startDate: DateTime(2019, 1, 5),
+          initialPaidInstallments: 80,
+          extensions: [
+            DepositExtension(
+              id: 'ext-1',
+              extensionNo: 1,
+              extendedFromDate: DateTime(2024, 1, 5),
+              addedYears: 5,
+              addedMonths: 0,
+              interestRate: 6.7,
+              rdMode: RDExtensionMode.withDeposits,
+            ),
+          ],
+        );
+        final rdRepo = FakeRecurringDepositRepository(
+          deposits: [extended10YrRd],
+        );
+        final ledgerRepo = FakeRDLedgerRepository();
+        addTearDown(ledgerRepo.dispose);
+
+        final router = GoRouter(
+          initialLocation: '/edit',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => const Scaffold(body: Text('home')),
+              routes: [
+                GoRoute(
+                  path: 'edit',
+                  builder: (context, state) =>
+                      RecurringDepositFormScreen(depositId: extended10YrRd.id),
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(() => today),
+              customerRepositoryProvider.overrideWithValue(
+                FakeCustomerRepository(customers: [customer]),
+              ),
+              recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+              rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.lightTheme,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final noteField = find.widgetWithText(
+          TextFormField,
+          t.recurringDeposits.fields.notes,
+        );
+        await tester.enterText(noteField, 'Shop extended RD');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(t.common.saveChanges));
+        await tester.pumpAndSettle();
+
+        final saved =
+            (await rdRepo.watchRecurringDepositById(extended10YrRd.id).first
+                    as Success<RecurringDeposit, String>)
+                .value;
+        expect(saved.notes, 'Shop extended RD');
+        expect(saved.initialPaidInstallments, 80);
       },
     );
   });

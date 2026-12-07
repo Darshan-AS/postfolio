@@ -165,6 +165,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
   final currentRate =
       double.tryParse(interestRateController.text.trim()) ?? 0.0;
 
+  final extensions = deposit?.extensions ?? const [];
   final projection = useMemoized(
     () {
       return ProjectionCalculator.calculateOneTimeDeposit(
@@ -174,6 +175,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
         startDate: startDate.value,
         termYears: selectedTermYears.value,
         termMonths: selectedTermMonths.value,
+        extensions: extensions,
       );
     },
     [
@@ -183,6 +185,7 @@ OneTimeDepositFormState useOneTimeDepositForm({
       selectedTermMonths.value,
       startDate.value,
       selectedScheme.value,
+      extensions,
     ],
   );
 

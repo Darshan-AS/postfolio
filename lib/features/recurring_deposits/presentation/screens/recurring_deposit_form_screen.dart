@@ -325,7 +325,11 @@ Widget _buildLockedFinancialTerms(
               t.recurringDeposits.fields.ratePercent(
                 rate: deposit.interestRate.toStringAsFixed(2),
               ),
-              t.common.duration.yearAbbreviation(n: deposit.termYears),
+              t.common.duration.yearAbbreviation(
+                n: deposit.effectiveTermMonths % 12 == 0
+                    ? deposit.effectiveTermMonths ~/ 12
+                    : deposit.termYears,
+              ),
             ].join(t.format.bulletSeparator),
             icon: const AppIcon(HugeIcons.strokeRoundedCoins01),
           ),
@@ -419,8 +423,11 @@ Widget _buildInvestmentDetails(
               keyboardType: TextInputType.number,
               inputFormatters: [
                 MaxNumericInputFormatter(
-                  max: (selectedTermYears.value * 12 + selectedTermMonths.value)
-                      .toDouble(),
+                  max:
+                      (selectedTermYears.value * 12 +
+                              selectedTermMonths.value +
+                              state.extraCollectingMonths)
+                          .toDouble(),
                   maxDecimals: 0,
                 ),
               ],
@@ -429,6 +436,7 @@ Widget _buildInvestmentDetails(
                     val,
                     selectedTermYears.value,
                     selectedTermMonths.value,
+                    extraCollectingMonths: state.extraCollectingMonths,
                   ),
               textInputAction: TextInputAction.next,
             ),
