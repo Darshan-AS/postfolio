@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🚀 Production Release `v3.4.0+30` (Play Store + Firebase Web Hosting — 2026-12-07)
+*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-07_session_3.md`. Includes 1 additive Supabase migration (`20261207000000_pg_cron_and_advisor_hardening.sql`).*
+- [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.3.0+29` -> `3.4.0+30` covering Monthly Hub partial in-hand & month-scoped KPIs, extended 10-year RD/TD edit fixes, and Supabase advisor & `pg_cron` hardening.
+- [ ] **Local Builds, CI Gate, Approval-Gated Prod DB Migration & Tag `v3.4.0+30`**: Verify local prod `.aab` + Web Wasm builds, push `main`, clear `CI Quality & Database Contract Gate`, push tag `v3.4.0+30`, and approve `production-db` migration in `App Release Pipeline`.
+- [ ] **Device Smoke Test**: Install and smoke-test the `v3.4.0+30` production build on device.
+
 ## 🗄️ Supabase Free-Tier Hardening & Future Scaling Roadmap (2026-12-07)
 *Full 16-item Supabase Free-tier audit completed; log: `.agents/session_logs/2026-12-07_session_1.md`.*
 - [x] **`pg_cron` Automated Log Pruning (`20261207000000_pg_cron_and_advisor_hardening.sql`)**: Enabled `pg_cron`, added `private.prune_app_error_logs(INTERVAL DEFAULT '60 days')`, and scheduled weekly `prune-app-error-logs-weekly` (`0 3 * * 0` UTC) keeping `admin_audit_logs` indefinitely.

@@ -1,6 +1,6 @@
 abstract final class AppInfo {
-  static const String version = '3.3.0';
-  static const String buildNumber = '29';
+  static const String version = '3.4.0';
+  static const String buildNumber = '30';
   static const String fullVersion = '$version+$buildNumber';
   static const String displayVersion = 'v$version ($buildNumber)';
 

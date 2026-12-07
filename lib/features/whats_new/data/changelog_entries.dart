@@ -8,6 +8,17 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.4.0',
+    title: 'Monthly Hub Accuracy & Extended RD Edit Fixes',
+    date: 'Dec 2026',
+    highlights: [
+      'Partial payments collected on arrears accounts now show immediately under In hand on both Monthly Hub and Dashboard.',
+      'Switching to past or future months in Monthly Hub now scopes all KPIs, rows, and filters strictly to that month.',
+      'Fixed saving Account Notes and edits on extended 10-year RDs with more than 60 paid installments, with accurate maturity previews.',
+      'Backend database performance, security policy, and automated log maintenance improvements.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.3.0',
     title: 'Account Notes & Clear Month-Year Labels',
     date: 'Dec 2026',

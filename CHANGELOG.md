@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0+30] - 2026-12-07
+
+Accurate Monthly Hub partial in-hand KPIs and month-scoped switching, extended 10-year RD edit validation and previews, and Supabase Free-tier advisor & `pg_cron` hardening.
+
+### Fixed
+- **Monthly Hub Partial In-Hand Cash & Month-Scoped KPIs (`rd_monthly_operation_item.dart`, `rd_monthly_operations_controller.dart`, `dashboard_models.dart`)**:
+  - Included partial undeposited cash-in-hand (where `readyForPoCount == 0`) in the current-month **In hand** KPI, filter, card caption (`"₹X in hand"`), and Dashboard `inHandAmount`.
+  - Scoped past and future Monthly Hub views (`RDHubMonthScope { past, current, future }`) strictly to the viewed month's installment with zero cross-month float leakage across all 4 KPI tiles, row headlines, filters, and TalkBack semantics.
+- **Extended 10-Year RD & TD Edit Forms (`recurring_deposit_model.dart`, `recurring_deposits_controller.dart`, `use_recurring_deposit_form.dart`, `recurring_deposit_form_screen.dart`, `use_one_time_deposit_form.dart`)**:
+  - Loaded `existing.extensions` before validating RD edits and expanded `initialPaidInstallments` validation, input formatting, and onboarding calendar preview to account for `withDeposits` extension months (up to 120 months), fixing save failures on extended 10-year RDs.
+  - Passed deposit `extensions` into live Edit projections for both RD and OTD and displayed effective total tenure in locked RD terms.
+
+### Security & Infrastructure
+- **Supabase Advisor Hardening & Automated Log Pruning (`20261207000000_pg_cron_and_advisor_hardening.sql`)**:
+  - Enabled `pg_cron` with weekly pruning (`> 60 days`) on `app_error_logs`, upgraded all 30 `public` RLS policies to `(SELECT auth.uid())` / `(SELECT public.is_admin())` `InitPlan` scoped `TO authenticated`, added missing FK indexes, dropped duplicate `idx_user_roles_user_id`, and added `supabase db lint` + `supabase config validate` to CI.
+
+### Notes
+- Includes 1 additive Supabase migration (`20261207000000_pg_cron_and_advisor_hardening.sql`), applied via `release.yml`'s approval-gated `migrate-production-db` job before publishing.
+
 ## [3.3.0+29] - 2026-12-06
 
 Account Notes for disambiguating same-name RD & OTD accounts, calendar month-year labels across every RD screen and sheet, unified RD Detail owes/from-pocket display, and hardened Monthly Hub arrears stacking & deposit structural integrity guards.
