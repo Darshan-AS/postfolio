@@ -218,7 +218,7 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
-enable_signup = true
+enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -256,11 +256,11 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+enabled = false
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
-template = "Your code is {{ `{{ .Code }}` }}"
+template = "Your code is {{ .Code }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
 max_frequency = "5s"
 
@@ -308,7 +308,7 @@ verify_enabled = false
 enroll_enabled = false
 verify_enabled = false
 otp_length = 6
-template = "Your code is {{ `{{ .Code }}` }}"
+template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
 # Configure MFA via WebAuthn
@@ -418,3 +418,43 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# ---------------------------------------------------------------------------------------
+# Hosted Production Overrides (`qvgzxakgcifgcnujvvyn`)
+# ---------------------------------------------------------------------------------------
+# Root sections above govern the local Docker stack (`supabase start`).
+# Overrides below apply ONLY when targeting production via `--remote=qvgzxakgcifgcnujvvyn`
+# (or `--remote=production`). Secrets stay out of Git via `env(...)` in `[auth.external.*]`.
+[remotes.production]
+project_id = "qvgzxakgcifgcnujvvyn"
+
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage.vector]
+enabled = false
+
+[remotes.production.auth]
+site_url = "https://postfolio.darshanas.dev"
+additional_redirect_urls = [
+  "https://postfolio.darshanas.dev/**",
+  "http://localhost:3000/**",
+]
+
+[remotes.production.auth.email]
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[remotes.production.auth.sms]
+enable_confirmations = true
+
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.production.auth.external.google]
+client_id = "env(PROD_GOOGLE_WEB_CLIENT_ID)"
+secret = "env(PROD_GOOGLE_WEB_CLIENT_SECRET)"
+skip_nonce_check = false

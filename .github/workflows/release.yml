@@ -158,7 +158,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: v2.117.0
+          version: v3.5.0
 
       - name: Dry-Run Pending Migrations
         env:
@@ -169,7 +169,7 @@ jobs:
             echo "::error::Missing SUPABASE_DB_SESSION_URL secret required for production DB migrations."
             exit 1
           fi
-          DRY_RUN_OUT="$(supabase db push --db-url "$SUPABASE_DB_SESSION_URL" --dry-run 2>&1)"
+          DRY_RUN_OUT="$(supabase db push --remote="$SUPABASE_DB_SESSION_URL" --dry-run 2>&1)"
           printf '%s\n' "$DRY_RUN_OUT"
           {
             echo "### Pending Production DB Migrations (\`--dry-run\`)"
@@ -194,14 +194,14 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: v2.117.0
+          version: v3.5.0
 
       - name: Apply Pending Migrations to Hosted Production
         env:
           SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
         run: |
           set -euo pipefail
-          supabase db push --db-url "$SUPABASE_DB_SESSION_URL" --yes
+          supabase db push --remote="$SUPABASE_DB_SESSION_URL" --yes
 
   build-android:
     name: Build Android (.aab & Split APKs)

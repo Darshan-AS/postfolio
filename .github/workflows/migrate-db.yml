@@ -1,0 +1,115 @@
+name: Migrate Production Database
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_label:
+        description: 'Label for the pre-migration backup snapshot (alphanumeric, _, -)'
+        required: false
+        default: 'pre_db_migration'
+        type: string
+      dry_run_only:
+        description: 'Preview pending migrations only (skip backup and production apply)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-db-migration
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify Branch & Inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backup_label: ${{ steps.validate.outputs.backup_label }}
+
+    steps:
+      - name: Validate Target Branch & Backup Label
+        id: validate
+        env:
+          RAW_LABEL: ${{ inputs.backup_label }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Production DB migrations may only run from main (got ${GITHUB_REF})."
+            exit 1
+          fi
+          LABEL="${RAW_LABEL:-pre_db_migration}"
+          if [[ ! "$LABEL" =~ ^[A-Za-z0-9_-]{1,48}$ ]]; then
+            echo "::error::backup_label must match ^[A-Za-z0-9_-]{1,48}$."
+            exit 1
+          fi
+          echo "backup_label=${LABEL}" >> "$GITHUB_OUTPUT"
+
+  migration-dry-run:
+    name: Preview Production DB Migrations (Dry Run)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: v3.5.0
+
+      - name: Dry-Run Pending Migrations
+        env:
+          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_SESSION_URL" ]; then
+            echo "::error::Missing SUPABASE_DB_SESSION_URL secret required for production DB migrations."
+            exit 1
+          fi
+          DRY_RUN_OUT="$(supabase db push --remote="$SUPABASE_DB_SESSION_URL" --dry-run 2>&1)"
+          printf '%s\n' "$DRY_RUN_OUT"
+          {
+            echo "### Pending Production DB Migrations (\`--dry-run\`)"
+            echo ""
+            echo '```text'
+            printf '%s\n' "$DRY_RUN_OUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  pre-migration-backup:
+    name: Pre-Migration Database Backup
+    needs: [preflight, migration-dry-run]
+    if: inputs.dry_run_only != true
+    uses: ./.github/workflows/backup.yml
+    with:
+      label: ${{ needs.preflight.outputs.backup_label }}
+    secrets: inherit
+
+  migrate-production-db:
+    name: Apply Production DB Migrations (Approval Gate)
+    needs: [preflight, migration-dry-run, pre-migration-backup]
+    if: inputs.dry_run_only != true
+    environment: production-db
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: v3.5.0
+
+      - name: Apply Pending Migrations to Hosted Production
+        env:
+          SUPABASE_DB_SESSION_URL: ${{ secrets.SUPABASE_DB_SESSION_URL }}
+        run: |
+          set -euo pipefail
+          supabase db push --remote="$SUPABASE_DB_SESSION_URL" --yes

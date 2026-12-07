@@ -775,7 +775,7 @@ DROP SCHEMA seed CASCADE;
 CREATE OR REPLACE FUNCTION public.adopt_seed_data_for(v_target UUID)
 RETURNS TEXT AS $$
 DECLARE
-  v_seed UUID := '8ffb99b0-9276-4dc0-9cf6-0a563fc8a71d';
+  v_seed UUID := UUID '8ffb99b0-9276-4dc0-9cf6-0a563fc8a71d';
 BEGIN
   IF v_target IS NULL OR v_target = v_seed THEN
     RETURN 'Nothing to do.';

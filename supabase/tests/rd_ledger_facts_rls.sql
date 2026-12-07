@@ -2185,4 +2185,74 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 27 SQL CONTRACT ASSERTIONS PASSED =='
+-- ---------------------------------------------------------------------------
+-- CASE 28: pg_cron log pruning & Supabase Advisor hardening
+-- ---------------------------------------------------------------------------
+BEGIN;
+DO $$
+DECLARE
+  v_old_id UUID := gen_random_uuid();
+  v_new_id UUID := gen_random_uuid();
+  v_deleted BIGINT;
+  v_job_schedule TEXT;
+  v_is_admin_vol CHAR;
+  v_bare_rls_count INT;
+BEGIN
+  -- 28a: prune_app_error_logs deletes rows older than 60 days and keeps recent rows.
+  INSERT INTO public.app_error_logs (id, platform, error_message, created_at)
+  VALUES
+    (v_old_id, 'android', 'stale log', now() - INTERVAL '61 days'),
+    (v_new_id, 'android', 'fresh log', now() - INTERVAL '5 days');
+
+  v_deleted := private.prune_app_error_logs();
+  ASSERT v_deleted >= 1
+    AND NOT EXISTS (SELECT 1 FROM public.app_error_logs WHERE id = v_old_id)
+    AND EXISTS (SELECT 1 FROM public.app_error_logs WHERE id = v_new_id),
+    'CASE 28a FAILED: prune_app_error_logs did not prune >60d rows cleanly';
+
+  -- 28b: Weekly cron job is scheduled.
+  SELECT schedule INTO v_job_schedule
+  FROM cron.job
+  WHERE jobname = 'prune-app-error-logs-weekly';
+  ASSERT v_job_schedule = '0 3 * * 0',
+    'CASE 28b FAILED: prune-app-error-logs-weekly cron job missing or wrong schedule';
+
+  -- 28c: Advisor invariants (STABLE is_admin, FK indexes present, duplicate dropped, InitPlan RLS).
+  SELECT provolatile INTO v_is_admin_vol
+  FROM pg_proc
+  WHERE oid = 'public.is_admin()'::regprocedure;
+  ASSERT v_is_admin_vol = 's', 'CASE 28c FAILED: public.is_admin() is not STABLE';
+
+  ASSERT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND indexname = 'idx_app_error_logs_agent_id'
+  ), 'CASE 28c FAILED: idx_app_error_logs_agent_id missing';
+
+  ASSERT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND indexname = 'idx_admin_audit_logs_admin_id'
+  ), 'CASE 28c FAILED: idx_admin_audit_logs_admin_id missing';
+
+  ASSERT NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND indexname = 'idx_user_roles_user_id'
+  ), 'CASE 28c FAILED: duplicate idx_user_roles_user_id still exists';
+
+  SELECT COUNT(*) INTO v_bare_rls_count
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND (
+      roles::text[] <> ARRAY['authenticated']
+      OR COALESCE(qual, '') ~ '\bauth\.uid\(\)' AND COALESCE(qual, '') !~ '\(SELECT auth\.uid\(\)'
+      OR COALESCE(with_check, '') ~ '\bauth\.uid\(\)' AND COALESCE(with_check, '') !~ '\(SELECT auth\.uid\(\)'
+    );
+  ASSERT v_bare_rls_count = 0,
+    format('CASE 28c FAILED: %s public RLS policies missing authenticated scope or InitPlan', v_bare_rls_count);
+
+  -- 28d: private.can_access_agent rejects invalid p_mode.
+  ASSERT NOT private.can_access_agent(gen_random_uuid(), 'delete'),
+    'CASE 28d FAILED: invalid p_mode was not rejected';
+END $$;
+ROLLBACK;
+
+\echo '== ALL 28 SQL CONTRACT ASSERTIONS PASSED =='

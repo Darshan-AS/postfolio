@@ -100,13 +100,19 @@ flutter build appbundle --flavor prod --release --dart-define-from-file=config/p
 
 For full Google Play Console setup (Internal/Closed Testing, Play App Signing SHA-1 for Google Sign-In, CI automation, and the 12-tester / 14-day Production path), see [`docs/play_store_setup.md`](play_store_setup.md).
 
-### D. Release order when a migration is included
-`release.yml` does not run migrations, and pushing a `v*` tag deploys the web build at once. When a release contains a new file under `supabase/migrations/`, do these in order:
+### D. Supabase Project Config (`supabase/config.toml`) & Prod Isolation
+- **Local vs. Prod separation:** Root sections of `supabase/config.toml` configure the local Docker stack (`supabase start`). Production overrides live under `[remotes.production]` (`project_id = "qvgzxakgcifgcnujvvyn"`) and apply **only** when targeting production; OAuth secrets stay out of Git via `env(...)`.
+- **Keep local unlinked by default:** Leave the workspace unlinked (`supabase unlink`) so bare remote commands (`supabase config push`, `supabase db push`) fail closed with `ProjectRefNotLinkedError`, while local commands (`supabase start`, `db reset`, `db lint`) continue targeting local Docker.
+- **Inspecting or pushing hosted config:** Always pass `--remote=qvgzxakgcifgcnujvvyn` explicitly and preview with `diff` before `push`:
+  ```bash
+  supabase config validate
+  supabase config diff --remote=qvgzxakgcifgcnujvvyn
+  supabase config push --remote=qvgzxakgcifgcnujvvyn
+  ```
 
-1. **Back up** the hosted database (manual dump below, or a verified nightly archive).
-2. **Rehearse** the migration on a copy of production if it alters or deletes existing data: restore the dump into a scratch database, apply the migration, compare row counts.
-3. **Apply it**: `supabase db push`.
-4. **Then** tag and release the client.
+### E. Release order when a migration is included
+- **Client + DB release (`release.yml`)**: Pushing a `v*` tag automatically detects new files under `supabase/migrations/`, triggers a pre-migration backup (`backup.yml`) + `--dry-run`, pauses for approval on the `production-db` GitHub Environment, and applies migrations before building/publishing Android and Web.
+- **Backend-only migration (`migrate-db.yml`)**: When a backwards-compatible migration needs no Android/Web release, push to `main` and trigger **Actions → Migrate Production Database** (`workflow_dispatch`, with optional `dry_run_only` preview) to run the same pre-migration backup, dry-run, and `production-db` approval gate without bumping the app version.
 
 For `20261111000000_v2_4_storage_hardening.sql` specifically:
 - It was rehearsed twice on copies of production: on 10 Nov 2026 (before the hosted RD-ledger migration) and again on 16 Nov 2026 with the final file (757 customers, 766 RDs, 733 OTDs, 214 ledger summaries, no ledger facts yet). Both times it applied cleanly in one transaction and no row counts or money totals changed.

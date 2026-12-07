@@ -125,10 +125,16 @@ jobs:
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           # Pinned to match the local CLI and avoid GitHub API rate limits on `latest`.
-          version: v2.117.0
+          version: v3.5.0
+
+      - name: Validate Supabase Project Config
+        run: supabase config validate
 
       - name: Start Local Supabase Stack (Clean Migration + Seed Replay)
         run: supabase start -x studio,vector
+
+      - name: Lint Database Functions & Schema (plpgsql_check)
+        run: supabase db lint --level warning --fail-on warning
 
       - name: Run Self-Asserting SQL RLS & RPC Contract Suite
         run: |
