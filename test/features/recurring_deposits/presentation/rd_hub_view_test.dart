@@ -487,11 +487,9 @@ void main() {
         expect(paidToPo.top, greaterThan(settled.bottom));
 
         // Expanded (840dp): Hero sits side-by-side to the left of the 2x2 cluster.
-        await pumpHub(
-          tester,
-          width: AppDimensions.breakpointExpanded,
-          height: 1200,
-        );
+        tester.view.physicalSize =
+            const Size(AppDimensions.breakpointExpanded, 1200) * 2.0;
+        await settle(tester);
         final heroWide = tileRect(ops.kpis.inHand);
         final dueWide = tileRect(ops.kpis.due);
         final settledWide = tileRect(ops.kpis.settled);

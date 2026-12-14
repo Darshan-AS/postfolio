@@ -2255,13 +2255,14 @@ BEGIN
 END $$;
 ROLLBACK;
 
--- CASE 29: cash_in_hand_bank & cash_in_hand_cheque persist via apply_rd_ledger_change and default to 0 when omitted.
+\echo '== CASE 29: cash_in_hand_bank & cash_in_hand_cheque persist via apply_rd_ledger_change and default to 0 when omitted'
 BEGIN;
-SET LOCAL role = authenticated;
-SELECT set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111', 'role', 'authenticated')::text, true);
+SELECT set_config('test.target_rd', :'rd_id', true) \gset junk
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
 DO $$
 DECLARE
-  v_rd_id UUID := '44444444-4444-4444-8444-444444444441';
+  v_rd_id UUID := current_setting('test.target_rd')::uuid;
   v_bank NUMERIC;
   v_cheque NUMERIC;
 BEGIN
