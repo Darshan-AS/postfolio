@@ -17,22 +17,31 @@ class AppGroupTile extends StatefulWidget {
     super.key,
     required this.child,
     this.position = AppGroupPosition.single,
+    this.borderRadius,
     this.onTap,
     this.onLongPress,
     this.selected = false,
     this.color,
+    this.selectedColor,
   });
 
   final Widget child;
   final AppGroupPosition position;
+
+  /// Optional resting corner radii overriding [position] (e.g. hero `extraLarge` or 2×2 grid cells).
+  /// Press (`AppShapes.pressed`) and selected (`AppShapes.large`) morphing still apply automatically.
+  final BorderRadiusGeometry? borderRadius;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  /// Tints the row with the selection colour.
+  /// Tints the row with the selection colour and morphs corners to [AppShapes.large].
   final bool selected;
 
   /// Overrides the resting surface colour.
   final Color? color;
+
+  /// Overrides the selected surface colour (defaults to `colorScheme.secondaryContainer`).
+  final Color? selectedColor;
 
   @override
   State<AppGroupTile> createState() => _AppGroupTileState();
@@ -45,15 +54,18 @@ class _AppGroupTileState extends State<AppGroupTile> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final interactive = widget.onTap != null || widget.onLongPress != null;
+    final restingShape = widget.borderRadius != null
+        ? RoundedRectangleBorder(borderRadius: widget.borderRadius!)
+        : AppShapes.group(widget.position);
     final shape = _pressed
         ? AppShapes.rounded(AppShapes.pressed)
         : widget.selected
         ? AppShapes.rounded(AppShapes.large)
-        : AppShapes.group(widget.position);
+        : restingShape;
 
     return Material(
       color: widget.selected
-          ? scheme.secondaryContainer
+          ? widget.selectedColor ?? scheme.secondaryContainer
           : widget.color ?? scheme.raised,
       shape: shape,
       animationDuration: MediaQuery.disableAnimationsOf(context)

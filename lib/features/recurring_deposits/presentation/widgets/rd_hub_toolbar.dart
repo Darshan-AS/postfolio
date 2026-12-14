@@ -8,11 +8,13 @@ import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// Pinned toolbar of the Monthly Hub: shared search pill carrying the sort toggle, plus the
-/// due-window choice on its own row so its three labels are never cut.
+/// contextual choice row (`All | Cash | Bank | Cheque` when filtering `In hand`, otherwise
+/// `All | 1–15 | 16–EOM`).
 /// This is the only header widget that rebuilds on a keystroke.
 class RDHubToolbar extends ConsumerWidget {
   const RDHubToolbar({super.key});
@@ -27,8 +29,12 @@ class RDHubToolbar extends ConsumerWidget {
     final searchQuery = ref.watch(
       rDHubFiltersProvider.select((s) => s.searchQuery),
     );
+    final status = ref.watch(rDHubFiltersProvider.select((s) => s.status));
     final dueWindow = ref.watch(
       rDHubFiltersProvider.select((s) => s.dueWindow),
+    );
+    final inHandMode = ref.watch(
+      rDHubFiltersProvider.select((s) => s.inHandMode),
     );
     final sortField = ref.watch(
       rDHubFiltersProvider.select((s) => s.sortField),
@@ -40,12 +46,8 @@ class RDHubToolbar extends ConsumerWidget {
         sortField != RDHubSortField.serialNo ||
         sortDirection != SortDirection.asc;
 
-    final firstHalfCount = ref.watch(
-      monthlyOperationsKpiProvider.select((k) => k.firstHalfCount),
-    );
-    final secondHalfCount = ref.watch(
-      monthlyOperationsKpiProvider.select((k) => k.secondHalfCount),
-    );
+    final kpis = ref.watch(monthlyOperationsKpiProvider);
+    final isInHandMode = status == RDMonthlyFilter.inHand;
 
     void openSortSheet() {
       AppSortBottomSheet.show<RDHubSortField>(
@@ -123,24 +125,61 @@ class RDHubToolbar extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.pageMargin,
               ),
-              child: AppButtonGroup<RDDueWindowFilter>(
-                selected: dueWindow,
-                onChanged: filtersNotifier.toggleDueWindow,
-                segments: [
-                  AppSegment(
-                    value: RDDueWindowFilter.all,
-                    label: toolbar.windowAll,
-                  ),
-                  AppSegment(
-                    value: RDDueWindowFilter.firstHalf,
-                    label: toolbar.window15th(count: firstHalfCount),
-                  ),
-                  AppSegment(
-                    value: RDDueWindowFilter.secondHalf,
-                    label: toolbar.windowEom(count: secondHalfCount),
-                  ),
-                ],
-              ),
+              child: isInHandMode
+                  ? AppButtonGroup<RDPaymentMode?>(
+                      selected: inHandMode,
+                      onChanged: filtersNotifier.setInHandMode,
+                      segments: [
+                        AppSegment(
+                          value: null,
+                          label: toolbar.bucketAll(count: kpis.inHandCount),
+                        ),
+                        AppSegment(
+                          value: RDPaymentMode.cash,
+                          label: toolbar.bucketCash(
+                            count: kpis.inHandCountFor(RDPaymentMode.cash),
+                          ),
+                        ),
+                        AppSegment(
+                          value: RDPaymentMode.upi,
+                          label: toolbar.bucketUpi(
+                            count: kpis.inHandCountFor(RDPaymentMode.upi),
+                          ),
+                        ),
+                        AppSegment(
+                          value: RDPaymentMode.bankTransfer,
+                          label: toolbar.bucketBank(
+                            count: kpis.inHandCountFor(
+                              RDPaymentMode.bankTransfer,
+                            ),
+                          ),
+                        ),
+                        AppSegment(
+                          value: RDPaymentMode.cheque,
+                          label: toolbar.bucketCheque(
+                            count: kpis.inHandCountFor(RDPaymentMode.cheque),
+                          ),
+                        ),
+                      ],
+                    )
+                  : AppButtonGroup<RDDueWindowFilter>(
+                      selected: dueWindow,
+                      onChanged: filtersNotifier.toggleDueWindow,
+                      segments: [
+                        AppSegment(
+                          value: RDDueWindowFilter.all,
+                          label: toolbar.windowAll,
+                        ),
+                        AppSegment(
+                          value: RDDueWindowFilter.firstHalf,
+                          label: toolbar.window15th(count: kpis.firstHalfCount),
+                        ),
+                        AppSegment(
+                          value: RDDueWindowFilter.secondHalf,
+                          label: toolbar.windowEom(count: kpis.secondHalfCount),
+                        ),
+                      ],
+                    ),
             ),
           ],
         ),

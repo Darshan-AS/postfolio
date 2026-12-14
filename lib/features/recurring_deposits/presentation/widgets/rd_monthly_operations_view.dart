@@ -13,8 +13,8 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hu
 /// Monthly Hub shell. Composition only — each zone is its own consumer so a search
 /// keystroke rebuilds the toolbar + list and nothing else.
 ///
-/// * Zone 1 — [RDHubHeader]: scrolls away (month switcher, progress, KPI filter tiles).
-/// * Zone 2 — [RDHubToolbar]: pinned (search, sort toggle, due window).
+/// * Zone 1 — [RDHubHeader]: scrolls away (Hero In hand, 2×2 live cluster, inline Paid to PO strip).
+/// * Zone 2 — [RDHubToolbar]: pinned (search, sort toggle, due window or holding bucket).
 /// * Zone 3 — [RDHubList]: the rows.
 class RDMonthlyOperationsView extends HookConsumerWidget {
   const RDMonthlyOperationsView({super.key});

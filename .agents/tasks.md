@@ -2,6 +2,13 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📊 Monthly Hub Live KPI & M3E Redesign (2026-12-14)
+*Log: `.agents/session_logs/2026-12-14_session_1.md`. Includes 1 additive Supabase migration (`20261214000000_rd_summary_cash_in_hand_modes.sql`).*
+- [x] **Supabase Migration & SQL Contract (`20261214000000_rd_summary_cash_in_hand_modes.sql`, `rd_ledger_facts_rls.sql`)**: Added `cash_in_hand_bank` and `cash_in_hand_cheque` to `public.rd_ledger_summary` + `apply_rd_ledger_change`, invalidated existing `cheque`/`bankTransfer` summaries, and added `CASE 29`.
+- [x] **Domain, Projector & Dashboard Unification (`rd_ledger_enums.dart`, `rd_ledger_summary.dart`, `rd_ledger_projector.dart`, `rd_monthly_operation_item.dart`, `dashboard_models.dart`)**: Unified on `RDPaymentMode` (`cash`, `upi`, `bankTransfer`, `cheque`), live non-overlapping KPI predicates (`In hand`, `Due`, `Overdue`, `Receivable`, `Settled`), visit-month `Paid to PO`, and unified `DashboardCalculator.computeCurrentMonthRdProgress`.
+- [x] **M3E Hub UI, Toolbar Mode Swap & Tests (`rd_hub_header.dart`, `rd_hub_toolbar.dart`, `rd_hub_list.dart`, `rd_monthly_operation_card.dart`, `rd_monthly_operations_controller.dart`, `app_shapes.dart`, `app_group.dart`, `en.i18n.yaml`)**: Rebuilt header with Hero `In hand` (4-mode proportional bar) + 2×2 M3E cluster + inline `‹ MMM yyyy › | Paid to PO` strip, added `All | Cash | UPI | Bank | Chq` toolbar mode, verified `840dp` Bento & `360×800 @ 2.0x` large-text stacking, and removed obsolete `rd_hub_month_progress.dart` and `rd_month_switcher.dart`.
+- [ ] **Local Docker Supabase SQL Contract Run (`CASE 29`)**: Run `supabase db reset` + `supabase/tests/rd_ledger_facts_rls.sql` on local Docker Supabase to verify **29/29** assertions before production release.
+
 ## 🚀 Production Release `v3.4.0+30` (Play Store + Firebase Web Hosting — 2026-12-07)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-07_session_3.md`. Includes 1 additive Supabase migration (`20261207000000_pg_cron_and_advisor_hardening.sql`).*
 - [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.3.0+29` -> `3.4.0+30` covering Monthly Hub partial in-hand & month-scoped KPIs, extended 10-year RD/TD edit fixes, and Supabase advisor & `pg_cron` hardening.
