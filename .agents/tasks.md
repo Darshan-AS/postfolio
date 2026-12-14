@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🚀 Production Release `v3.5.0+31` (Play Store + Firebase Web Hosting — 2026-12-14)
+*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-14_session_3.md`. Includes 1 additive Supabase migration (`20261214000000_rd_summary_cash_in_hand_modes.sql`) and refreshed Play Store screenshots (`docs/store_assets/`).*
+- [x] **Version Bump, Changelogs, Store Assets & Local Builds (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`, `docs/store_assets/`)**: Bumped `3.4.0+30` -> `3.5.0+31`, verified `tool/export_play_whatsnew.dart` (`384/500` chars), regenerated **17/17** Play Store screenshots, verified `dart format` (`408` files), `dart analyze --fatal-infos` (`0` issues), **757/757** fast tests, local signed `prod` `.aab`, and `flutter build web --wasm`.
+- [ ] **Push `main`, Clear CI Gate, Approval-Gated Prod DB Migration & Tag `v3.5.0+31`**: Push release commit to `main`, clear `CI Quality & Database Contract Gate`, push tag `v3.5.0+31`, and approve `production-db` migration in `App Release Pipeline` (which also auto-syncs refreshed Play Store screenshots).
+- [ ] **Device Smoke Test**: Install and smoke-test the `v3.5.0+31` production build on device.
+
 ## 📒 RD Physical Passbook Redesign (`feat/rd-passbook-redesign` — 2026-12-14)
 *Executed in dedicated worktree `../postfolio-passbook`; log: `.agents/session_logs/2026-12-14_session_2.md`. Zero DB migrations.*
 - [x] **Domain Running Balance & Collection Date (`rd_installment_model.dart`, `rd_ledger_projector.dart`, `rd_ledger_projection.dart`, `rd_ledger_summary.dart`)**: Added `customerPaidOn` (with `RDOpenItem` parity) and principal-only `poRunningBalance`, `RDBaselineSummary`, `RDScheduleYearBucket.endingPoBalance` (grouped by true schedule year), `RDPoVisitEntry.runningBalance`, and `poDepositedPrincipal`.

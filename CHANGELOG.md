@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0+31] - 2026-12-14
+
+Redesigned live Monthly Hub KPIs with 4-mode In-hand breakdown (Cash, UPI, Bank, Cheque) and inline Paid to PO, plus a physical India Post–style RD Passbook and unified RD Detail balance header.
+
+### Added
+- **Live Monthly Hub KPIs & 4-Mode In-Hand Breakdown (`20261214000000_rd_summary_cash_in_hand_modes.sql`, `rd_hub_header.dart`, `rd_hub_toolbar.dart`, `rd_monthly_operations_controller.dart`)**:
+  - Replaced the month-scoped header switcher and progress bar with a 100% live operational layout: a Hero **In hand** card with a 4-mode proportional bar and filter toolbar (`All | Cash | UPI | Bank | Chq`), a 2×2 M3E cluster (**Due**, **Overdue**, **Receivable**, **Settled**) with zero rupee overlap, and a connected inline **Paid to PO** monthly strip (`‹ MMM yyyy ›`).
+  - Added `cash_in_hand_bank` and `cash_in_hand_cheque` columns to `public.rd_ledger_summary` and updated `public.apply_rd_ledger_change` + SQL contract `CASE 29`.
+  - Unified `DashboardCalculator.computeCurrentMonthRdProgress` onto the exact same live `In hand`, `Overdue`, and `Settled` predicates.
+- **RD Passbook & Detail Balance Header Redesign (`rd_detail_balance_header.dart`, `rd_yearly_accordion.dart`, `rd_installment_tile.dart`, `rd_month_inspector_card.dart`, `rd_transactions_section.dart`)**:
+  - Redesigned the RD Passbook to mirror a physical India Post passbook with Paid and PO dates inside the 2-step `RDHubStageCapsule`, principal-only running balances (`Bal ₹X`), year-end balances, and a collapsible `Opening balance · N months` row for pre-onboarding installments.
+  - Unified the RD Detail header into a single M3E tonal `RDDetailBalanceHeader` combining paid-to-date principal progress (`₹X of ₹Y`), status pills, contextual `Collect` / `Post Office options`, and conditional PO deposit strip.
+  - Renamed the `Transactions` tab to **Receipts** with running balances on PO deposit visits, added `Collected on` and `Passbook balance` to `RDMonthInspectorSheet`, and deduplicated undo-PO-deposit handling into `confirmAndUndoLatestPoDeposit`.
+
+### Notes
+- Includes 1 additive Supabase migration (`20261214000000_rd_summary_cash_in_hand_modes.sql`), applied via `release.yml`'s approval-gated `migrate-production-db` job before publishing.
+
 ## [3.4.0+30] - 2026-12-07
 
 Accurate Monthly Hub partial in-hand KPIs and month-scoped switching, extended 10-year RD edit validation and previews, and Supabase Free-tier advisor & `pg_cron` hardening.

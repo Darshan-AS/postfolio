@@ -8,6 +8,16 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.5.0',
+    title: 'Live Monthly Hub KPIs & Passbook Redesign',
+    date: 'Dec 2026',
+    highlights: [
+      'Redesigned Monthly Hub with a live In hand card (Cash, UPI, Bank, Cheque), Due / Overdue / Receivable / Settled tiles, and an inline Paid to PO strip.',
+      'Redesigned RD Passbook with running principal balances, Paid and PO dates inside status chips, and a collapsible Opening balance row.',
+      'Unified RD Detail balance header and streamlined Receipts tab with running PO visit balances.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.4.0',
     title: 'Monthly Hub Accuracy & Extended RD Edit Fixes',
     date: 'Dec 2026',
