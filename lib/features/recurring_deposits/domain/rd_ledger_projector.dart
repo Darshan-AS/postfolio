@@ -152,6 +152,7 @@ final class RDLedgerProjector {
 
     // --- Customer side: sequential allocation ---------------------------------------------
     final paidP = List<int>.filled(n + 1, 0);
+    final customerPaidOn = List<DateTime?>.filled(n + 1, null);
     final customerFeeP = List<int>.filled(n + 1, 0);
     final settledAt = List<bool>.filled(n + 1, false);
     for (var no = 1; no <= baselineCount; no++) {
@@ -218,6 +219,7 @@ final class RDLedgerProjector {
         }
         final applied = pool < need ? pool : need;
         paidP[pointer] += applied;
+        customerPaidOn[pointer] = day;
         pool -= applied;
         slices.add(
           RDAllocationSlice(
@@ -285,6 +287,7 @@ final class RDLedgerProjector {
         poLateFee: Money.toRupees(poFeeP[no]),
         absorbedFee: Money.toRupees(absorbedP[no]),
         customerPaidAmount: Money.toRupees(paidP[no]),
+        customerPaidOn: customerPaidOn[no],
         poDepositedOn: depositedOn[no],
         poBatchId: batchOf[no],
         frozenAt: frozenAt,
@@ -323,6 +326,7 @@ final class RDLedgerProjector {
             isSettled: settled,
             poFee: isDeposited ? Money.toRupees(poFeeP[no]) : 0.0,
             absorbedFee: Money.toRupees(absorbedP[no]),
+            customerPaidOn: customerPaidOn[no],
             poDepositedOn: depositedOn[no],
             poBatchId: batchOf[no],
           ),

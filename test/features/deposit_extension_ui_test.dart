@@ -669,19 +669,22 @@ void main() {
           ),
         );
 
-        final year1Label = t.recurringDeposits.ledger.schedule.yearSummary(
-          year: '1',
-          span: 'Jan–Dec 2021',
-          settled: '12',
+        final schedule = t.recurringDeposits.ledger.schedule;
+        final openingLabel = schedule.openingBalanceTitle(n: 60);
+        final year6Label = schedule.yearSummary(
+          year: '6',
+          span: 'Jan–Dec 2026',
+          settled: '0',
           total: '12',
         );
-        final year10Label = t.recurringDeposits.ledger.schedule.yearSummary(
+        final year10Label = schedule.yearSummary(
           year: '10',
           span: 'Jan–Dec 2030',
           settled: '0',
           total: '12',
         );
-        expect(find.text(year1Label), findsOneWidget);
+        expect(find.text(openingLabel), findsOneWidget);
+        expect(find.text(year6Label), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text(year10Label),
           300,

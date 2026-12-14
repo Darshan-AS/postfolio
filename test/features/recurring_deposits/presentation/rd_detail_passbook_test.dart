@@ -36,6 +36,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_pa
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_passbook_po_strip.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_status_pill.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_yearly_accordion.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 void main() {
@@ -392,59 +393,60 @@ void main() {
       },
     );
 
-    testWidgets('embedded Transactions Collect CTA uses filled AppButton', (
-      tester,
-    ) async {
-      final ledgerRepo = FakeRDLedgerRepository(
-        transactions: {
-          rd.id: [
-            RDTransaction(
-              id: 'tx-1',
-              rdId: rd.id,
-              amount: 1000,
-              paidDate: DateTime(2026, 1, 10),
-              paymentMode: RDPaymentMode.cash,
+    testWidgets(
+      'embedded Receipts tab opens directly into Payments/PO switcher without duplicating header Collect CTA',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-1',
+                rdId: rd.id,
+                amount: 1000,
+                paidDate: DateTime(2026, 1, 10),
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+        addTearDown(ledgerRepo.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            clockProvider.overrideWithValue(() => today),
+            recurringDepositRepositoryProvider.overrideWithValue(
+              FakeRecurringDepositRepository(deposits: [rd]),
             ),
+            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
           ],
-        },
-      );
-      addTearDown(ledgerRepo.dispose);
+        );
+        addTearDown(container.dispose);
 
-      final container = ProviderContainer(
-        overrides: [
-          clockProvider.overrideWithValue(() => today),
-          recurringDepositRepositoryProvider.overrideWithValue(
-            FakeRecurringDepositRepository(deposits: [rd]),
-          ),
-          rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: RDTransactionsSection(deposit: rd, isEmbeddedTab: true),
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: RDTransactionsSection(
+                    deposit: rd,
+                    isEmbeddedTab: true,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final collectButton = tester.widget<AppButton>(
-        find.ancestor(
-          of: find.text(t.recurringDeposits.ledger.passbook.collect),
-          matching: find.byType(AppButton),
-        ),
-      );
-      expect(collectButton.variant, AppButtonVariant.filled);
-      expect(collectButton.icon, isNull);
-    });
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsOneWidget);
+        expect(
+          find.text(t.recurringDeposits.ledger.passbook.collect),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets(
       'segments Payments and PO Deposits, groups visits newest-first with Inst range, shows from-pocket chip and Undo only on latest, without overflow at 2.0x text scale',
@@ -634,26 +636,14 @@ void main() {
 
         await pumpDetail(rd);
         expect(
-          find.text(t.recurringDeposits.detailTabs.notCollectedYet),
-          findsOneWidget,
-        );
-        expect(
-          find.text(t.recurringDeposits.detailTabs.noneAtPo),
+          find.text(t.recurringDeposits.detailTabs.notStartedYet),
           findsOneWidget,
         );
 
         await pumpDetail(rd.copyWith(initialPaidInstallments: 2));
         expect(
           find.text(
-            t.recurringDeposits.detailTabs.collectedThrough(
-              month: 'Feb 2026 (#2)',
-            ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            t.recurringDeposits.detailTabs.atPo(month: 'Feb 2026 (#2)'),
+            t.recurringDeposits.detailTabs.throughMonth(month: 'Feb 2026 (#2)'),
           ),
           findsOneWidget,
         );
@@ -937,6 +927,447 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('Receivable'), findsNothing);
+      },
+    );
+  });
+
+  group('Physical passbook redesign', () {
+    test(
+      'RDLedgerProjector derives customerPaidOn, poRunningBalance (principal only), and PO visit running balances',
+      () {
+        final seededRd = rd.copyWith(
+          startDate: DateTime(2025, 1, 5),
+          initialPaidInstallments: 12,
+        );
+        final facts = RDLedgerFacts(
+          deposit: seededRd,
+          transactions: [
+            RDTransaction(
+              id: 'tx-13',
+              rdId: seededRd.id,
+              amount: 1000,
+              paidDate: DateTime(2026, 1, 10),
+              paymentMode: RDPaymentMode.cash,
+            ),
+            RDTransaction(
+              id: 'tx-14',
+              rdId: seededRd.id,
+              amount: 1020,
+              paidDate: DateTime(2026, 3, 20),
+              paymentMode: RDPaymentMode.upi,
+            ),
+            RDTransaction(
+              id: 'tx-15',
+              rdId: seededRd.id,
+              amount: 1000,
+              paidDate: DateTime(2026, 4, 5),
+              paymentMode: RDPaymentMode.cash,
+            ),
+          ],
+          poDeposits: [
+            RDPoDeposit(
+              id: 'po-1',
+              rdId: seededRd.id,
+              depositedOn: DateTime(2026, 1, 12),
+              installmentCount: 1,
+              feePaid: 0,
+              amount: 1000,
+            ),
+            RDPoDeposit(
+              id: 'po-2',
+              rdId: seededRd.id,
+              depositedOn: DateTime(2026, 3, 20),
+              installmentCount: 1,
+              feePaid: 20,
+              amount: 1020,
+            ),
+          ],
+        );
+
+        final projection = const RDLedgerProjector().project(
+          facts,
+          asOf: today,
+        );
+
+        // Baseline #12 carries opening balance ₹12,000, no customerPaidOn.
+        final inst12 = projection.byNo(12)!;
+        expect(inst12.poRunningBalance, 12000.0);
+        expect(inst12.customerPaidOn, isNull);
+
+        // #13 collected 10 Jan, deposited 12 Jan -> Bal ₹13,000.
+        final inst13 = projection.byNo(13)!;
+        expect(inst13.customerPaidOn, DateTime(2026, 1, 10));
+        expect(inst13.poDepositedOn, DateTime(2026, 1, 12));
+        expect(inst13.poRunningBalance, 13000.0);
+
+        // #14 had ₹20 default fee, but PO running balance is principal-only (₹14,000).
+        final inst14 = projection.byNo(14)!;
+        expect(inst14.customerPaidOn, DateTime(2026, 3, 20));
+        expect(inst14.poDepositedOn, DateTime(2026, 3, 20));
+        expect(inst14.poRunningBalance, 14000.0);
+
+        // #15 collected in hand, not yet at PO -> no poRunningBalance yet.
+        final inst15 = projection.byNo(15)!;
+        expect(inst15.customerPaidOn, DateTime(2026, 4, 5));
+        expect(inst15.poRunningBalance, isNull);
+
+        expect(projection.poDepositedPrincipal, 14000.0);
+        expect(projection.totalScheduledPrincipal, 60000.0);
+
+        final visits = projection.poVisitEntries(facts.poDeposits);
+        expect(visits.length, 2);
+        // Newest first: po-2 (#14) -> ₹14,000, po-1 (#13) -> ₹13,000.
+        expect(visits[0].runningBalance, 14000.0);
+        expect(visits[1].runningBalance, 13000.0);
+      },
+    );
+
+    testWidgets(
+      'RDInstallmentTile shows PO/collected dates, running balance, and Prior to app without overflow at 2.0x text',
+      (tester) async {
+        final passbook = t.recurringDeposits.ledger.passbook;
+        final diffDayDeposited = RDInstallment(
+          id: 'i-13',
+          rdId: rd.id,
+          installmentNo: 13,
+          installmentDate: DateTime(2026, 1, 1),
+          dueDate: DateTime(2026, 1, 15),
+          installmentAmount: 1000,
+          customerPaidAmount: 1000,
+          customerPaidOn: DateTime(2026, 1, 10),
+          poDepositedOn: DateTime(2026, 1, 12),
+        );
+        final sameDayDeposited = RDInstallment(
+          id: 'i-14',
+          rdId: rd.id,
+          installmentNo: 14,
+          installmentDate: DateTime(2026, 2, 1),
+          dueDate: DateTime(2026, 2, 15),
+          installmentAmount: 1000,
+          customerPaidAmount: 1000,
+          customerPaidOn: DateTime(2026, 2, 12),
+          poDepositedOn: DateTime(2026, 2, 12),
+        );
+        final inHand = RDInstallment(
+          id: 'i-15',
+          rdId: rd.id,
+          installmentNo: 15,
+          installmentDate: DateTime(2026, 3, 1),
+          dueDate: DateTime(2026, 3, 15),
+          installmentAmount: 1000,
+          customerPaidAmount: 1000,
+          customerPaidOn: DateTime(2026, 3, 11),
+        );
+        final baseline = RDInstallment(
+          id: 'i-12',
+          rdId: rd.id,
+          installmentNo: 12,
+          installmentDate: DateTime(2025, 12, 1),
+          dueDate: DateTime(2025, 12, 15),
+          installmentAmount: 1000,
+          isOpeningBaseline: true,
+          customerPaidAmount: 1000,
+          poDepositedOn: DateTime(2025, 12, 15),
+        );
+
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      RDInstallmentTile(installment: baseline, now: today),
+                      RDInstallmentTile(
+                        installment: diffDayDeposited,
+                        now: today,
+                      ),
+                      RDInstallmentTile(
+                        installment: sameDayDeposited,
+                        now: today,
+                      ),
+                      RDInstallmentTile(installment: inHand, now: today),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final card = t.recurringDeposits.monthlyOperations.card;
+        expect(
+          find.text(t.recurringDeposits.ledger.statuses.baseline),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.balanceShort(amount: 12000.0.toRupeeFormat())),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.stepWithDate(step: card.stepPaid, date: '10 Jan')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.stepWithDate(step: card.stepPo, date: '12 Jan')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.balanceShort(amount: 13000.0.toRupeeFormat())),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.stepWithDate(step: card.stepPaid, date: '12 Feb')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.stepWithDate(step: card.stepPo, date: '12 Feb')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.balanceShort(amount: 14000.0.toRupeeFormat())),
+          findsOneWidget,
+        );
+        expect(
+          find.text(passbook.stepWithDate(step: card.stepPaid, date: '11 Mar')),
+          findsOneWidget,
+        );
+        expect(find.text(passbook.dueOn(date: '15 Mar')), findsOneWidget);
+        expect(
+          find.text(passbook.balanceShort(amount: 15000.0.toRupeeFormat())),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'RDYearlyAccordion collapses baseline into expandable Opening balance row and shows ending PO balance on year header',
+      (tester) async {
+        final schedule = t.recurringDeposits.ledger.schedule;
+        final seededRd = rd.copyWith(
+          startDate: DateTime(2025, 1, 5),
+          initialPaidInstallments: 14,
+        );
+        final facts = RDLedgerFacts(
+          deposit: seededRd,
+          transactions: [
+            RDTransaction(
+              id: 'tx-15',
+              rdId: seededRd.id,
+              amount: 1000,
+              paidDate: DateTime(2026, 3, 10),
+              paymentMode: RDPaymentMode.cash,
+            ),
+          ],
+          poDeposits: [
+            RDPoDeposit(
+              id: 'po-15',
+              rdId: seededRd.id,
+              depositedOn: DateTime(2026, 3, 12),
+              installmentCount: 1,
+              feePaid: 0,
+              amount: 1000,
+            ),
+          ],
+        );
+        final projection = const RDLedgerProjector().project(
+          facts,
+          asOf: today,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: RDYearlyAccordion(
+                  rdId: seededRd.id,
+                  installments: projection.installments,
+                  now: today,
+                  nextDueNo: projection.summary.nextDueNo,
+                  onTapMonth: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Opening balance row summarizes #1–#14 and starts collapsed.
+        expect(find.text(schedule.openingBalanceTitle(n: 14)), findsOneWidget);
+        expect(find.text(14000.0.toRupeeFormat()), findsOneWidget);
+        expect(find.text('January 2025 (#1)'), findsNothing);
+
+        // Year 1 (#1–12) is fully baseline so it is omitted; Year 2 (#15–24) carries Bal ₹15,000.
+        expect(find.textContaining('Year 1'), findsNothing);
+        expect(
+          find.text(
+            schedule.yearSummaryWithBalance(
+              year: '2',
+              span: 'Mar–Dec 2026',
+              settled: '1',
+              total: '10',
+              balance: 15000.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Tapping Opening balance expands to reveal baseline months.
+        await tester.tap(find.text(schedule.openingBalanceTitle(n: 14)));
+        await tester.pumpAndSettle();
+        expect(find.text('January 2025 (#1)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Detail header shows paid-to-date total, inspector shows Collected on and Passbook balance, and PO visits show running balance',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-1',
+                rdId: rd.id,
+                amount: 1000,
+                paidDate: DateTime(2026, 1, 10),
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+          poDeposits: {
+            rd.id: [
+              RDPoDeposit(
+                id: 'po-1',
+                rdId: rd.id,
+                depositedOn: DateTime(2026, 1, 12),
+                installmentCount: 1,
+                feePaid: 0,
+                amount: 1000,
+              ),
+            ],
+          },
+        );
+        addTearDown(ledgerRepo.dispose);
+
+        final customerRepo = FakeCustomerRepository(
+          customers: [
+            Customer(
+              id: rd.customerId,
+              name: rd.customerName ?? 'Bruce Wayne',
+              phone: '9876543210',
+            ),
+          ],
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            recurringDepositRepositoryProvider.overrideWithValue(
+              FakeRecurringDepositRepository(deposits: [rd]),
+            ),
+            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: RecurringDepositDetailScreen(depositId: rd.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Header balance card shows ₹1,000 of ₹60,000 and 1/60 mo alongside the progress bar.
+        expect(find.text(1000.0.toRupeeFormat()), findsWidgets);
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.ofTotal(
+              total: 60000.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.monthsProgress(
+              done: '1',
+              total: '60',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            t.recurringDeposits.detailTabs.throughMonth(month: 'Jan 2026 (#1)'),
+          ),
+          findsOneWidget,
+        );
+
+        // Switch to Transactions -> PO Deposits and verify Bal ₹1,000 appears.
+        await tester.tap(
+          find.text(t.recurringDeposits.detailTabs.transactions),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(
+            t.recurringDeposits.ledger.passbook.poDepositsSegment(count: '1'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(
+            t.recurringDeposits.ledger.passbook.balanceShort(
+              amount: 1000.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Inspector for #1 shows Collected on, Deposited on, and Passbook balance.
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: RDMonthInspectorSheet(
+                    rdId: rd.id,
+                    installmentNo: 1,
+                    onCollect: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(t.recurringDeposits.ledger.inspector.collectedOn),
+          findsOneWidget,
+        );
+        expect(find.text(DateTime(2026, 1, 10).toAppFormat()), findsOneWidget);
+        expect(
+          find.text(t.recurringDeposits.ledger.inspector.depositedOn),
+          findsOneWidget,
+        );
+        expect(find.text(DateTime(2026, 1, 12).toAppFormat()), findsOneWidget);
+        expect(
+          find.text(t.recurringDeposits.ledger.inspector.passbookBalance),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -11,15 +11,14 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hu
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_status_theme.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
-/// One passbook line: `Inst N · <month>` with the money on the same row, then the due date
-/// with the 2-step `RDHubStageCapsule`, and captions underneath, plus a 4dp left accent bar
-/// for active financial states. Purely declarative — every number comes from [installment].
+/// One passbook line:
+/// * Row 1: `<Month> (#N)` on the left, clean deposit/due amount on the right.
+/// * Row 2: left-aligned 2-step `RDHubStageCapsule` (`Paid <date> | PO <date>`, matching
+///   the Monthly Hub) on the left, and `Bal ₹X` (when deposited at PO) or `Due <date>`
+///   (when undeposited) on the right.
 ///
-/// The line is a grouped tile: pass its [position] within the year so the months of a year
-/// read as one container.
-///
-/// Tapping opens the month inspector sheet; there are no per-month PO actions here
-/// because deposits are sequential and live in the PO strip.
+/// Purely declarative — every number comes from [installment]. Tapping opens the month
+/// inspector sheet; per-month PO actions live in the PO strip because deposits are sequential.
 class RDInstallmentTile extends StatelessWidget {
   final RDInstallment installment;
   final DateTime now;
@@ -39,6 +38,11 @@ class RDInstallmentTile extends StatelessWidget {
   /// Share of the row the amount may take before it starts to shrink.
   static const double _amountMaxWidthFraction = 0.6;
 
+  static String _formatPassbookDate(DateTime date, DateTime referenceMonth) =>
+      date.year == referenceMonth.year
+      ? date.toDayMonthFormat()
+      : date.toAppFormat();
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -51,15 +55,17 @@ class RDInstallmentTile extends StatelessWidget {
     final visual = status.visual(scheme, financial: financial);
     final stacked = AppDimensions.isLargeText(context);
 
+    // Reserve the 4dp left stripe strictly for actionable/exception states so settled
+    // passbook history stays calm and scannable.
     final Color? leftAccent = switch (status) {
       RDInstallmentDisplayStatus.overdue ||
-      RDInstallmentDisplayStatus.settled ||
       RDInstallmentDisplayStatus.collectedPendingPo ||
       RDInstallmentDisplayStatus.partiallyPaid ||
       RDInstallmentDisplayStatus.paidFromPocket => status.accent(
         scheme,
         financial: financial,
       ),
+      RDInstallmentDisplayStatus.settled ||
       RDInstallmentDisplayStatus.baseline ||
       RDInstallmentDisplayStatus.dueToday ||
       RDInstallmentDisplayStatus.upcoming ||
@@ -77,7 +83,9 @@ class RDInstallmentTile extends StatelessWidget {
       );
       amountColor = visual.foreground;
     } else if (inst.isCustomerSettled) {
-      amountLabel = passbook.amountPaid(amount: inst.dueAmount.toRupeeFormat());
+      // Show principal so running-balance arithmetic stays transparent; any default fee
+      // is noted separately in the caption below.
+      amountLabel = inst.installmentAmount.toRupeeFormat();
       amountColor = status == RDInstallmentDisplayStatus.settled
           ? visual.foreground
           : scheme.onSurface;
@@ -105,7 +113,18 @@ class RDInstallmentTile extends StatelessWidget {
       };
     }
 
+    final customerDate = !inst.isOpeningBaseline && inst.customerPaidOn != null
+        ? _formatPassbookDate(inst.customerPaidOn!, inst.installmentDate)
+        : null;
+    final poDate = !inst.isOpeningBaseline && inst.isPoDeposited
+        ? _formatPassbookDate(inst.poDepositedOn!, inst.installmentDate)
+        : null;
+
     final captions = <String>[
+      if (inst.isCustomerSettled &&
+          !inst.isOpeningBaseline &&
+          inst.customerFeeDue > 0)
+        passbook.feePaidCaption(amount: inst.customerFeeDue.toRupeeFormat()),
       if (inst.absorbedFee > 0)
         passbook.feeAbsorbed(amount: inst.absorbedFee.toRupeeFormat()),
       if (inst.agentDelayCost > 0)
@@ -125,13 +144,32 @@ class RDInstallmentTile extends StatelessWidget {
         style: emphasized.bodyLarge?.copyWith(color: amountColor),
       ),
     );
-    final due = Text(
-      passbook.dueOn(date: inst.dueDate.toDayMonthFormat()),
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: scheme.onSurfaceVariant,
-      ),
+    final capsule = RDHubStageCapsule(
+      track: inst.stepTrackAt(now),
+      customerDate: customerDate,
+      poDate: poDate,
     );
-    final capsule = RDHubStageCapsule(track: inst.stepTrackAt(now));
+    final runningBalance = inst.poRunningBalance;
+    final trailingMeta = runningBalance != null
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: stacked
+                ? AlignmentDirectional.centerStart
+                : AlignmentDirectional.centerEnd,
+            child: Text(
+              passbook.balanceShort(amount: runningBalance.toRupeeFormat()),
+              maxLines: 1,
+              style: emphasized.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        : Text(
+            passbook.dueOn(date: inst.dueDate.toDayMonthFormat()),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          );
 
     return AppGroupTile(
       position: position,
@@ -179,15 +217,15 @@ class RDInstallmentTile extends StatelessWidget {
                       );
                     },
                   ),
-                AppSpacings.gapXs,
-                // Due date at the start, 2-step capsule at the end; the capsule drops to
-                // the next line when the two do not fit side by side.
+                AppSpacings.gapSm,
+                // Left-aligned 2-step capsule (matching Monthly Hub), with running balance
+                // or due date on the right; wraps cleanly when both do not fit side by side.
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: AppDimensions.paddingSm,
                   runSpacing: AppDimensions.paddingXs,
-                  children: [due, capsule],
+                  children: [capsule, trailingMeta],
                 ),
                 for (final caption in captions) ...[
                   AppSpacings.gapXs,

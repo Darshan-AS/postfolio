@@ -6,7 +6,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
-import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -24,17 +23,16 @@ import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
 import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
-import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
-import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
-import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_detail_balance_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installments_section.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_actions.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
@@ -248,9 +246,15 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                   ),
                 ],
               ),
-              footer: _LedgerProgress(
+              footer: RDDetailBalanceHeader(
+                deposit: deposit,
                 projectionAsync: projectionAsync,
-                totalMonths: deposit.totalMonths,
+                poDeposits: ref.watch(
+                  rdLedgerFactsProvider(deposit.id).select(
+                    (async) => async.value?.poDeposits ?? const <RDPoDeposit>[],
+                  ),
+                ),
+                isBusy: ref.watch(rDLedgerControllerProvider).isLoading,
               ),
               badge: StatusBadge(
                 status: deposit.statusDisplayName,
@@ -451,140 +455,6 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Header subtitle: "Collected through Inst N" / "At PO Inst M" (+ "k months from pocket" when
-/// the PO is ahead of the customer), the money the customer owes / has in credit / the agent
-/// has paid from pocket, and a collected-through progress bar.
-class _LedgerProgress extends StatelessWidget {
-  final AsyncValue<RDLedgerProjection> projectionAsync;
-  final int totalMonths;
-
-  const _LedgerProgress({
-    required this.projectionAsync,
-    required this.totalMonths,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final financial = AppFinancialColors.of(context);
-    final tabs = t.recurringDeposits.detailTabs;
-    final projection = projectionAsync.value;
-    final isFirstLoad = projectionAsync.isLoading && projection == null;
-    final summary = projection?.summary;
-    final paidThrough = summary?.paidThroughNo ?? 0;
-    final depositedThrough = summary?.depositedThroughNo ?? 0;
-    final fromPocketMonths = depositedThrough - paidThrough;
-    final total = totalMonths > 0
-        ? totalMonths
-        : (projection?.installments.length ?? 0);
-    final progress = total > 0 ? (paidThrough / total).clamp(0.0, 1.0) : 0.0;
-
-    final owed = summary?.owedByCustomer ?? 0.0;
-    final credit = summary?.customerCredit ?? 0.0;
-    final isSettled =
-        projection != null && projection.nextDue == null && owed <= 0;
-
-    final owedLine = switch (summary?.owedBreakdown ?? const RDOwedNone()) {
-      RDOwedNone() => null,
-      RDOwedAllFromPocket(:final amount, :final feeDue) => (
-        text: feeDue > 0
-            ? tabs.owesFromPocketWithFee(
-                amount: amount.toRupeeFormat(),
-                fee: feeDue.toRupeeFormat(),
-              )
-            : tabs.owesFromPocket(amount: amount.toRupeeFormat()),
-        color: financial.receivable.onContainer,
-      ),
-      RDOwedMixed(:final amount, :final fromPocket, :final feeDue) => (
-        text: feeDue > 0
-            ? tabs.owesWithFeeAndFromPocket(
-                amount: amount.toRupeeFormat(),
-                fee: feeDue.toRupeeFormat(),
-                fromPocket: fromPocket.toRupeeFormat(),
-              )
-            : tabs.owesPartFromPocket(
-                amount: amount.toRupeeFormat(),
-                fromPocket: fromPocket.toRupeeFormat(),
-              ),
-        color: financial.overdue.onContainer,
-      ),
-      RDOwedStandard(:final amount, :final feeDue) => (
-        text: feeDue > 0
-            ? tabs.owesWithFee(
-                amount: amount.toRupeeFormat(),
-                fee: feeDue.toRupeeFormat(),
-              )
-            : tabs.owes(amount: amount.toRupeeFormat()),
-        color: financial.overdue.onContainer,
-      ),
-    };
-
-    final moneyLines = <({String text, Color color})>[
-      ?owedLine,
-      if (credit > 0)
-        (
-          text: tabs.credit(amount: credit.toRupeeFormat()),
-          color: scheme.primary,
-        ),
-      if (isSettled)
-        (text: tabs.allSettled, color: financial.settled.onContainer),
-    ];
-
-    final emphasized = AppTypography.emphasizedOf(context);
-    final counterStyle = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
-    final collectedLabel = paidThrough > 0
-        ? tabs.collectedThrough(
-            month: projection.formatInstallmentOrNo(paidThrough),
-          )
-        : tabs.notCollectedYet;
-    final atPoLabel = depositedThrough > 0
-        ? tabs.atPo(month: projection.formatInstallmentOrNo(depositedThrough))
-        : tabs.noneAtPo;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppLinearProgress(
-          // Indeterminate only while the very first projection is loading.
-          value: isFirstLoad ? null : progress,
-          semanticsLabel: collectedLabel,
-        ),
-        AppSpacings.gapXs,
-        Wrap(
-          spacing: AppDimensions.paddingMd,
-          children: [
-            Text(collectedLabel, style: counterStyle),
-            Text(atPoLabel, style: counterStyle),
-            if (fromPocketMonths > 0)
-              Text(
-                tabs.monthsFromPocket(n: fromPocketMonths),
-                style: emphasized.bodySmall?.copyWith(
-                  color: financial.receivable.onContainer,
-                ),
-              ),
-          ],
-        ),
-        if (moneyLines.isNotEmpty) ...[
-          AppSpacings.gapXxs,
-          Wrap(
-            spacing: AppDimensions.paddingSm,
-            children: [
-              for (final line in moneyLines)
-                Text(
-                  line.text,
-                  style: emphasized.labelLarge?.copyWith(color: line.color),
-                ),
-            ],
-          ),
-        ],
-      ],
     );
   }
 }

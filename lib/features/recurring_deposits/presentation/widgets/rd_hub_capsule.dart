@@ -11,14 +11,23 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_in
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_status_pill.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
-/// M3E uniform-tonal 2-step flipbook track (`Customer | PO`) on a Monthly Hub card.
+/// M3E uniform-tonal 2-step flipbook track (`Customer | PO`) on Monthly Hub and Passbook rows.
 ///
 /// Colors follow System 1 (`PO` is strictly binary Grey vs Green; `Customer` carries urgency,
 /// `Partial`, `Paid`, or `Receivable` `Unpaid`) with zero borders across all states.
+/// Pass [customerDate] / [poDate] on Passbook rows to embed the actual dates directly inside
+/// each half of the capsule (e.g. `Paid 10 Jan | PO 12 Jan`).
 class RDHubStageCapsule extends StatelessWidget {
-  const RDHubStageCapsule({super.key, required this.track});
+  const RDHubStageCapsule({
+    super.key,
+    required this.track,
+    this.customerDate,
+    this.poDate,
+  });
 
   final RDHubStepTrack track;
+  final String? customerDate;
+  final String? poDate;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +36,9 @@ class RDHubStageCapsule extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
     final ops = t.recurringDeposits.monthlyOperations;
     final card = ops.card;
-    final statuses = t.recurringDeposits.ledger.statuses;
+    final ledger = t.recurringDeposits.ledger;
+    final statuses = ledger.statuses;
+    final passbook = ledger.passbook;
 
     switch (track) {
       case RDHubBaselineTrack():
@@ -43,7 +54,7 @@ class RDHubStageCapsule extends StatelessWidget {
         final mutedBg = scheme.surfaceContainerHighest;
         final mutedFg = scheme.onSurfaceVariant;
 
-        final (s1Bg, s1Fg, s1Icon, s1Label) = switch (customer) {
+        final (s1Bg, s1Fg, s1Icon, s1BaseLabel) = switch (customer) {
           RDCustomerOverdue(:final months) => (
             financial.overdue.container,
             financial.overdue.onContainer,
@@ -88,6 +99,10 @@ class RDHubStageCapsule extends StatelessWidget {
           ),
         };
 
+        final s1Label = customerDate != null
+            ? passbook.stepWithDate(step: s1BaseLabel, date: customerDate!)
+            : s1BaseLabel;
+
         final (s2Bg, s2Fg, s2Icon) = switch (po) {
           RDPoStep.pending => (
             mutedBg,
@@ -100,6 +115,10 @@ class RDHubStageCapsule extends StatelessWidget {
             HugeIcons.strokeRoundedTick02,
           ),
         };
+
+        final s2Label = po == RDPoStep.deposited && poDate != null
+            ? passbook.stepWithDate(step: card.stepPo, date: poDate!)
+            : card.stepPo;
 
         const rOuter = Radius.circular(AppShapes.large);
         const rInner = Radius.circular(AppShapes.extraSmall);
@@ -122,16 +141,18 @@ class RDHubStageCapsule extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppShapes.groupGap),
-              _StepChip(
-                label: card.stepPo,
-                icon: s2Icon,
-                background: s2Bg,
-                foreground: s2Fg,
-                borderRadius: const BorderRadius.horizontal(
-                  left: rInner,
-                  right: rOuter,
+              Flexible(
+                child: _StepChip(
+                  label: s2Label,
+                  icon: s2Icon,
+                  background: s2Bg,
+                  foreground: s2Fg,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: rInner,
+                    right: rOuter,
+                  ),
+                  textStyle: emphasized.labelSmall,
                 ),
-                textStyle: emphasized.labelSmall,
               ),
             ],
           ),

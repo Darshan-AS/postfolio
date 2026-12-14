@@ -31,6 +31,9 @@ sealed class RDOpenItem with _$RDOpenItem {
     @Default(0.0) double absorbedFee,
     @NullableDateOnlyConverter()
     @JsonKey(includeIfNull: false)
+    DateTime? customerPaidOn,
+    @NullableDateOnlyConverter()
+    @JsonKey(includeIfNull: false)
     DateTime? poDepositedOn,
     @JsonKey(includeIfNull: false) String? poBatchId,
   }) = _RDOpenItem;
@@ -178,6 +181,11 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
       ? paidThroughNo - depositedThroughNo
       : 0;
 
+  /// Months deposited at the Post Office ahead of customer collection (paid from pocket).
+  int get fromPocketMonths => depositedThroughNo > paidThroughNo
+      ? depositedThroughNo - paidThroughNo
+      : 0;
+
   RDOpenItem? openItemFor(int installmentNo) {
     for (final item in openItems) {
       if (item.installmentNo == installmentNo) return item;
@@ -219,6 +227,7 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
       poLateFee: poFee,
       absorbedFee: item?.absorbedFee ?? 0.0,
       customerPaidAmount: item?.paid ?? 0.0,
+      customerPaidOn: item?.customerPaidOn,
       poDepositedOn: deposited,
       poBatchId: item?.poBatchId,
       frozenAt: frozenAt,

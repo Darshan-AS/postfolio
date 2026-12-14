@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
@@ -11,11 +10,8 @@ import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
-import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
-import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
-import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -54,36 +50,14 @@ class RDPassbookPoStrip extends ConsumerWidget {
   });
 
   Future<void> _undoLatest(BuildContext context, WidgetRef ref) async {
-    final passbook = t.recurringDeposits.ledger.passbook;
     final latest = latestPoDeposit;
     if (latest == null) return;
-    final months =
-        latestPoMonthsLabel ??
-        t.recurringDeposits.ledger.installmentsCount(
-          n: latest.installmentCount,
-        );
-
-    final confirmed = await AppDialogs.confirmAction(
+    await confirmAndUndoLatestPoDeposit(
       context,
-      title: passbook.undoLastDepositTitle,
-      content: passbook.undoLastDepositContent(
-        months: months,
-        date: latest.depositedOn.toAppFormat(),
-        amount: latest.amount.toRupeeFormat(),
-      ),
-      confirmText: passbook.undoLastDeposit,
-      isDestructive: true,
-    );
-    if (confirmed != true || !context.mounted) return;
-
-    final result = await ref
-        .read(rDLedgerControllerProvider.notifier)
-        .undoLatestPoDeposit(rdId);
-    if (!context.mounted) return;
-    AppFeedback.showResult(
-      context,
-      result,
-      successMessage: passbook.undoLastDepositSuccess,
+      ref,
+      rdId: rdId,
+      latest: latest,
+      monthsLabel: latestPoMonthsLabel,
     );
   }
 
