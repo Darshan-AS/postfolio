@@ -65,6 +65,7 @@ class RDInstallmentsSection extends HookConsumerWidget {
       poDeposits: poDeposits,
       now: now,
       isBusy: isBusy,
+      isEmbeddedTab: isEmbeddedTab,
     );
 
     final content = switch (projectionAsync) {
@@ -137,6 +138,7 @@ class _Passbook extends StatelessWidget {
   final List<RDPoDeposit> poDeposits;
   final DateTime now;
   final bool isBusy;
+  final bool isEmbeddedTab;
 
   const _Passbook({
     required this.deposit,
@@ -144,6 +146,7 @@ class _Passbook extends StatelessWidget {
     required this.poDeposits,
     required this.now,
     required this.isBusy,
+    required this.isEmbeddedTab,
   });
 
   @override
@@ -169,21 +172,24 @@ class _Passbook extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!isActive)
+        if (!isActive) ...[
           RDLifecycleBanner(
             deposit: deposit,
             receivableAmount: summary.receivable,
             isBusy: isBusy,
-          )
-        else ...[
-          if (!deposit.isCollectingMonthly) ...[
-            RDLifecycleBanner(
-              deposit: deposit,
-              receivableAmount: summary.receivable,
-              isBusy: isBusy,
-            ),
-            AppSpacings.gapMd,
-          ],
+          ),
+          AppSpacings.gapMd,
+        ] else if (!deposit.isCollectingMonthly) ...[
+          RDLifecycleBanner(
+            deposit: deposit,
+            receivableAmount: summary.receivable,
+            isBusy: isBusy,
+          ),
+          AppSpacings.gapMd,
+        ],
+        // When embedded inside RD Detail, Collect & PO deposit live in the unified header
+        // group above the tabs so the Passbook opens straight into the ledger rows.
+        if (isActive && !isEmbeddedTab) ...[
           RDPassbookNextDueLine(
             nextDue: nextDue,
             now: now,
@@ -224,9 +230,9 @@ class _Passbook extends StatelessWidget {
             isBusy: isBusy,
             position: AppGroupPosition.last,
           ),
+          AppSpacings.gapLg,
+          DetailSectionTitle(ledger.installmentsTitle),
         ],
-        AppSpacings.gapLg,
-        DetailSectionTitle(ledger.installmentsTitle),
         RDYearlyAccordion(
           rdId: rdId,
           installments: installments,

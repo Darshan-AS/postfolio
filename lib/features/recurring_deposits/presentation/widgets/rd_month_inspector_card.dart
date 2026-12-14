@@ -247,6 +247,8 @@ class _InspectorBody extends ConsumerWidget {
     final canAbsorbFee = !readOnly && !isBaseline && inst.absorbableFee > 0;
     final canClearAbsorbed = !readOnly && !isBaseline && inst.absorbedFee > 0;
     final depositedOn = inst.poDepositedOn;
+    final collectedOn = inst.customerPaidOn;
+    final runningBalance = inst.poRunningBalance;
 
     final metricRows = <Widget>[
       _MetricRow(
@@ -288,12 +290,22 @@ class _InspectorBody extends ConsumerWidget {
             ? visual.foreground
             : financial.settled.onContainer,
       ),
-      // No "deposited on" row when there is no date — the status chip already says so.
-      if (depositedOn != null)
+      if (collectedOn != null && !isBaseline)
+        _MetricRow(
+          label: inspector.collectedOn,
+          value: collectedOn.toAppFormat(),
+        ),
+      // No "deposited on" row when there is no date or for pre-onboarding baseline months.
+      if (depositedOn != null && !isBaseline)
         _MetricRow(
           label: inspector.depositedOn,
           value: depositedOn.toAppFormat(),
           trailing: inst.poBatchId != null ? inspector.poVisitBadge : null,
+        ),
+      if (runningBalance != null)
+        _MetricRow(
+          label: inspector.passbookBalance,
+          value: runningBalance.toRupeeFormat(),
         ),
     ];
 

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
@@ -10,22 +11,32 @@ import 'package:postfolio/i18n/strings.g.dart';
 
 part 'rd_ledger_projection.freezed.dart';
 
-/// One 12-month schedule year with its settled count for Passbook grouping.
+/// One 12-month schedule year with its settled count and ending PO balance for Passbook grouping.
 typedef RDScheduleYearBucket = ({
   int yearIndex,
   List<RDInstallment> months,
   int settledCount,
   bool isSettled,
+  double? endingPoBalance,
+});
+
+/// Pre-onboarding baseline months collapsed into a single expandable opening balance entry.
+typedef RDBaselineSummary = ({
+  List<RDInstallment> months,
+  int count,
+  double totalAmount,
 });
 
 /// Projected metadata for one Post Office deposit visit: the installment range it
 /// covered sequentially, how many covered months are still owed from the agent's
-/// pocket, and whether it is the most recent visit (eligible for undo).
+/// pocket, the cumulative principal balance at the PO after the visit, and whether
+/// it is the most recent visit (eligible for undo).
 typedef RDPoVisitEntry = ({
   RDPoDeposit deposit,
   int startInstallmentNo,
   int endInstallmentNo,
   int unpaidFromPocketCount,
+  double runningBalance,
   bool isLatest,
 });
 
@@ -150,6 +161,23 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
     (s, i) => s + (i.isOpeningBaseline ? 0 : i.customerPaidAmount),
   );
 
+  /// Cumulative principal deposited at the Post Office across baseline and recorded visits.
+  double get poDepositedPrincipal {
+    if (installments.isEmpty || summary.depositedThroughNo <= 0) return 0.0;
+    return Money.toRupees(
+      summary.depositedThroughNo *
+          Money.toPaise(installments.first.installmentAmount),
+    );
+  }
+
+  /// Total scheduled principal across the full tenure.
+  double get totalScheduledPrincipal {
+    if (installments.isEmpty) return 0.0;
+    return Money.toRupees(
+      installments.length * Money.toPaise(installments.first.installmentAmount),
+    );
+  }
+
   /// Amount the **Collect** sheet should prefill: everything owed (opening receivable,
   /// paid-from-pocket months, arrears); when nothing is owed yet, the next month's outstanding.
   double? get collectPrefillAmount => summary.owedByCustomer > 0
@@ -168,7 +196,8 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
 
   /// Projects [poDeposits] into display entries ordered newest-first, mapping each
   /// sequential visit to the exact installment range `[startInstallmentNo..endInstallmentNo]`
-  /// after opening-baseline months and counting covered months still owed from pocket.
+  /// after opening-baseline months, counting covered months still owed from pocket, and
+  /// computing the cumulative PO principal balance after each visit.
   List<RDPoVisitEntry> poVisitEntries(List<RDPoDeposit> poDeposits) {
     if (poDeposits.isEmpty) return const <RDPoVisitEntry>[];
     final ordered = [...poDeposits]..sort(RDLedgerFacts.comparePoDeposits);
@@ -176,6 +205,9 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
     var depositedThrough = installments
         .where((i) => i.isOpeningBaseline)
         .length;
+    final installmentPaise = installments.isEmpty
+        ? 0
+        : Money.toPaise(installments.first.installmentAmount);
     final entries = <RDPoVisitEntry>[];
     for (var i = 0; i < ordered.length; i++) {
       final ev = ordered[i];
@@ -202,6 +234,7 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
         startInstallmentNo: start,
         endInstallmentNo: end,
         unpaidFromPocketCount: unpaidFromPocketCount,
+        runningBalance: Money.toRupees(end * installmentPaise),
         isLatest: i == ordered.length - 1,
       ));
     }
@@ -225,29 +258,58 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
     return List.unmodifiable(groups);
   }
 
+  /// Summarizes pre-onboarding baseline months for the collapsible opening balance row,
+  /// returning `null` when the account started tracking from installment #1.
+  static RDBaselineSummary? baselineSummaryOf(
+    List<RDInstallment> installments,
+  ) {
+    final baseline = installments
+        .where((i) => i.isOpeningBaseline)
+        .toList(growable: false);
+    if (baseline.isEmpty) return null;
+    final total = Money.toRupees(
+      baseline.length * Money.toPaise(baseline.first.installmentAmount),
+    );
+    return (months: baseline, count: baseline.length, totalAmount: total);
+  }
+
   /// Splits [installments] into sequential 12-month schedule years evaluated at [now].
+  ///
+  /// Groups by each installment's true schedule year (`(installmentNo - 1) ~/ 12`) so
+  /// calling this on post-baseline installments preserves accurate schedule year numbers
+  /// and omits fully-baseline years.
   static List<RDScheduleYearBucket> yearlyBucketsAt(
     List<RDInstallment> installments,
     DateTime now,
   ) {
     const monthsPerYear = 12;
-    final numYears = (installments.length / monthsPerYear).ceil();
+    if (installments.isEmpty) return const <RDScheduleYearBucket>[];
+    final byYear = <int, List<RDInstallment>>{};
+    for (final inst in installments) {
+      final yearIndex = (inst.installmentNo - 1) ~/ monthsPerYear;
+      (byYear[yearIndex] ??= <RDInstallment>[]).add(inst);
+    }
+    final sortedYears = byYear.keys.toList()..sort();
     final buckets = <RDScheduleYearBucket>[];
-    for (var y = 0; y < numYears; y++) {
-      final months = installments.sublist(
-        y * monthsPerYear,
-        ((y + 1) * monthsPerYear).clamp(0, installments.length),
-      );
-      final settledCount = months.where((inst) {
+    for (final yearIndex in sortedYears) {
+      final months = List<RDInstallment>.unmodifiable(byYear[yearIndex]!);
+      var settledCount = 0;
+      double? endingPoBalance;
+      for (final inst in months) {
         final status = inst.displayStatusAt(now);
-        return status == RDInstallmentDisplayStatus.settled ||
-            status == RDInstallmentDisplayStatus.baseline;
-      }).length;
+        if (status == RDInstallmentDisplayStatus.settled ||
+            status == RDInstallmentDisplayStatus.baseline) {
+          settledCount++;
+        }
+        final bal = inst.poRunningBalance;
+        if (bal != null) endingPoBalance = bal;
+      }
       buckets.add((
-        yearIndex: y,
+        yearIndex: yearIndex,
         months: months,
         settledCount: settledCount,
         isSettled: settledCount == months.length,
+        endingPoBalance: endingPoBalance,
       ));
     }
     return List.unmodifiable(buckets);

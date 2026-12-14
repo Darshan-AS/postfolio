@@ -141,28 +141,6 @@ class RDTransactionsSection extends HookConsumerWidget {
             ),
             AppSpacings.gapMd,
           ],
-          Padding(
-            // Lines the title up with the text inside the tiles below it.
-            padding: const EdgeInsetsDirectional.only(
-              start: AppDimensions.paddingLg,
-            ),
-            // Title and action share a line when they fit; the button drops below otherwise.
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppDimensions.paddingSm,
-              runSpacing: AppDimensions.paddingSm,
-              children: [
-                Text(ledger.transactionsTitle, style: emphasized.titleLarge),
-                if (isActive)
-                  AppButton(
-                    label: passbook.collect,
-                    onPressed: isBusy ? null : handleCollect,
-                  ),
-              ],
-            ),
-          ),
-          AppSpacings.gapSm,
           history(),
         ],
       );
@@ -650,32 +628,13 @@ class _RDPoVisitsList extends ConsumerWidget {
     WidgetRef ref,
     RDPoDeposit latest,
     String monthsLabel,
-  ) async {
-    final passbook = t.recurringDeposits.ledger.passbook;
-
-    final confirmed = await AppDialogs.confirmAction(
-      context,
-      title: passbook.undoLastDepositTitle,
-      content: passbook.undoLastDepositContent(
-        months: monthsLabel,
-        date: latest.depositedOn.toAppFormat(),
-        amount: latest.amount.toRupeeFormat(),
-      ),
-      confirmText: passbook.undoLastDeposit,
-      isDestructive: true,
-    );
-    if (confirmed != true || !context.mounted) return;
-
-    final result = await ref
-        .read(rDLedgerControllerProvider.notifier)
-        .undoLatestPoDeposit(rdId);
-    if (!context.mounted) return;
-    AppFeedback.showResult(
-      context,
-      result,
-      successMessage: passbook.undoLastDepositSuccess,
-    );
-  }
+  ) => confirmAndUndoLatestPoDeposit(
+    context,
+    ref,
+    rdId: rdId,
+    latest: latest,
+    monthsLabel: monthsLabel,
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -746,15 +705,18 @@ class _RDPoVisitsList extends ConsumerWidget {
                   entry.startInstallmentNo,
                   entry.endInstallmentNo,
                 );
+                final balanceLabel = entry.runningBalance.toRupeeFormat();
                 final meta = visit.feePaid > 0
                     ? passbook.poDepositMetaWithFee(
                         date: visit.depositedOn.toRelativeOrAppFormat(now),
                         months: monthsLabel,
                         fee: visit.feePaid.toRupeeFormat(),
+                        balance: balanceLabel,
                       )
                     : passbook.poDepositMeta(
                         date: visit.depositedOn.toRelativeOrAppFormat(now),
                         months: monthsLabel,
+                        balance: balanceLabel,
                       );
                 final badgeColors = hasFromPocket
                     ? financial.receivable

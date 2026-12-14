@@ -19,6 +19,7 @@ import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/hooks/use_deposit_draft.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_sheet_parts.dart';
@@ -45,6 +46,45 @@ Future<bool?> showRDDepositSheet(
     hostContext: context,
   ),
 );
+
+/// Shared confirmation dialog and controller invocation for undoing the latest Post Office
+/// deposit visit on [rdId]. Used by `RDDetailBalanceHeader`, `RDPassbookPoStrip`, and
+/// `_RDPoVisitsList` so undo confirmation and feedback stay identical everywhere.
+Future<void> confirmAndUndoLatestPoDeposit(
+  BuildContext context,
+  WidgetRef ref, {
+  required String rdId,
+  required RDPoDeposit latest,
+  String? monthsLabel,
+}) async {
+  final passbook = t.recurringDeposits.ledger.passbook;
+  final months =
+      monthsLabel ??
+      t.recurringDeposits.ledger.installmentsCount(n: latest.installmentCount);
+
+  final confirmed = await AppDialogs.confirmAction(
+    context,
+    title: passbook.undoLastDepositTitle,
+    content: passbook.undoLastDepositContent(
+      months: months,
+      date: latest.depositedOn.toAppFormat(),
+      amount: latest.amount.toRupeeFormat(),
+    ),
+    confirmText: passbook.undoLastDeposit,
+    isDestructive: true,
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  final result = await ref
+      .read(rDLedgerControllerProvider.notifier)
+      .undoLatestPoDeposit(rdId);
+  if (!context.mounted) return;
+  AppFeedback.showResult(
+    context,
+    result,
+    successMessage: passbook.undoLastDepositSuccess,
+  );
+}
 
 class _DepositForm extends HookConsumerWidget {
   const _DepositForm({

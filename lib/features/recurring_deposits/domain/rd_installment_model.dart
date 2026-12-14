@@ -44,6 +44,10 @@ sealed class RDInstallment with _$RDInstallment {
     /// Customer money applied to this month (toward [dueAmount]).
     @Default(0.0) double customerPaidAmount,
 
+    /// Date the customer finished paying (or last paid toward) this month; `null` for
+    /// untouched/upcoming or opening-baseline months.
+    @NullableDateOnlyConverter() DateTime? customerPaidOn,
+
     /// Set when the month has been deposited at the Post Office.
     @NullableDateOnlyConverter() DateTime? poDepositedOn,
     String? poBatchId,
@@ -109,6 +113,13 @@ sealed class RDInstallment with _$RDInstallment {
       !isCustomerSettled && Money.toPaise(customerPaidAmount) > 0;
 
   bool get isPoDeposited => poDepositedOn != null;
+
+  /// Cumulative principal deposited at the Post Office through this installment, matching
+  /// a physical India Post RD passbook (principal only; default fees do not add to balance).
+  /// Returns `null` while the month has not yet been deposited at the Post Office.
+  double? get poRunningBalance => isPoDeposited
+      ? Money.toRupees(installmentNo * Money.toPaise(installmentAmount))
+      : null;
 
   /// The agent paid this month at the PO from pocket and the customer still owes on it.
   bool get isPaidFromPocket =>

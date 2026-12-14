@@ -29,9 +29,9 @@ import 'package:postfolio/features/recurring_deposits/presentation/screens/recur
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_form_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposits_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_detail_balance_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_tile.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
-import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_passbook_po_strip.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
 import 'package:postfolio/features/profile/data/profile_repository.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
@@ -528,7 +528,7 @@ void main() {
               'Monthly Hub money figure floated away from the trailing 3-dot menu (${menuRect.left - headlineRect.right}px)',
         );
 
-        // 2. RD Passbook PO strip & installment tiles
+        // 2. RD Detail balance header action row & installment tiles
         await pumpDesktop(
           tester,
           container,
@@ -537,19 +537,22 @@ void main() {
             initialTab: 'schedule',
           ),
         );
-        final poStrip = find.byType(RDPassbookPoStrip);
-        expect(poStrip, findsOneWidget);
-        final stripRect = tester.getRect(poStrip);
-        final stripMenuRect = tester.getRect(
+        final balanceHeader = find.byType(RDDetailBalanceHeader);
+        expect(balanceHeader, findsOneWidget);
+        final headerRect = tester.getRect(balanceHeader);
+        final headerMenuRect = tester.getRect(
           find.descendant(
-            of: poStrip,
-            matching: find.byTooltip(t.common.moreOptions),
+            of: balanceHeader,
+            matching: find.byTooltip(
+              t.recurringDeposits.ledger.passbook.poActionsTooltip,
+            ),
           ),
         );
         expect(
-          stripRect.right - stripMenuRect.right,
+          headerRect.right - headerMenuRect.right,
           lessThanOrEqualTo(20.0),
-          reason: 'RDPassbookPoStrip left dead right space after 3-dot menu',
+          reason:
+              'RDDetailBalanceHeader left dead right space after 3-dot menu',
         );
 
         final instTile = find.byType(RDInstallmentTile).first;

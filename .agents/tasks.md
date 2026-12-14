@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📒 RD Physical Passbook Redesign (`feat/rd-passbook-redesign` — 2026-12-14)
+*Executed in dedicated worktree `../postfolio-passbook`; log: `.agents/session_logs/2026-12-14_session_1.md`. Zero DB migrations.*
+- [x] **Domain Running Balance & Collection Date (`rd_installment_model.dart`, `rd_ledger_projector.dart`, `rd_ledger_projection.dart`, `rd_ledger_summary.dart`)**: Added `customerPaidOn` (with `RDOpenItem` parity) and principal-only `poRunningBalance`, `RDBaselineSummary`, `RDScheduleYearBucket.endingPoBalance` (grouped by true schedule year), `RDPoVisitEntry.runningBalance`, and `poDepositedPrincipal`.
+- [x] **Passbook, Header, Inspector & PO Visits UI (`rd_installment_tile.dart`, `rd_yearly_accordion.dart`, `recurring_deposit_detail_screen.dart`, `rd_month_inspector_card.dart`, `rd_transactions_section.dart`, `en.i18n.yaml`)**: Added PO/collected dates and `Bal ₹X` on passbook tiles, collapsible `Opening balance · N months` row for pre-onboarding baseline months, year-end running balance on accordion headers, paid-to-date rupees (`₹X / ₹Y` + `N/M mo`) in RD Detail header `_LedgerProgress`, `Collected on` & `Passbook balance` in `RDMonthInspectorSheet`, and `Bal ₹X` on `_RDPoVisitsList` cards.
+- [x] **Tests & Verification (`rd_detail_passbook_test.dart`, `deposit_extension_ui_test.dart`)**: Added domain & widget tests (including `360×800 @ 2.0x` large-text check), updated 10-year extended RD baseline test, and verified formatting, analysis, and fast tests.
+
 ## 🚀 Production Release `v3.4.0+30` (Play Store + Firebase Web Hosting — 2026-12-07)
 *Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-07_session_3.md`. Includes 1 additive Supabase migration (`20261207000000_pg_cron_and_advisor_hardening.sql`).*
 - [x] **Version Bump & Changelogs (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.3.0+29` -> `3.4.0+30` covering Monthly Hub partial in-hand & month-scoped KPIs, extended 10-year RD/TD edit fixes, and Supabase advisor & `pg_cron` hardening.
