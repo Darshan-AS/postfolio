@@ -886,5 +886,75 @@ void main() {
         }
       },
     );
+
+    test(
+      'buckets undeposited payments into Cash, UPI, Bank, and Cheque and round-trips through JSON',
+      () {
+        final d = deposit();
+        final facts = RDLedgerFacts(
+          deposit: d,
+          transactions: [
+            tx('t-cash', 1000, DateTime(2026, 1, 5), mode: RDPaymentMode.cash),
+            tx('t-upi', 500, DateTime(2026, 1, 6), mode: RDPaymentMode.upi),
+            tx(
+              't-bank',
+              500,
+              DateTime(2026, 1, 7),
+              mode: RDPaymentMode.bankTransfer,
+            ),
+            tx('t-chq', 1000, DateTime(2026, 1, 8), mode: RDPaymentMode.cheque),
+          ],
+        );
+        final summary = projector
+            .project(facts, asOf: DateTime(2026, 2, 1))
+            .summary;
+        expect(summary.cashInHandCash, 1000);
+        expect(summary.cashInHandUpi, 500);
+        expect(summary.cashInHandDigital, 500);
+        expect(summary.cashInHandBank, 500);
+        expect(summary.cashInHandCheque, 1000);
+        expect(summary.cashInHand, 3000);
+        expect(summary.hasInHandMode(RDPaymentMode.cash), isTrue);
+        expect(summary.hasInHandMode(RDPaymentMode.upi), isTrue);
+        expect(summary.hasInHandMode(RDPaymentMode.bankTransfer), isTrue);
+        expect(summary.hasInHandMode(RDPaymentMode.cheque), isTrue);
+
+        final back = RDLedgerSummary.fromJson(summary.toJson());
+        expect(back.cashInHandBank, 500);
+        expect(back.cashInHandCheque, 1000);
+        expect(back, summary.copyWith(updatedAt: back.updatedAt));
+      },
+    );
+
+    test(
+      'poDepositsInMonth sums actual PO counter deposits (installment + PO fee) by visit month and resets to 0 on quiet months',
+      () {
+        final d = deposit();
+        final facts = RDLedgerFacts(
+          deposit: d,
+          transactions: [tx('t1', 3010, DateTime(2026, 2, 10))],
+          poDeposits: [
+            // #1 (Jan) deposited late on 20 Feb with ₹10 fee -> ₹1,010 in Feb
+            po('e1', 1, DateTime(2026, 2, 20), fee: 10),
+            // #2..#3 deposited on 5 Mar with ₹0 fee -> ₹2,000 in Mar
+            po('e2', 2, DateTime(2026, 3, 5), fee: 0),
+          ],
+        );
+        final summary = projector
+            .project(facts, asOf: DateTime(2026, 4, 1))
+            .summary;
+        final feb = summary.poDepositsInMonth(d, DateTime(2026, 2, 1));
+        expect(feb.installmentCount, 1);
+        expect(feb.amount, 1010);
+
+        final mar = summary.poDepositsInMonth(d, DateTime(2026, 3, 1));
+        expect(mar.installmentCount, 2);
+        expect(mar.amount, 2000);
+
+        final apr = summary.poDepositsInMonth(d, DateTime(2026, 4, 1));
+        expect(apr.installmentCount, 0);
+        expect(apr.amount, 0);
+      },
+    );
   });
 }

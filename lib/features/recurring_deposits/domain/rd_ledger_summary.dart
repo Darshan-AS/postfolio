@@ -3,6 +3,7 @@ import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projector.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
@@ -68,6 +69,8 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     @Default(0.0) double receivable,
     @Default(0.0) double cashInHandCash,
     @Default(0.0) double cashInHandDigital,
+    @Default(0.0) double cashInHandBank,
+    @Default(0.0) double cashInHandCheque,
     @Default(0.0) double absorbedTotal,
 
     /// Extra PO fee the agent bears for depositing later than the customer paid.
@@ -105,7 +108,43 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
         receivable: deposit.openingReceivable,
       );
 
-  double get cashInHand => Money.round(cashInHandCash + cashInHandDigital);
+  /// Undeposited customer money received via UPI (persisted in `cash_in_hand_digital`).
+  double get cashInHandUpi => cashInHandDigital;
+
+  double get cashInHand => Money.round(
+    cashInHandCash + cashInHandDigital + cashInHandBank + cashInHandCheque,
+  );
+
+  /// Amount of undeposited customer money currently held for [mode].
+  double cashInHandFor(RDPaymentMode mode) => switch (mode) {
+    RDPaymentMode.cash => cashInHandCash,
+    RDPaymentMode.upi => cashInHandUpi,
+    RDPaymentMode.bankTransfer => cashInHandBank,
+    RDPaymentMode.cheque => cashInHandCheque,
+  };
+
+  bool hasInHandMode(RDPaymentMode mode) =>
+      Money.toPaise(cashInHandFor(mode)) > 0;
+
+  /// Actual Post Office counter deposits (`installment + PO fee`) recorded on this account
+  /// during calendar [month], based on each deposited installment's `poDepositedOn` date.
+  ({double amount, int installmentCount}) poDepositsInMonth(
+    RecurringDeposit deposit,
+    DateTime month,
+  ) {
+    var totalP = 0;
+    var count = 0;
+    final installmentP = Money.toPaise(deposit.installmentAmount);
+    for (final item in openItems) {
+      final depositedOn = item.poDepositedOn;
+      if (depositedOn == null) continue;
+      if (depositedOn.year == month.year && depositedOn.month == month.month) {
+        totalP += installmentP + Money.toPaise(item.poFee);
+        count++;
+      }
+    }
+    return (amount: Money.toRupees(totalP), installmentCount: count);
+  }
 
   /// Classifies [owedByCustomer] relative to [receivable] so UI headers never duplicate
   /// total debt alongside its from-pocket subset.
