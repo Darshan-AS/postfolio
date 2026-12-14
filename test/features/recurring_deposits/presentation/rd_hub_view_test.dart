@@ -24,13 +24,12 @@ import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_reposi
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
-import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_month_progress.dart';
-import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_month_switcher.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
@@ -170,164 +169,130 @@ void main() {
     });
 
     testWidgets(
-      'switching to a settled month shows its statement without the arrival',
-      (tester) async {
-        await pumpHub(
-          tester,
-          disableAnimations: false,
-          today: DateTime(2026, 6, 20),
-        );
-        final bar = find.byKey(const ValueKey('bar'));
-        final statement = find.byKey(const ValueKey('settled'));
-        expect(statement, findsOneWidget);
-
-        await tester.tap(find.byTooltip(ops.nextMonth));
-        await settle(tester);
-        expect(bar, findsOneWidget);
-        expect(statement, findsNothing);
-
-        await tester.tap(find.byTooltip(ops.previousMonth));
-        var seen = false;
-        for (var frame = 0; frame < 30; frame++) {
-          await tester.pump(const Duration(milliseconds: 20));
-          if (statement.evaluate().isNotEmpty) {
-            seen = true;
-            expect(bar, findsNothing, reason: 'frame $frame');
-          }
-        }
-        expect(seen, isTrue);
-      },
-    );
-
-    testWidgets(
-      'all four KPI tiles act uniformly as filters and swap colours when selected',
+      'Hero In hand, 2x2 live cluster, and Paid to PO strip act as filters, announce breakdown semantics, and filter by Cash/UPI/Bank/Chq',
       (tester) async {
         final container = await pumpHub(tester);
 
-        // To collect keeps a calm primaryContainer tile even when overdue rows exist,
-        // and its overdue badge retains red overdue styling even while To collect is selected.
-        final toCollectTile = find.ancestor(
-          of: find.text(ops.kpis.toCollect),
+        // Hero In hand tile uses inHand palette and swaps toolbar to 4 payment modes.
+        final inHandTile = find.ancestor(
+          of: find.text(ops.kpis.inHand),
           matching: find.byType(AppGroupTile),
         );
-        final scheme = Theme.of(tester.element(toCollectTile)).colorScheme;
-        final overduePalette = AppFinancialColors.of(
-          tester.element(toCollectTile),
-        ).overdue;
+        final inHandPalette = AppFinancialColors.of(
+          tester.element(inHandTile),
+        ).inHand;
         expect(
-          tester.widget<AppGroupTile>(toCollectTile).color,
-          scheme.primaryContainer,
+          tester.widget<AppGroupTile>(inHandTile).color,
+          inHandPalette.container,
         );
+        expect(tester.widget<AppGroupTile>(inHandTile).selected, isFalse);
 
-        final kpis = container.read(monthlyOperationsKpiProvider);
-        final badgeText = ops.kpis.overdueBadge(n: kpis.overdueCount);
-        final badgeMaterialFinder = find.ancestor(
-          of: find.text(badgeText),
-          matching: find.byType(Material),
-        );
-        expect(
-          tester.widget<Material>(badgeMaterialFinder.first).color,
-          overduePalette.accent,
-        );
+        // TalkBack semantics on Hero In hand include the Cash/UPI/Bank/Cheque breakdown.
+        final heroSemantics = tester.getSemantics(inHandTile);
+        expect(heroSemantics.label, contains(ops.kpis.inHand));
+        expect(heroSemantics.label, contains('Cash'));
 
-        await tester.tap(find.text(ops.kpis.toCollect));
-        await settle(tester);
-        expect(
-          container.read(rDHubFiltersProvider).status,
-          RDMonthlyFilter.toCollect,
-        );
-        expect(
-          tester.widget<Material>(badgeMaterialFinder.first).color,
-          overduePalette.container,
-        );
-        expect(
-          tester.widget<Text>(find.text(badgeText)).style?.color,
-          overduePalette.onContainer,
-        );
-
-        // Receivable tile swaps colours and filters to receivable.
-        final recLabel = ops.kpis.receivable;
-        final recTile = find.ancestor(
-          of: find.text(recLabel),
-          matching: find.byType(AppGroupTile),
-        );
-        Color? recFill() => tester.widget<AppGroupTile>(recTile).color;
-        final palette = AppFinancialColors.of(
-          tester.element(recTile),
-        ).receivable;
-
-        expect(recFill(), palette.container);
-        await tester.tap(find.text(recLabel));
-        await settle(tester);
-        expect(
-          container.read(rDHubFiltersProvider).status,
-          RDMonthlyFilter.receivable,
-        );
-        expect(recFill(), palette.onContainer);
-
-        await tester.tap(find.text(recLabel));
-        await settle(tester);
-        expect(
-          container.read(rDHubFiltersProvider).status,
-          RDMonthlyFilter.all,
-        );
-        expect(recFill(), palette.container);
-
-        // In hand filters to readyForPo; Paid to PO filters to settled.
-        final paidToPoTile = find.descendant(
-          of: find.byType(RDHubHeader),
-          matching: find.text(ops.kpis.paidToPo),
-        );
         await tester.tap(find.text(ops.kpis.inHand));
         await settle(tester);
         expect(
           container.read(rDHubFiltersProvider).status,
-          RDMonthlyFilter.readyForPo,
+          RDMonthlyFilter.inHand,
         );
+        expect(tester.widget<AppGroupTile>(inHandTile).selected, isTrue);
+        expect(find.byType(AppButtonGroup<RDPaymentMode?>), findsOneWidget);
+        expect(find.byType(AppButtonGroup<RDDueWindowFilter>), findsNothing);
 
-        await tester.tap(paidToPoTile);
-        await settle(tester);
-        expect(
-          container.read(rDHubFiltersProvider).status,
-          RDMonthlyFilter.settled,
-        );
+        // Tapping individual Cash / UPI / Bank / Chq segments updates inHandMode cleanly.
+        final kpis = container.read(monthlyOperationsKpiProvider);
+        for (final entry in <(String, RDPaymentMode)>[
+          (
+            ops.toolbar.bucketCash(
+              count: kpis.inHandCountFor(RDPaymentMode.cash),
+            ),
+            RDPaymentMode.cash,
+          ),
+          (
+            ops.toolbar.bucketUpi(
+              count: kpis.inHandCountFor(RDPaymentMode.upi),
+            ),
+            RDPaymentMode.upi,
+          ),
+          (
+            ops.toolbar.bucketBank(
+              count: kpis.inHandCountFor(RDPaymentMode.bankTransfer),
+            ),
+            RDPaymentMode.bankTransfer,
+          ),
+          (
+            ops.toolbar.bucketCheque(
+              count: kpis.inHandCountFor(RDPaymentMode.cheque),
+            ),
+            RDPaymentMode.cheque,
+          ),
+        ]) {
+          await tester.tap(find.text(entry.$1));
+          await settle(tester);
+          expect(container.read(rDHubFiltersProvider).inHandMode, entry.$2);
+        }
 
-        await tester.tap(paidToPoTile);
+        // Tapping In hand again resets to all and restores the due-window toolbar.
+        await tester.tap(find.text(ops.kpis.inHand));
         await settle(tester);
         expect(
           container.read(rDHubFiltersProvider).status,
           RDMonthlyFilter.all,
         );
+        expect(container.read(rDHubFiltersProvider).inHandMode, isNull);
+        expect(find.byType(AppButtonGroup<RDDueWindowFilter>), findsOneWidget);
+
+        // 2x2 cluster tiles: Due, Overdue, Receivable, Settled, and Paid to PO.
+        for (final entry in <(String, RDMonthlyFilter)>[
+          (ops.kpis.due, RDMonthlyFilter.due),
+          (ops.kpis.overdue, RDMonthlyFilter.overdue),
+          (ops.kpis.receivable, RDMonthlyFilter.receivable),
+          (ops.kpis.settled, RDMonthlyFilter.settled),
+          (ops.kpis.paidToPo, RDMonthlyFilter.paidToPo),
+        ]) {
+          final labelFinder = find.descendant(
+            of: find.byType(RDHubHeader),
+            matching: find.text(entry.$1),
+          );
+          await tester.tap(labelFinder);
+          await settle(tester);
+          expect(container.read(rDHubFiltersProvider).status, entry.$2);
+          await tester.tap(labelFinder);
+          await settle(tester);
+          expect(
+            container.read(rDHubFiltersProvider).status,
+            RDMonthlyFilter.all,
+          );
+        }
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'the month switcher steps, offers Current month away from it, and opens the picker',
+      'inline Paid to PO month stepper updates only Paid to PO and tapping month resets to current month',
       (tester) async {
         final container = await pumpHub(tester);
         DateTime month() => container.read(rDHubMonthProvider);
+        final beforeKpis = container.read(monthlyOperationsKpiProvider);
 
         expect(month(), DateTime(2026, 10));
-        expect(find.text(ops.currentMonth), findsNothing);
 
         await tester.tap(find.byTooltip(ops.nextMonth));
         await settle(tester);
         expect(month(), DateTime(2026, 11));
-        expect(find.text(ops.currentMonth), findsOneWidget);
 
-        await tester.tap(find.text(ops.currentMonth));
+        final afterNext = container.read(monthlyOperationsKpiProvider);
+        expect(afterNext.inHandAmount, beforeKpis.inHandAmount);
+        expect(afterNext.overdueAmount, beforeKpis.overdueAmount);
+        expect(afterNext.settledCount, beforeKpis.settledCount);
+
+        // Tapping the month label away from current month resets back to Oct 2026.
+        await tester.tap(find.byTooltip(ops.currentMonth));
         await settle(tester);
         expect(month(), DateTime(2026, 10));
-        expect(find.text(ops.currentMonth), findsNothing);
-
-        await tester.tap(find.byTooltip(ops.previousMonth));
-        await settle(tester);
-        expect(month(), DateTime(2026, 9));
-
-        await tester.tap(find.byTooltip(ops.toolbar.pickMonth));
-        await settle(tester);
-        expect(find.byType(DatePickerDialog), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -492,53 +457,51 @@ void main() {
       }
     });
 
-    testWidgets('the four header tiles take under 150dp of a 360dp phone', (
-      tester,
-    ) async {
-      await pumpHub(tester);
+    testWidgets(
+      'Hero In hand sits above 2x2 live cluster at 360dp and side-by-side at 840dp',
+      (tester) async {
+        await pumpHub(tester, width: 360, height: 1200);
 
-      final tiles = [
-        for (final label in [
-          ops.kpis.toCollect,
-          ops.kpis.inHand,
-          ops.kpis.paidToPo,
-          ops.kpis.receivable,
-        ])
-          tester.getRect(
-            find.ancestor(
-              of: find.text(label),
-              matching: find.byType(AppGroupTile),
+        Rect tileRect(String label) => tester.getRect(
+          find.ancestor(
+            of: find.descendant(
+              of: find.byType(RDHubHeader),
+              matching: find.text(label),
             ),
+            matching: find.byType(AppGroupTile),
           ),
-      ];
-      final top = tiles.map((r) => r.top).reduce((a, b) => a < b ? a : b);
-      final bottom = tiles.map((r) => r.bottom).reduce((a, b) => a > b ? a : b);
-      expect(bottom - top, lessThan(150));
-      expect(tiles[0].top, tiles[1].top);
-      expect(tiles[2].top, greaterThan(tiles[0].bottom));
-    });
+        );
+
+        final hero = tileRect(ops.kpis.inHand);
+        final due = tileRect(ops.kpis.due);
+        final overdue = tileRect(ops.kpis.overdue);
+        final receivable = tileRect(ops.kpis.receivable);
+        final settled = tileRect(ops.kpis.settled);
+        final paidToPo = tileRect(ops.kpis.paidToPo);
+
+        // Phone (360dp): Hero sits above 2x2 cluster, which sits above Paid to PO strip.
+        expect(due.top, greaterThan(hero.bottom));
+        expect(due.top, overdue.top);
+        expect(receivable.top, greaterThan(due.bottom));
+        expect(receivable.top, settled.top);
+        expect(paidToPo.top, greaterThan(settled.bottom));
+
+        // Expanded (840dp): Hero sits side-by-side to the left of the 2x2 cluster.
+        tester.view.physicalSize =
+            const Size(AppDimensions.breakpointExpanded, 1200) * 2.0;
+        await settle(tester);
+        final heroWide = tileRect(ops.kpis.inHand);
+        final dueWide = tileRect(ops.kpis.due);
+        final settledWide = tileRect(ops.kpis.settled);
+        expect(dueWide.left, greaterThan(heroWide.right));
+        expect(heroWide.top, dueWide.top);
+        expect(heroWide.bottom, closeTo(settledWide.bottom, 1.0));
+      },
+    );
   });
 
   group('Monthly Hub spacing', () {
     const roomy = 700.0;
-
-    Rect tilesRect(WidgetTester tester) {
-      final tiles = [
-        for (final label in [
-          ops.kpis.toCollect,
-          ops.kpis.inHand,
-          ops.kpis.paidToPo,
-          ops.kpis.receivable,
-        ])
-          tester.getRect(
-            find.ancestor(
-              of: find.text(label),
-              matching: find.byType(AppGroupTile),
-            ),
-          ),
-      ];
-      return tiles.reduce((a, b) => a.expandToInclude(b));
-    }
 
     testWidgets(
       'the 2-step track aligns cleanly across rows with Collect, Deposit, and Settled',
@@ -559,50 +522,15 @@ void main() {
       },
     );
 
-    testWidgets('the blocks above the rows are 12dp apart', (tester) async {
-      await pumpHub(tester, today: DateTime(2026, 6, 20));
-
-      final switcher = tester.getRect(find.byType(RDMonthSwitcher));
-      final tiles = tilesRect(tester);
-      final search = tester.getRect(find.byType(SearchBar));
-      final dueWindow = tester.getRect(
-        find.byType(AppButtonGroup<RDDueWindowFilter>),
-      );
-      const touchPadding =
-          (kMinInteractiveDimension - AppDimensions.buttonHeightSm) / 2;
-
-      final progress = tester.getRect(find.byKey(const ValueKey('settled')));
-      expect(progress.top - switcher.bottom, AppDimensions.paddingMd);
-      expect(tiles.top - progress.bottom, AppDimensions.paddingMd);
-      expect(search.top - tiles.bottom, AppDimensions.paddingMd);
-      expect(
-        dueWindow.top + touchPadding - search.bottom,
-        AppDimensions.paddingMd,
-      );
-    });
-
-    testWidgets(
-      'with no progress block the tiles are 12dp under the switcher',
-      (tester) async {
-        await pumpHub(tester, today: DateTime(2026, 6, 20));
-        await tester.tap(find.byTooltip(ops.previousMonth));
-        await settle(tester);
-        expect(find.byType(RDHubMonthProgress), findsOneWidget);
-        expect(tester.getSize(find.byType(RDHubMonthProgress)).height, 0);
-
-        final switcher = tester.getRect(find.byType(RDMonthSwitcher));
-        expect(
-          tilesRect(tester).top - switcher.bottom,
-          AppDimensions.paddingMd,
-        );
-      },
-    );
-
     testWidgets('a tile\'s text starts on the edge a row\'s avatar starts on', (
       tester,
     ) async {
       await pumpHub(tester, height: 1600);
-      for (final label in [ops.kpis.toCollect, ops.kpis.paidToPo]) {
+      for (final label in [
+        ops.kpis.inHand,
+        ops.kpis.due,
+        ops.kpis.receivable,
+      ]) {
         expect(
           tester
               .getRect(
@@ -938,9 +866,20 @@ void main() {
                 container.read(rDHubMonthProvider.notifier).previousMonth();
                 container
                     .read(rDHubFiltersProvider.notifier)
-                    .setStatus(RDMonthlyFilter.settled);
+                    .setStatus(RDMonthlyFilter.paidToPo);
               },
-              expects: find.text(ops.currentMonth),
+              expects: find.text(ops.kpis.paidToPo),
+              hasRows: true,
+            ),
+            (
+              name: 'In hand filter swaps toolbar to Cash / UPI / Bank / Chq',
+              today: null,
+              arrange: (tester, container) async {
+                container
+                    .read(rDHubFiltersProvider.notifier)
+                    .setStatus(RDMonthlyFilter.inHand);
+              },
+              expects: find.byType(AppButtonGroup<RDPaymentMode?>),
               hasRows: true,
             ),
             (
@@ -949,7 +888,7 @@ void main() {
               arrange: (tester, container) async {
                 final filters = container.read(rDHubFiltersProvider.notifier);
                 filters.setSort(RDHubSortField.overdueFirst, SortDirection.asc);
-                filters.setStatus(RDMonthlyFilter.toCollect);
+                filters.setStatus(RDMonthlyFilter.overdue);
               },
               expects: find.byType(RDOperationActionButton),
               hasRows: true,

@@ -3,6 +3,7 @@ import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
@@ -162,8 +163,23 @@ final class RDLedgerProjector {
     var creditP = 0;
     var cashInHandCash = 0;
     var cashInHandDigital = 0;
+    var cashInHandBank = 0;
+    var cashInHandCheque = 0;
     var pointer = baselineCount + 1;
     final allocations = <String, List<RDAllocationSlice>>{};
+
+    void addInHand(RDPaymentMode mode, int amount) {
+      switch (mode) {
+        case RDPaymentMode.cash:
+          cashInHandCash += amount;
+        case RDPaymentMode.upi:
+          cashInHandDigital += amount;
+        case RDPaymentMode.bankTransfer:
+          cashInHandBank += amount;
+        case RDPaymentMode.cheque:
+          cashInHandCheque += amount;
+      }
+    }
 
     int effectiveCustomerFeeAt(int no, DateTime day) {
       final d = depositedOn[no];
@@ -212,11 +228,7 @@ final class RDLedgerProjector {
           ),
         );
         if (depositedOn[pointer] == null) {
-          if (tx.paymentMode.isCash) {
-            cashInHandCash += applied;
-          } else {
-            cashInHandDigital += applied;
-          }
+          addInHand(tx.paymentMode, applied);
         }
         if (paidP[pointer] >= due) {
           settledAt[pointer] = true;
@@ -227,11 +239,7 @@ final class RDLedgerProjector {
 
       if (pool > 0) {
         creditP += pool;
-        if (tx.paymentMode.isCash) {
-          cashInHandCash += pool;
-        } else {
-          cashInHandDigital += pool;
-        }
+        addInHand(tx.paymentMode, pool);
         slices.add(
           RDAllocationSlice(
             installmentNo: 0,
@@ -355,6 +363,8 @@ final class RDLedgerProjector {
       receivable: Money.toRupees(receivableP),
       cashInHandCash: Money.toRupees(cashInHandCash),
       cashInHandDigital: Money.toRupees(cashInHandDigital),
+      cashInHandBank: Money.toRupees(cashInHandBank),
+      cashInHandCheque: Money.toRupees(cashInHandCheque),
       absorbedTotal: Money.toRupees(absorbedTotal),
       delayCostTotal: Money.toRupees(delayCost),
       arrearsCount: arrears,

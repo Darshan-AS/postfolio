@@ -2255,4 +2255,58 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 28 SQL CONTRACT ASSERTIONS PASSED =='
+\echo '== CASE 29: cash_in_hand_bank & cash_in_hand_cheque persist via apply_rd_ledger_change and default to 0 when omitted'
+BEGIN;
+SELECT set_config('test.target_rd', :'rd_id', true) \gset junk
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_rd_id UUID := current_setting('test.target_rd')::uuid;
+  v_bank NUMERIC;
+  v_cheque NUMERIC;
+BEGIN
+  PERFORM public.apply_rd_ledger_change(
+    p_summaries := jsonb_build_array(
+      jsonb_build_object(
+        'rd_id', v_rd_id,
+        'facts_version', 1,
+        'projected_on', '2026-12-14',
+        'paid_through_no', 1,
+        'deposited_through_no', 0,
+        'cash_in_hand_cash', 0,
+        'cash_in_hand_digital', 0,
+        'cash_in_hand_bank', 1500,
+        'cash_in_hand_cheque', 2500
+      )
+    )
+  );
+  SELECT cash_in_hand_bank, cash_in_hand_cheque INTO v_bank, v_cheque
+  FROM public.rd_ledger_summary
+  WHERE rd_id = v_rd_id;
+  ASSERT v_bank = 1500 AND v_cheque = 2500,
+    format('CASE 29a FAILED: expected bank=1500, cheque=2500, got bank=%s, cheque=%s', v_bank, v_cheque);
+
+  -- Omitting cash_in_hand_bank & cash_in_hand_cheque defaults cleanly to 0 for older clients.
+  PERFORM public.apply_rd_ledger_change(
+    p_summaries := jsonb_build_array(
+      jsonb_build_object(
+        'rd_id', v_rd_id,
+        'facts_version', 2,
+        'projected_on', '2026-12-14',
+        'paid_through_no', 1,
+        'deposited_through_no', 0,
+        'cash_in_hand_cash', 1000,
+        'cash_in_hand_digital', 500
+      )
+    )
+  );
+  SELECT cash_in_hand_bank, cash_in_hand_cheque INTO v_bank, v_cheque
+  FROM public.rd_ledger_summary
+  WHERE rd_id = v_rd_id;
+  ASSERT v_bank = 0 AND v_cheque = 0,
+    format('CASE 29b FAILED: expected default bank=0, cheque=0, got bank=%s, cheque=%s', v_bank, v_cheque);
+END $$;
+ROLLBACK;
+
+\echo '== ALL 29 SQL CONTRACT ASSERTIONS PASSED =='

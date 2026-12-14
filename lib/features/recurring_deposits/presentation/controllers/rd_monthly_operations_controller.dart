@@ -5,8 +5,10 @@ import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
+import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
@@ -30,14 +32,22 @@ enum RDViewMode {
   };
 }
 
-enum RDMonthlyFilter { all, toCollect, readyForPo, settled, receivable }
+enum RDMonthlyFilter {
+  all,
+  inHand,
+  due,
+  overdue,
+  receivable,
+  settled,
+  paidToPo,
+}
 
 enum RDDueWindowFilter { all, firstHalf, secondHalf }
 
 enum RDHubSortField { serialNo, overdueFirst, customerName }
 
 // =============================================================================================
-// State — three small notifiers so a keystroke in search never rebuilds the month's rows.
+// State — three small notifiers so a keystroke in search never rebuilds the Hub's rows.
 // =============================================================================================
 
 @riverpod
@@ -48,7 +58,7 @@ class RDViewModeController extends _$RDViewModeController {
   void setMode(RDViewMode mode) => state = mode;
 }
 
-/// Which calendar month the hub is looking at (always the 1st of the month).
+/// Which calendar month the inline `Paid to PO` counter is inspecting (always the 1st of the month).
 @Riverpod(keepAlive: true)
 class RDHubMonth extends _$RDHubMonth {
   @override
@@ -70,6 +80,7 @@ class RDHubMonth extends _$RDHubMonth {
 sealed class RDHubFiltersState with _$RDHubFiltersState {
   const factory RDHubFiltersState({
     @Default(RDMonthlyFilter.all) RDMonthlyFilter status,
+    RDPaymentMode? inHandMode,
     @Default(RDDueWindowFilter.all) RDDueWindowFilter dueWindow,
     @Default(RDHubSortField.serialNo) RDHubSortField sortField,
     @Default(SortDirection.asc) SortDirection sortDirection,
@@ -80,6 +91,7 @@ sealed class RDHubFiltersState with _$RDHubFiltersState {
 
   bool get hasActiveFilters =>
       status != RDMonthlyFilter.all ||
+      inHandMode != null ||
       dueWindow != RDDueWindowFilter.all ||
       searchQuery.isNotEmpty;
 }
@@ -92,8 +104,13 @@ class RDHubFilters extends _$RDHubFilters {
     return const RDHubFiltersState();
   }
 
-  void setStatus(RDMonthlyFilter filter) =>
-      state = state.copyWith(status: filter);
+  void setStatus(RDMonthlyFilter filter) => state = state.copyWith(
+    status: filter,
+    inHandMode: filter == RDMonthlyFilter.inHand ? state.inHandMode : null,
+  );
+
+  void setInHandMode(RDPaymentMode? mode) =>
+      state = state.copyWith(inHandMode: mode);
 
   /// Tapping the active window again clears it.
   void toggleDueWindow(RDDueWindowFilter filter) => state = state.copyWith(
@@ -116,7 +133,7 @@ class RDHubFilters extends _$RDHubFilters {
     sortDirection: state.sortDirection,
   );
 
-  /// Atomically applies a filter/sort preset (clearing search and due window) for Dashboard jumps.
+  /// Atomically applies a filter/sort preset (clearing search, bucket, and due window) for Dashboard jumps.
   void applyPreset({
     RDMonthlyFilter status = RDMonthlyFilter.all,
     RDHubSortField sortField = RDHubSortField.serialNo,
@@ -132,13 +149,16 @@ class RDHubFilters extends _$RDHubFilters {
 // Derived data
 // =============================================================================================
 
-/// Operation rows for the selected month, built from per-RD summaries (one row per RD) —
-/// no schedule hydration, no fact streams, no network.
+/// Live operation rows for the Hub (anchored to today's calendar month), built from per-RD
+/// summaries (one row per RD) — no schedule hydration, no fact streams, no network.
+///
+/// Also includes non-closed accounts that had a PO deposit in [rDHubMonthProvider] so the
+/// `Paid to PO` filter keeps exact 1-to-1 parity across past/current months without polluting
+/// the live desk.
 @riverpod
 Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
   Ref ref,
 ) async {
-  final month = ref.watch(rDHubMonthProvider);
   final now = ref.watch(currentDateProvider);
   final depositsFuture = ref.watch(recurringDepositsControllerProvider.future);
   final summariesFuture = ref.watch(rdLedgerSummariesProvider.future);
@@ -161,71 +181,23 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
     customerNames = const {};
   }
 
-  final scope = RDHubMonthScope.from(month: month, now: now);
   final items = <RDMonthlyOperationItem>[];
-
   for (var deposit in deposits) {
-    if (deposit.isClosed) continue;
     final liveName = customerNames[deposit.customerId];
     if (liveName != null && liveName != deposit.customerName) {
       deposit = deposit.copyWith(customerName: liveName);
     }
-    final rawNo = RDScheduleFactory.installmentNoFor(deposit.startDate, month);
-    if (rawNo < 1) continue;
-
     final summary =
         summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
-    final int no;
-    if (!deposit.isCollectingMonthly) {
-      // Discontinued and `withoutDeposits`-extended RDs stop regular monthly collection,
-      // but remain visible on the current Hub view while the agent still holds cash in
-      // hand or an unrecovered from-pocket receivable, anchored to the relevant month.
-      if (!scope.isCurrent ||
-          deposit.totalMonths < 1 ||
-          !summary.hasAgentFloat) {
-        continue;
-      }
-      final anchor = summary.readyForPoCount > 0
-          ? summary.paidThroughNo
-          : (summary.depositedThroughNo > deposit.initialPaidInstallments
-                ? summary.depositedThroughNo
-                : deposit.initialPaidInstallments + 1);
-      no = anchor.clamp(1, deposit.totalMonths);
-    } else if (rawNo > deposit.totalMonths) {
-      // Past the final scheduled month: keep active accounts visible on the current
-      // Hub view only while they still carry unresolved arrears, cash in hand, or
-      // unrecovered receivables, anchored to their final installment.
-      if (!scope.isCurrent ||
-          deposit.totalMonths < 1 ||
-          !summary.hasUnresolvedObligations(deposit)) {
-        continue;
-      }
-      no = deposit.totalMonths;
-    } else {
-      no = rawNo;
-    }
-    final installment = summary.installmentFor(deposit, no, now);
-    final allPriors = summary.priorOpenInstallments(deposit, no, now);
-    // On future-month planning views, suppress un-matured current/upcoming months so healthy
-    // accounts stay calm, while keeping genuinely past-due arrears (`dueDate < now`) visible.
-    final priors = scope.isFuture
-        ? [
-            for (final p in allPriors)
-              if (p.dueDate.isBefore(now)) p,
-          ]
-        : allPriors;
-
-    items.add(
-      RDMonthlyOperationItem(
-        deposit: deposit,
-        installment: installment,
-        summary: summary,
-        priorOpen: priors,
-        hasSummary:
-            summaries.containsKey(deposit.id) &&
-            !(summaries[deposit.id]?.isStale ?? false),
-      ),
+    final item = RDMonthlyOperationItem.buildLive(
+      deposit: deposit,
+      summary: summary,
+      now: now,
+      hasSummary:
+          summaries.containsKey(deposit.id) &&
+          !(summaries[deposit.id]?.isStale ?? false),
     );
+    if (item != null) items.add(item);
   }
   return UnmodifiableListView(items);
 }
@@ -240,111 +212,199 @@ Future<List<String>> rdIdsMissingSummary(Ref ref) async {
   ];
 }
 
+typedef RDInHandModeTotal = ({double amount, int count});
+
 @freezed
 sealed class RDMonthlyKpiSummary with _$RDMonthlyKpiSummary {
   const factory RDMonthlyKpiSummary({
-    @Default(0.0) double toCollectAmount,
-    @Default(0) int toCollectCount,
-    @Default(0.0) double readyForPoAmount,
-    @Default(0) int readyForPoCount,
-    @Default(0.0) double settledAmount,
-    @Default(0) int settledCount,
-    @Default(0.0) double receivableAmount,
-    @Default(0) int receivableCount,
+    // Live In hand (✓ | ○) + per-RDPaymentMode breakdown
+    @Default(0.0) double inHandAmount,
+    @Default(0) int inHandCount,
+    @Default(<RDPaymentMode, RDInHandModeTotal>{})
+    Map<RDPaymentMode, RDInHandModeTotal> inHandByMode,
+
+    // Live Due (○ | ○ on-time)
+    @Default(0.0) double dueAmount,
+    @Default(0) int dueCount,
+
+    // Live Overdue (○ | ○ late, grouped by account through current month)
     @Default(0.0) double overdueAmount,
     @Default(0) int overdueCount,
-    @Default(0) int priorArrearsAccountsCount,
-    @Default(0.0) double priorArrearsAmount,
+    @Default(0) int overdueMonths,
+
+    // Live Receivable (○ | ✓ from pocket + opening receivable)
+    @Default(0.0) double receivableAmount,
+    @Default(0) int receivableCount,
+
+    // Live Settled (✓ | ✓ up to date)
+    @Default(0) int settledCount,
+    @Default(0) int totalCollectingCount,
+
+    // Toolbar window counts & total live desk count
     @Default(0) int firstHalfCount,
     @Default(0) int secondHalfCount,
     @Default(0) int totalCount,
   }) = _RDMonthlyKpiSummary;
+
+  const RDMonthlyKpiSummary._();
+
+  double inHandAmountFor(RDPaymentMode mode) => inHandByMode[mode]?.amount ?? 0;
+  int inHandCountFor(RDPaymentMode mode) => inHandByMode[mode]?.count ?? 0;
 }
 
+/// Purely live KPI aggregation for the Monthly Hub (100% invariant to `rDHubMonthProvider`).
 @riverpod
 RDMonthlyKpiSummary monthlyOperationsKpi(Ref ref) {
   final items =
       ref.watch(monthlyOperationItemsProvider).value ??
       const <RDMonthlyOperationItem>[];
   final now = ref.watch(currentDateProvider);
-  final month = ref.watch(rDHubMonthProvider);
-  final scope = RDHubMonthScope.from(month: month, now: now);
 
-  var toCollectAmount = 0.0;
-  var toCollectCount = 0;
-  var readyForPoAmount = 0.0;
-  var readyForPoCount = 0;
-  var settledAmount = 0.0;
-  var settledCount = 0;
-  var receivableAmount = 0.0;
-  var receivableCount = 0;
+  var inHandAmount = 0.0;
+  var inHandCount = 0;
+  final modeAmounts = <RDPaymentMode, double>{
+    for (final mode in RDPaymentMode.values) mode: 0.0,
+  };
+  final modeCounts = <RDPaymentMode, int>{
+    for (final mode in RDPaymentMode.values) mode: 0,
+  };
+  var dueAmount = 0.0;
+  var dueCount = 0;
   var overdueAmount = 0.0;
   var overdueCount = 0;
-  var priorArrearsAccountsCount = 0;
-  var priorArrearsAmount = 0.0;
+  var overdueMonths = 0;
+  var receivableAmount = 0.0;
+  var receivableCount = 0;
+  var settledCount = 0;
+  var totalCollectingCount = 0;
   var firstHalfCount = 0;
   var secondHalfCount = 0;
+  var totalCount = 0;
 
   for (final item in items) {
-    // Counts and totals mirror the 4 KPI filter predicates so tile counts match row counts.
-    if (item.isCustomerPending) {
-      if (item.isFirstHalfDue) {
-        firstHalfCount++;
-      } else {
-        secondHalfCount++;
+    if (!item.isInLiveDesk(now)) continue;
+    totalCount++;
+
+    if (item.isFirstHalfDue) {
+      firstHalfCount++;
+    } else {
+      secondHalfCount++;
+    }
+
+    if (item.isCurrentMonthScheduled(now)) {
+      totalCollectingCount++;
+    }
+
+    if (item.matchesLiveInHand()) {
+      inHandAmount += item.readyForPoAmount;
+      inHandCount++;
+      for (final mode in RDPaymentMode.values) {
+        final modeAmount = item.summary.cashInHandFor(mode);
+        if (Money.toPaise(modeAmount) > 0) {
+          modeAmounts[mode] = modeAmounts[mode]! + modeAmount;
+          modeCounts[mode] = modeCounts[mode]! + 1;
+        }
       }
-      toCollectAmount += item.toCollectAmountFor(scope);
-      toCollectCount++;
     }
-    if (item.matchesInHand(scope)) {
-      readyForPoAmount += item.inHandAmountFor(scope);
-      readyForPoCount++;
+
+    if (item.matchesLiveOverdue(now)) {
+      overdueAmount += item.liveOverdueAmountAt(now);
+      overdueCount++;
+      overdueMonths += item.liveOverdueMonthsAt(now);
+    } else if (item.matchesLiveDue(now)) {
+      dueAmount += item.liveDueAmountAt(now);
+      dueCount++;
     }
-    if (item.isSettled) {
-      settledAmount += item.installment.dueAmount;
-      settledCount++;
-    }
-    if (item.matchesReceivable(scope)) {
-      receivableAmount += item.receivableAmountFor(scope);
+
+    if (item.matchesLiveReceivable) {
+      receivableAmount += item.receivableAmount;
       receivableCount++;
     }
-    if (item.matchesOverdue(now, scope)) {
-      overdueAmount += item.overdueAmountFor(scope);
-      overdueCount++;
-    }
-    if (item.priorOverdueCount > 0) {
-      priorArrearsAccountsCount++;
-      priorArrearsAmount += item.priorOverdueAmount;
+
+    if (item.matchesLiveSettled(now)) {
+      settledCount++;
     }
   }
 
   return RDMonthlyKpiSummary(
-    toCollectAmount: toCollectAmount,
-    toCollectCount: toCollectCount,
-    readyForPoAmount: readyForPoAmount,
-    readyForPoCount: readyForPoCount,
-    settledAmount: settledAmount,
-    settledCount: settledCount,
-    receivableAmount: receivableAmount,
-    receivableCount: receivableCount,
-    overdueAmount: overdueAmount,
+    inHandAmount: Money.round(inHandAmount),
+    inHandCount: inHandCount,
+    inHandByMode: {
+      for (final mode in RDPaymentMode.values)
+        mode: (
+          amount: Money.round(modeAmounts[mode]!),
+          count: modeCounts[mode]!,
+        ),
+    },
+    dueAmount: Money.round(dueAmount),
+    dueCount: dueCount,
+    overdueAmount: Money.round(overdueAmount),
     overdueCount: overdueCount,
-    priorArrearsAccountsCount: priorArrearsAccountsCount,
-    priorArrearsAmount: priorArrearsAmount,
+    overdueMonths: overdueMonths,
+    receivableAmount: Money.round(receivableAmount),
+    receivableCount: receivableCount,
+    settledCount: settledCount,
+    totalCollectingCount: totalCollectingCount,
     firstHalfCount: firstHalfCount,
     secondHalfCount: secondHalfCount,
-    totalCount: items.length,
+    totalCount: totalCount,
+  );
+}
+
+typedef RDPaidToPoMonthSummary = ({
+  double amount,
+  int accountCount,
+  int installmentCount,
+});
+
+/// Actual Post Office counter deposits (`installment + PO fee`) recorded in `rDHubMonthProvider`.
+/// Isolated from `monthlyOperationsKpi` so stepping months only rebuilds the `Paid to PO` strip.
+@riverpod
+RDPaidToPoMonthSummary paidToPoMonthSummary(Ref ref) {
+  final poMonth = ref.watch(rDHubMonthProvider);
+  final deposits =
+      ref.watch(recurringDepositsControllerProvider).value ??
+      const <RecurringDeposit>[];
+  final summaries = ref.watch(rdLedgerSummariesProvider).value ?? const {};
+  final now = ref.watch(currentDateProvider);
+
+  var amount = 0.0;
+  var accountCount = 0;
+  var installmentCount = 0;
+
+  for (final deposit in deposits) {
+    if (deposit.isClosed || deposit.totalMonths < 1) continue;
+    final summary =
+        summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
+    final po = summary.poDepositsInMonth(deposit, poMonth);
+    if (po.installmentCount > 0) {
+      amount += po.amount;
+      accountCount++;
+      installmentCount += po.installmentCount;
+    }
+  }
+
+  return (
+    amount: Money.round(amount),
+    accountCount: accountCount,
+    installmentCount: installmentCount,
   );
 }
 
 @freezed
 sealed class RDAgentFloatSummary with _$RDAgentFloatSummary {
   const factory RDAgentFloatSummary({
-    /// Collected but not yet deposited — physical cash (capped at ₹20k per PO lot).
+    /// Collected but not yet deposited — physical cash.
     @Default(0.0) double cashInHandCash,
 
-    /// Collected but not yet deposited — UPI / bank / cheque.
+    /// Collected but not yet deposited — UPI.
     @Default(0.0) double cashInHandDigital,
+
+    /// Collected but not yet deposited — bank transfer.
+    @Default(0.0) double cashInHandBank,
+
+    /// Collected but not yet deposited — cheque.
+    @Default(0.0) double cashInHandCheque,
     @Default(0) int cashInHandAccounts,
 
     /// Paid from pocket at the PO and not yet recovered from customers.
@@ -358,7 +418,10 @@ sealed class RDAgentFloatSummary with _$RDAgentFloatSummary {
 
   const RDAgentFloatSummary._();
 
-  double get cashInHandTotal => cashInHandCash + cashInHandDigital;
+  double get cashInHandUpi => cashInHandDigital;
+  double get cashInHandTotal => Money.round(
+    cashInHandCash + cashInHandDigital + cashInHandBank + cashInHandCheque,
+  );
   bool get hasFloat => cashInHandAccounts > 0 || receivableAccounts > 0;
 }
 
@@ -373,6 +436,8 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
 
   var cashInHandCash = 0.0;
   var cashInHandDigital = 0.0;
+  var cashInHandBank = 0.0;
+  var cashInHandCheque = 0.0;
   var cashInHandAccounts = 0;
   var receivableAmount = 0.0;
   var receivableAccounts = 0;
@@ -383,12 +448,14 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
     if (deposit.isClosed) continue;
     final summary =
         summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
-    if (summary.cashInHand > 0) {
+    if (Money.toPaise(summary.cashInHand) > 0) {
       cashInHandCash += summary.cashInHandCash;
       cashInHandDigital += summary.cashInHandDigital;
+      cashInHandBank += summary.cashInHandBank;
+      cashInHandCheque += summary.cashInHandCheque;
       cashInHandAccounts++;
     }
-    if (summary.receivable > 0) {
+    if (Money.toPaise(summary.receivable) > 0) {
       receivableAmount += summary.receivable;
       receivableAccounts++;
     }
@@ -402,12 +469,14 @@ RDAgentFloatSummary globalAgentFloat(Ref ref) {
     }
   }
   return RDAgentFloatSummary(
-    cashInHandCash: cashInHandCash,
-    cashInHandDigital: cashInHandDigital,
+    cashInHandCash: Money.round(cashInHandCash),
+    cashInHandDigital: Money.round(cashInHandDigital),
+    cashInHandBank: Money.round(cashInHandBank),
+    cashInHandCheque: Money.round(cashInHandCheque),
     cashInHandAccounts: cashInHandAccounts,
-    receivableAmount: receivableAmount,
+    receivableAmount: Money.round(receivableAmount),
     receivableAccounts: receivableAccounts,
-    absorbedFeesTotal: absorbedFeesTotal,
+    absorbedFeesTotal: Money.round(absorbedFeesTotal),
     arrearsAccounts: arrearsAccounts,
   );
 }
@@ -418,19 +487,71 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> filteredMonthlyOperations(
 ) async {
   final filters = ref.watch(rDHubFiltersProvider);
   final now = ref.watch(currentDateProvider);
-  final month = ref.watch(rDHubMonthProvider);
-  final scope = RDHubMonthScope.from(month: month, now: now);
-  final items = await ref.watch(monthlyOperationItemsProvider.future);
 
-  Iterable<RDMonthlyOperationItem> filtered = items.where((item) {
+  final Iterable<RDMonthlyOperationItem> sourceItems;
+  if (filters.status == RDMonthlyFilter.paidToPo) {
+    final poMonth = ref.watch(rDHubMonthProvider);
+    final depositsFuture = ref.watch(
+      recurringDepositsControllerProvider.future,
+    );
+    final summariesFuture = ref.watch(rdLedgerSummariesProvider.future);
+    final liveCustomers = ref.watch(customersControllerProvider).value;
+    final deposits = await depositsFuture;
+    final summaries = await summariesFuture;
+    if (!ref.mounted) return UnmodifiableListView(const []);
+    final Map<String, String> customerNames;
+    if (liveCustomers != null) {
+      customerNames = {for (final c in liveCustomers) c.id: c.name};
+    } else if (deposits.any((d) => d.customerName == null)) {
+      final customers = await ref.watch(customersControllerProvider.future);
+      if (!ref.mounted) return UnmodifiableListView(const []);
+      customerNames = {for (final c in customers) c.id: c.name};
+    } else {
+      customerNames = const {};
+    }
+    final matched = <RDMonthlyOperationItem>[];
+    for (var deposit in deposits) {
+      final liveName = customerNames[deposit.customerId];
+      if (liveName != null && liveName != deposit.customerName) {
+        deposit = deposit.copyWith(customerName: liveName);
+      }
+      final summary =
+          summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
+      final item = RDMonthlyOperationItem.buildLive(
+        deposit: deposit,
+        summary: summary,
+        now: now,
+        hasSummary:
+            summaries.containsKey(deposit.id) &&
+            !(summaries[deposit.id]?.isStale ?? false),
+        includePoMonth: poMonth,
+      );
+      if (item != null && item.matchesPoDepositedInMonth(poMonth)) {
+        matched.add(item);
+      }
+    }
+    sourceItems = matched;
+  } else {
+    sourceItems = await ref.watch(monthlyOperationItemsProvider.future);
+  }
+
+  Iterable<RDMonthlyOperationItem> filtered = sourceItems.where((item) {
     final matchesStatus = switch (filters.status) {
-      RDMonthlyFilter.all => true,
-      RDMonthlyFilter.toCollect => item.isCustomerPending,
-      RDMonthlyFilter.readyForPo => item.matchesInHand(scope),
-      RDMonthlyFilter.settled => item.isSettled,
-      RDMonthlyFilter.receivable => item.matchesReceivable(scope),
+      RDMonthlyFilter.all => item.isInLiveDesk(now),
+      RDMonthlyFilter.inHand =>
+        item.isInLiveDesk(now) &&
+            item.matchesLiveInHand(mode: filters.inHandMode),
+      RDMonthlyFilter.due => item.isInLiveDesk(now) && item.matchesLiveDue(now),
+      RDMonthlyFilter.overdue =>
+        item.isInLiveDesk(now) && item.matchesLiveOverdue(now),
+      RDMonthlyFilter.receivable =>
+        item.isInLiveDesk(now) && item.matchesLiveReceivable,
+      RDMonthlyFilter.settled =>
+        item.isInLiveDesk(now) && item.matchesLiveSettled(now),
+      RDMonthlyFilter.paidToPo => true,
     };
     if (!matchesStatus) return false;
+    if (filters.status == RDMonthlyFilter.inHand) return true;
     return switch (filters.dueWindow) {
       RDDueWindowFilter.all => true,
       RDDueWindowFilter.firstHalf => item.isFirstHalfDue,
@@ -518,7 +639,7 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
     );
   }
 
-  /// Builds summaries for RDs active in [month] (defaults to `rDHubMonthProvider`)
+  /// Builds summaries for RDs active in [month] (defaults to the current month)
   /// that have none yet, or re-projects every visible RD in a single batch read +
   /// bulk upsert (pull-to-refresh).
   ///
@@ -532,7 +653,7 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
   }) async {
     final targetMonth = month != null
         ? month.toMonthStart()
-        : ref.read(rDHubMonthProvider);
+        : ref.read(currentDateProvider).toMonthStart();
     final depositsSub = ref.listen(
       recurringDepositsControllerProvider,
       (_, _) {},

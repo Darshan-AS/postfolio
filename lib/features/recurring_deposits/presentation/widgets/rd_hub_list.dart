@@ -34,8 +34,6 @@ class RDHubList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(currentDateProvider);
-    final month = ref.watch(rDHubMonthProvider);
-    final monthScope = RDHubMonthScope.from(month: month, now: now);
 
     final padding = EdgeInsets.fromLTRB(
       AppDimensions.pageMargin,
@@ -60,7 +58,6 @@ class RDHubList extends ConsumerWidget {
                       key: ValueKey(item.installment.id),
                       item: item,
                       now: now,
-                      monthScope: monthScope,
                       position: AppGroupPosition.at(index, value.length),
                     );
                   },
@@ -124,32 +121,31 @@ class _EmptySliver extends ConsumerWidget {
     final totalCount = ref.watch(
       monthlyOperationsKpiProvider.select((k) => k.totalCount),
     );
-    final toCollectCount = ref.watch(
-      monthlyOperationsKpiProvider.select((k) => k.toCollectCount),
+    final dueCount = ref.watch(
+      monthlyOperationsKpiProvider.select((k) => k.dueCount),
+    );
+    final overdueCount = ref.watch(
+      monthlyOperationsKpiProvider.select((k) => k.overdueCount),
     );
     final monthLabel = DateFormat.yMMM(resolvedDateLocale()).format(month);
 
     final hasFilters = filters.hasActiveFilters;
-    final isCollectFilter = filters.status == RDMonthlyFilter.toCollect;
     final onlyStatusFilter =
         filters.searchQuery.isEmpty &&
         filters.dueWindow == RDDueWindowFilter.all;
-    final allSettled =
+    final isPaidToPoFilter = filters.status == RDMonthlyFilter.paidToPo;
+    final allCaughtUp =
         totalCount > 0 &&
-        toCollectCount == 0 &&
-        isCollectFilter &&
-        onlyStatusFilter;
+        onlyStatusFilter &&
+        ((filters.status == RDMonthlyFilter.due && dueCount == 0) ||
+            (filters.status == RDMonthlyFilter.overdue && overdueCount == 0));
 
-    final (message, icon) = totalCount == 0
-        ? (
-            ops.noInstallmentsIn(month: monthLabel),
-            HugeIcons.strokeRoundedInbox,
-          )
-        : allSettled
-        ? (
-            ops.allSettledFor(month: monthLabel),
-            HugeIcons.strokeRoundedCheckmarkBadge01,
-          )
+    final (message, icon) = isPaidToPoFilter && onlyStatusFilter
+        ? (ops.noPoDepositsIn(month: monthLabel), HugeIcons.strokeRoundedInbox)
+        : totalCount == 0
+        ? (ops.noInstallmentsIn, HugeIcons.strokeRoundedInbox)
+        : allCaughtUp
+        ? (ops.allSettledFor, HugeIcons.strokeRoundedCheckmarkBadge01)
         : (ops.noFilterResults, HugeIcons.strokeRoundedSearchRemove);
 
     return SliverFillRemaining(
@@ -172,14 +168,12 @@ class _EmptySliver extends ConsumerWidget {
 class _RDHubRow extends ConsumerWidget {
   final RDMonthlyOperationItem item;
   final DateTime now;
-  final RDHubMonthScope monthScope;
   final AppGroupPosition position;
 
   const _RDHubRow({
     super.key,
     required this.item,
     required this.now,
-    required this.monthScope,
     required this.position,
   });
 
@@ -280,26 +274,26 @@ class _RDHubRow extends ConsumerWidget {
             serial: serial,
             status: statusLabel,
           )
-        : !item.isCustomerPending && item.matchesInHand(monthScope)
+        : !item.isCustomerPending && item.hasCashInHand
         ? card.semantics(
             name: customerName,
             serial: serial,
             status: statusLabel,
-            amount: item.inHandAmountFor(monthScope).toRupeeFormat(),
+            amount: item.readyForPoAmount.toRupeeFormat(),
           )
-        : item.isOverdue(now) && overdueDays > 0
+        : item.matchesLiveOverdue(now) && overdueDays > 0
         ? card.semanticsOverdue(
             name: customerName,
             serial: serial,
             status: statusLabel,
-            amount: item.toCollectAmountFor(monthScope).toRupeeFormat(),
+            amount: item.liveOverdueAmountAt(now).toRupeeFormat(),
             days: overdueDays.toString(),
           )
         : card.semantics(
             name: customerName,
             serial: serial,
             status: statusLabel,
-            amount: item.toCollectAmountFor(monthScope).toRupeeFormat(),
+            amount: item.totalOutstanding.toRupeeFormat(),
           );
 
     return Semantics(
@@ -309,7 +303,6 @@ class _RDHubRow extends ConsumerWidget {
       child: RDMonthlyOperationCard(
         item: item,
         evaluationDate: now,
-        monthScope: monthScope,
         position: position,
         heroTag: EntityHero.tagFrom(EntityHero.rdHub, item.deposit.id),
         isBusy: isBusy,

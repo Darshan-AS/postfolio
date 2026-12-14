@@ -143,6 +143,45 @@ void main() {
     );
 
     test(
+      'computeCurrentMonthRdProgress includes cheque float and discontinued RD float without inflating totalCount',
+      () {
+        final discRd = RecurringDeposit(
+          id: 'rd-disc-chq',
+          serialNo: '6',
+          customerId: 'c6',
+          schemeType: RecurringSchemeType.recurringDeposit,
+          status: RecurringDepositStatus.discontinued,
+          discontinuedAt: DateTime(2026, 10, 15),
+          installmentAmount: 1500,
+          interestRate: 6.7,
+          termYears: 5,
+          termMonths: 0,
+          startDate: DateTime(2026, 8, 5),
+          initialPaidInstallments: 1,
+        );
+        final discSummary = RDLedgerSummary(
+          rdId: discRd.id,
+          factsVersion: 1,
+          projectedOn: now,
+          paidThroughNo: 2,
+          depositedThroughNo: 1,
+          cashInHandCheque: 1500,
+        );
+
+        final progress = DashboardCalculator.computeCurrentMonthRdProgress(
+          rds: [settledRd, discRd],
+          summaries: {discRd.id: discSummary},
+          now: now,
+        );
+
+        expect(progress.totalCount, 1);
+        expect(progress.settledCount, 1);
+        expect(progress.inHandAmount, 1500.0);
+        expect(progress.overdueCount, 0);
+      },
+    );
+
+    test(
       'computeFySummary computes current vs previous FY totals and YoY % separately for OTD and RD',
       () {
         final otds = [
@@ -256,12 +295,12 @@ void main() {
         container
             .read(rDHubFiltersProvider.notifier)
             .applyPreset(
-              status: RDMonthlyFilter.toCollect,
+              status: RDMonthlyFilter.overdue,
               sortField: RDHubSortField.overdueFirst,
               sortDirection: SortDirection.asc,
             );
         final hubCriteria = container.read(rDHubFiltersProvider);
-        expect(hubCriteria.status, RDMonthlyFilter.toCollect);
+        expect(hubCriteria.status, RDMonthlyFilter.overdue);
         expect(hubCriteria.sortField, RDHubSortField.overdueFirst);
         expect(hubCriteria.dueWindow, RDDueWindowFilter.all);
 

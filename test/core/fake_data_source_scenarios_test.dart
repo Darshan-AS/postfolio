@@ -191,7 +191,8 @@ void main() {
     // 8. Edward Nygma: bankTransfer in hand + maturing soon KVP
     final edwardCust = customer('Edward Nygma');
     final edward = ledger(rd(9, edwardCust.name));
-    expect(edward.summary.cashInHandDigital, 3500);
+    expect(edward.summary.cashInHandBank, 3500);
+    expect(edward.summary.cashInHandDigital, 0);
     expect(edward.summary.cashInHandCash, 0);
     expect(
       otdsOf(edwardCust).single.maturityUrgencyAt(today),

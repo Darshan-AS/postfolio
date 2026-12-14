@@ -1,11 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
-import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -13,28 +14,6 @@ import 'package:postfolio/i18n/strings.g.dart';
 export 'package:postfolio/features/recurring_deposits/domain/rd_step_track.dart';
 
 part 'rd_monthly_operation_item.freezed.dart';
-
-/// Temporal relationship between the Monthly Hub's selected month and today's month.
-enum RDHubMonthScope {
-  past,
-  current,
-  future;
-
-  factory RDHubMonthScope.from({
-    required DateTime month,
-    required DateTime now,
-  }) {
-    final selected = month.toMonthStart();
-    final today = now.toMonthStart();
-    if (selected.isBefore(today)) return RDHubMonthScope.past;
-    if (selected.isAfter(today)) return RDHubMonthScope.future;
-    return RDHubMonthScope.current;
-  }
-
-  bool get isPast => this == RDHubMonthScope.past;
-  bool get isCurrent => this == RDHubMonthScope.current;
-  bool get isFuture => this == RDHubMonthScope.future;
-}
 
 /// Color emphasis for the primary figure shown on a Monthly Hub card.
 enum RDHeadlineMoneyTone { overdue, neutral, settled, muted }
@@ -243,91 +222,179 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
   bool get hasReadyForPo => isReadyForPo || readyForPoCount > 0;
 
   /// Whether this account holds any undeposited customer money (including partial
-  /// payments that have not yet finished settling a full installment for PO).
+  /// payments and advances).
   bool get hasCashInHand =>
       Money.toPaise(summary.cashInHand) > 0 || isReadyForPo;
-
-  /// Undeposited customer money collected on this specific month's installment.
-  double get monthCashInHand =>
-      !installment.isPoDeposited && !installment.isOpeningBaseline
-      ? installment.customerPaidAmount
-      : 0.0;
-
-  /// Whether this specific month's installment holds undeposited customer money.
-  bool get hasMonthCashInHand => Money.toPaise(monthCashInHand) > 0;
 
   bool get hasReceivable =>
       isPaidFromPocket || Money.toPaise(summary.receivable) > 0;
 
-  /// Whether this row belongs in the "In hand" KPI / filter for [scope].
-  /// Current month reflects live account cash in hand (including partials); past and
-  /// future months stay strictly scoped to that month's installment.
-  bool matchesInHand(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => hasCashInHand,
-    RDHubMonthScope.past || RDHubMonthScope.future => hasMonthCashInHand,
-  };
+  /// Prior unpaid months that have NOT been deposited at the PO (excludes from-pocket
+  /// months already counted in [receivableAmount] so Overdue and Receivable never overlap).
+  Iterable<RDInstallment> get priorUndepositedOpen =>
+      priorOpen.where((p) => !p.isPoDeposited);
 
-  /// Amount contributed to the "In hand" KPI for [scope].
-  double inHandAmountFor(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => readyForPoAmount,
-    RDHubMonthScope.past || RDHubMonthScope.future => monthCashInHand,
-  };
+  int get priorUndepositedCount => priorUndepositedOpen.length;
 
-  /// Whether this row belongs in the "Receivable" KPI / filter for [scope].
-  bool matchesReceivable(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => hasReceivable,
-    RDHubMonthScope.past || RDHubMonthScope.future => isPaidFromPocket,
-  };
+  double get priorUndepositedAmount => Money.round(
+    priorUndepositedOpen.fold(0.0, (s, p) => s + p.outstandingAmount),
+  );
 
-  /// Amount contributed to the "Receivable" KPI for [scope].
-  double receivableAmountFor(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => receivableAmount,
-    RDHubMonthScope.past ||
-    RDHubMonthScope.future => installment.outstandingAmount,
-  };
+  /// Whether this row represents an active collecting RD scheduled for [now]'s calendar month.
+  bool isCurrentMonthScheduled(DateTime now) =>
+      deposit.isCollectingMonthly &&
+      installment.installmentDate.year == now.year &&
+      installment.installmentDate.month == now.month;
 
-  /// Amount contributed to the "To collect" KPI for [scope].
-  double toCollectAmountFor(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => totalOutstanding,
-    RDHubMonthScope.past ||
-    RDHubMonthScope.future => installment.outstandingAmount,
-  };
+  /// Whether this account belongs on the live operational desk (excludes settled past-maturity
+  /// or zero-float discontinued accounts that are only present for a historical PO month).
+  bool isInLiveDesk(DateTime now) =>
+      isCurrentMonthScheduled(now) ||
+      summary.hasAgentFloat ||
+      (deposit.isCollectingMonthly &&
+          summary.hasUnresolvedObligations(deposit));
 
-  /// Whether this row counts toward the overdue badge / total for [scope].
-  bool matchesOverdue(DateTime now, RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.future => false,
-    RDHubMonthScope.current => hasOverdueDebt(now),
-    RDHubMonthScope.past => installment.isOverdueAt(now) && isCustomerPending,
-  };
+  /// Builds a live operational row for [deposit] anchored to [now]'s calendar month, or returns
+  /// `null` when [deposit] is closed or has no current/float/unresolved obligation (unless
+  /// [includePoMonth] is supplied and [deposit] had a PO deposit in that month).
+  static RDMonthlyOperationItem? buildLive({
+    required RecurringDeposit deposit,
+    required RDLedgerSummary summary,
+    required DateTime now,
+    bool hasSummary = false,
+    DateTime? includePoMonth,
+  }) {
+    if (deposit.isClosed || deposit.totalMonths < 1) return null;
+    final currentMonth = DateTime(now.year, now.month);
+    final rawNo = RDScheduleFactory.installmentNoFor(
+      deposit.startDate,
+      currentMonth,
+    );
+    final hasPoInMonth =
+        includePoMonth != null &&
+        summary.poDepositsInMonth(deposit, includePoMonth).installmentCount > 0;
 
-  /// Amount contributed to the overdue total for [scope].
-  double overdueAmountFor(RDHubMonthScope scope) => switch (scope) {
-    RDHubMonthScope.current => totalOutstanding,
-    RDHubMonthScope.past ||
-    RDHubMonthScope.future => installment.outstandingAmount,
-  };
+    if (rawNo < 1 && !summary.hasAgentFloat && !hasPoInMonth) return null;
+
+    final int no;
+    if (!deposit.isCollectingMonthly) {
+      if (!summary.hasAgentFloat && !hasPoInMonth) return null;
+      final anchor = summary.readyForPoCount > 0
+          ? summary.paidThroughNo
+          : (summary.depositedThroughNo > deposit.initialPaidInstallments
+                ? summary.depositedThroughNo
+                : deposit.initialPaidInstallments + 1);
+      no = anchor.clamp(1, deposit.totalMonths);
+    } else if (rawNo > deposit.totalMonths) {
+      if (!summary.hasUnresolvedObligations(deposit) && !hasPoInMonth) {
+        return null;
+      }
+      no = deposit.totalMonths;
+    } else if (rawNo < 1) {
+      no = 1;
+    } else {
+      no = rawNo;
+    }
+
+    return RDMonthlyOperationItem(
+      deposit: deposit,
+      installment: summary.installmentFor(deposit, no, now),
+      summary: summary,
+      priorOpen: summary.priorOpenInstallments(deposit, no, now),
+      hasSummary: hasSummary,
+    );
+  }
+
+  /// Live `In hand` (`✓ | ○`): any undeposited customer money, optionally narrowed to [mode].
+  bool matchesLiveInHand({RDPaymentMode? mode}) {
+    if (!hasCashInHand) return false;
+    if (mode == null) return true;
+    return summary.hasInHandMode(mode);
+  }
+
+  /// Live `Receivable` (`○ | ✓`): unrecovered from-pocket PO deposits + opening receivable.
+  bool get matchesLiveReceivable => hasReceivable;
+
+  /// Live `Overdue` (`○ | ○` late): at least one past-due unpaid undeposited installment as of [now]
+  /// (includes missed 1–15th accounts starting on the 16th and matured unpaid accounts; excludes
+  /// discontinued and `withoutDeposits`-extended accounts which stopped monthly collection).
+  bool matchesLiveOverdue(DateTime now) {
+    if (!deposit.isCollectingMonthly) return false;
+    return priorUndepositedCount > 0 ||
+        (installment.isOverdueAt(now) &&
+            isCustomerPending &&
+            !installment.isPoDeposited);
+  }
+
+  /// Past-due undeposited installment count on this account as of [now].
+  int liveOverdueMonthsAt(DateTime now) {
+    if (!matchesLiveOverdue(now)) return 0;
+    return priorUndepositedCount +
+        (installment.isOverdueAt(now) &&
+                isCustomerPending &&
+                !installment.isPoDeposited
+            ? 1
+            : 0);
+  }
+
+  /// Full undeposited unpaid balance through the current month for an overdue account
+  /// (grouped by account so `Overdue` and `Due` have zero account or rupee overlap).
+  double liveOverdueAmountAt(DateTime now) {
+    if (!matchesLiveOverdue(now)) return 0.0;
+    final currentUnpaid =
+        isCustomerPending &&
+            !installment.isPoDeposited &&
+            !installment.isStopped
+        ? installment.outstandingAmount
+        : 0.0;
+    return Money.round(priorUndepositedAmount + currentUnpaid);
+  }
+
+  /// Live `Due` (`○ | ○` on-time): clean active account needing the current month with no overdue.
+  bool matchesLiveDue(DateTime now) =>
+      !matchesLiveOverdue(now) &&
+      isCurrentMonthScheduled(now) &&
+      isCustomerPending &&
+      !installment.isPoDeposited &&
+      !installment.isStopped &&
+      Money.toPaise(installment.outstandingAmount) > 0;
+
+  double liveDueAmountAt(DateTime now) =>
+      matchesLiveDue(now) ? installment.outstandingAmount : 0.0;
+
+  /// Live `Settled` (`✓ | ✓` up to date): current month paid & deposited, with zero overdue,
+  /// zero due, and zero receivable.
+  bool matchesLiveSettled(DateTime now) =>
+      isCurrentMonthScheduled(now) &&
+      isSettled &&
+      !matchesLiveOverdue(now) &&
+      !matchesLiveDue(now) &&
+      !matchesLiveReceivable;
+
+  /// Actual Post Office counter deposits (`installment + PO fee`) recorded during [month].
+  ({double amount, int installmentCount}) poDepositsInMonth(DateTime month) =>
+      summary.poDepositsInMonth(deposit, month);
+
+  bool matchesPoDepositedInMonth(DateTime month) =>
+      poDepositsInMonth(month).installmentCount > 0;
 
   bool get canDepositFromPocket => canDepositToPo && isCustomerPending;
 
   /// Primary headline figure, base installment comparison, and semantic tone for a row.
-  RDHeadlineMoney headlineMoneyAt(
-    DateTime now, {
-    RDHubMonthScope scope = RDHubMonthScope.current,
-  }) {
+  RDHeadlineMoney headlineMoneyAt(DateTime now) {
     final baseAmount = deposit.installmentAmount;
-    final pendingAmount = toCollectAmountFor(scope);
-    if (isCustomerPending && Money.toPaise(pendingAmount) > 0) {
+    if (isCustomerPending && Money.toPaise(totalOutstanding) > 0) {
       return (
-        amount: pendingAmount,
+        amount: totalOutstanding,
         baseAmount: baseAmount,
-        tone: matchesOverdue(now, scope)
+        tone: matchesLiveOverdue(now)
             ? RDHeadlineMoneyTone.overdue
             : RDHeadlineMoneyTone.neutral,
       );
     }
-    if (!isCustomerPending && matchesInHand(scope)) {
+    if (!isCustomerPending && hasCashInHand) {
       return (
-        amount: inHandAmountFor(scope),
+        amount: readyForPoAmount,
         baseAmount: baseAmount,
         tone: RDHeadlineMoneyTone.neutral,
       );
@@ -335,11 +402,11 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
     final paid = installment.customerPaidAmount > 0
         ? installment.customerPaidAmount
         : baseAmount;
-    final isSettled = displayStatus(now) == RDInstallmentDisplayStatus.settled;
+    final settled = displayStatus(now) == RDInstallmentDisplayStatus.settled;
     return (
       amount: paid,
       baseAmount: baseAmount,
-      tone: isSettled ? RDHeadlineMoneyTone.settled : RDHeadlineMoneyTone.muted,
+      tone: settled ? RDHeadlineMoneyTone.settled : RDHeadlineMoneyTone.muted,
     );
   }
 

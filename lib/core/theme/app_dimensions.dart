@@ -88,8 +88,9 @@ class AppDimensions {
   static const double iconMd = 24.0;
   static const double iconLg = 32.0;
   static const double iconXl = 48.0;
-  // Badges
+  // Badges & Bars
   static const double badgeSizeSm = 8.0;
+  static const double progressBarThin = 6.0;
   static const double stepChipMinHeight = 28.0;
 
   // Opacities

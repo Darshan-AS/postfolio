@@ -9,7 +9,6 @@ import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
-import 'package:postfolio/features/recurring_deposits/domain/rd_schedule_factory.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 
 part 'dashboard_models.freezed.dart';
@@ -231,25 +230,21 @@ abstract final class DashboardCalculator {
     var overdueCount = 0;
 
     for (final rd in rds) {
-      if (!rd.isCollectingMonthly) continue;
-      final no = RDScheduleFactory.installmentNoFor(rd.startDate, month);
-      if (no < 1 || no > rd.totalMonths) continue;
-
       final summary = summaries[rd.id] ?? RDLedgerSummary.pristine(rd, now);
-      final installment = summary.installmentFor(rd, no, now);
-      final priors = summary.priorOpenInstallments(rd, no, now);
-      final item = RDMonthlyOperationItem(
+      final item = RDMonthlyOperationItem.buildLive(
         deposit: rd,
-        installment: installment,
         summary: summary,
-        priorOpen: priors,
+        now: now,
         hasSummary: summaries.containsKey(rd.id),
       );
+      if (item == null) continue;
 
-      totalCount++;
-      if (item.isSettled) settledCount++;
-      if (item.hasCashInHand) inHandAmount += item.readyForPoAmount;
-      if (item.hasOverdueDebt(now)) overdueCount++;
+      if (item.isCurrentMonthScheduled(now)) {
+        totalCount++;
+        if (item.matchesLiveSettled(now)) settledCount++;
+      }
+      if (item.matchesLiveInHand()) inHandAmount += item.readyForPoAmount;
+      if (item.matchesLiveOverdue(now)) overdueCount++;
     }
 
     return DashboardRdProgress(

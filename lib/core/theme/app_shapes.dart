@@ -76,6 +76,33 @@ abstract final class AppShapes {
   static RoundedRectangleBorder group(AppGroupPosition position) =>
       RoundedRectangleBorder(borderRadius: groupRadius(position));
 
+  /// Corner radii for a tile inside an M3E grouped grid (20dp on outer edges, 4dp on inner seams).
+  static BorderRadiusDirectional gridCell({
+    bool topStart = false,
+    bool topEnd = false,
+    bool bottomStart = false,
+    bool bottomEnd = false,
+  }) {
+    const outer = Radius.circular(groupOuter);
+    const inner = Radius.circular(groupInner);
+    return BorderRadiusDirectional.only(
+      topStart: topStart ? outer : inner,
+      topEnd: topEnd ? outer : inner,
+      bottomStart: bottomStart ? outer : inner,
+      bottomEnd: bottomEnd ? outer : inner,
+    );
+  }
+
+  /// Corner radii for one half of a horizontally connected M3E pill pair.
+  static BorderRadiusDirectional horizontalSegment({required bool isStart}) {
+    const outer = Radius.circular(groupOuter);
+    const inner = Radius.circular(groupInner);
+    return BorderRadiusDirectional.horizontal(
+      start: isStart ? outer : inner,
+      end: isStart ? inner : outer,
+    );
+  }
+
   /// Top-rounded shape of bottom sheets.
   static const RoundedRectangleBorder sheet = RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(extraLarge)),

@@ -41,7 +41,6 @@ typedef RDOperationActionSpec = ({
 class RDMonthlyOperationCard extends StatelessWidget {
   final RDMonthlyOperationItem item;
   final DateTime evaluationDate;
-  final RDHubMonthScope monthScope;
   final AppGroupPosition position;
   final Object? heroTag;
   final bool isBusy;
@@ -56,7 +55,6 @@ class RDMonthlyOperationCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.evaluationDate,
-    this.monthScope = RDHubMonthScope.current,
     this.position = AppGroupPosition.single,
     this.heroTag,
     this.isBusy = false,
@@ -199,7 +197,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
     final canAbsorbFee = inst.absorbableFee > 0 && onAbsorbFee != null;
     final canUndoLatest = item.isLatestDeposited && onUndoLatestDeposit != null;
 
-    final money = item.headlineMoneyAt(now, scope: monthScope);
+    final money = item.headlineMoneyAt(now);
     final moneyColor = switch (money.tone) {
       RDHeadlineMoneyTone.overdue => financial.overdue.onContainer,
       RDHeadlineMoneyTone.neutral => scheme.onSurface,
