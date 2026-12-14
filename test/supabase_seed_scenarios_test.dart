@@ -350,7 +350,8 @@ void main() {
         statusOf(installment(d)),
         RDInstallmentDisplayStatus.collectedPendingPo,
       );
-      expect(p.summary.cashInHandDigital, 3500);
+      expect(p.summary.cashInHandBank, 3500);
+      expect(p.summary.cashInHandDigital, 0);
       expect(p.summary.cashInHandCash, 0);
       final kvp = otdsOf(c).single;
       expect(kvp.schemeType, OneTimeSchemeType.kisanVikasPatra);
