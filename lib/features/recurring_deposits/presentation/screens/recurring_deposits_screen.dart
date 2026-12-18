@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
@@ -71,12 +72,14 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     }, [initialView, initialMonth]);
 
     final viewMode = ref.watch(rDViewModeControllerProvider);
+    final sessionKey = ref.watch(activeSessionKeyProvider);
     final depositsState = ref.watch(filteredRecurringDepositsProvider);
     final criteria = ref.watch(recurringListCriteriaProvider);
     final fab = useAppExtendedFabController(resetOn: criteria);
     final scrollController = useTabScrollController(
       2,
       onScrollToTop: fab.expand,
+      resetOn: criteria,
     );
 
     int statusModifications = 0;
@@ -134,6 +137,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                   activeFilterCount,
                   fab,
                   scrollController,
+                  sessionKey,
                 )
               : const RDMonthlyOperationsView(),
         ),
@@ -158,6 +162,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     int activeFilterCount,
     AppExtendedFabController fab,
     ScrollController scrollController,
+    String? sessionKey,
   ) {
     return Column(
       children: [
@@ -272,6 +277,9 @@ class RecurringDepositsScreen extends HookConsumerWidget {
               child: EntityListBody<RecurringDeposit>(
                 state: depositsState,
                 scrollController: scrollController,
+                listKey: PageStorageKey<String>(
+                  'rd_accounts_scroll_$sessionKey',
+                ),
                 emptyMessage: t.recurringDeposits.noDepositsFound,
                 hasActiveFilters:
                     criteria.searchQuery.isNotEmpty || activeFilterCount > 0,

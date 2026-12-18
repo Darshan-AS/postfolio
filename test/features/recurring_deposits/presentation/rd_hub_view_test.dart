@@ -12,6 +12,7 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
+import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
@@ -27,6 +28,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_installment_disp
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
@@ -36,7 +38,8 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_pa
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_status_pill.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:skeletonizer/skeletonizer.dart' show SkeletonizerConfig;
+import 'package:skeletonizer/skeletonizer.dart'
+    show Skeletonizer, SkeletonizerConfig;
 
 /// The Monthly Hub's controls and states: uniform KPI filters, sort sheet,
 /// fixed Serial # order, `#` avatars with hero tags, top-right money column,
@@ -1034,6 +1037,65 @@ void main() {
         ),
       );
       expect(find.textContaining(ops.card.fromPocketCaption), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Monthly Hub preserves scroll position after collecting a payment and resets on sort change',
+    (tester) async {
+      final container = await pumpHub(tester, height: 600);
+
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final controller = scrollView.controller!;
+      expect(controller.position.maxScrollExtent, greaterThan(300));
+
+      // Scroll partway down the Hub list (keeping RDHubHeader in viewport so we
+      // can also assert its Skeletonizer never flashes during the post-write reload).
+      const targetOffset = 150.0;
+      controller.jumpTo(targetOffset);
+      await tester.pump();
+      expect(controller.offset, targetOffset);
+
+      // Perform a real customer payment write (the same path the Collect sheet runs),
+      // driving the summary stream -> monthlyOperationItemsProvider -> filteredMonthlyOperationsProvider.
+      final items = await container.read(
+        filteredMonthlyOperationsProvider.future,
+      );
+      final target = items.firstWhere((i) => i.isCustomerPending);
+      final result = await container
+          .read(rDLedgerControllerProvider.notifier)
+          .recordPayment((
+            rdId: target.deposit.id,
+            transactionId: null,
+            amount: target.deposit.installmentAmount,
+            paidDate: FakeDataSource.defaultReferenceDate,
+            paymentMode: RDPaymentMode.cash,
+          ));
+      expect(result, isA<Success<void, String>>());
+
+      await tester.pump();
+      expect(controller.offset, targetOffset);
+
+      // Header must not flash Skeletonizer during the post-write reload.
+      final headerSkeleton = tester.widget<Skeletonizer>(
+        find.descendant(
+          of: find.byType(RDHubHeader),
+          matching: find.byWidgetPredicate((w) => w is Skeletonizer),
+        ),
+      );
+      expect(headerSkeleton.enabled, isFalse);
+
+      await settle(tester);
+      expect(controller.offset, targetOffset);
+
+      // Intentional filter/sort change resets scroll back to top of the new order.
+      container
+          .read(rDHubFiltersProvider.notifier)
+          .setSort(RDHubSortField.customerName, SortDirection.asc);
+      await settle(tester);
+      expect(controller.offset, 0);
     },
   );
 }

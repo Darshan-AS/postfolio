@@ -31,6 +31,7 @@ class CustomersScreen extends HookConsumerWidget {
     final scrollController = useTabScrollController(
       3,
       onScrollToTop: fab.expand,
+      resetOn: criteria,
     );
 
     return PrimaryScrollController(

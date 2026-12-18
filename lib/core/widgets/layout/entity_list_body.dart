@@ -25,6 +25,7 @@ class EntityListBody<T> extends StatelessWidget {
     this.hasActiveFilters = false,
     this.onClearFilters,
     this.scrollController,
+    this.listKey,
   });
 
   final AsyncValue<List<T>> state;
@@ -47,17 +48,25 @@ class EntityListBody<T> extends StatelessWidget {
   final VoidCallback? onClearFilters;
   final ScrollController? scrollController;
 
+  /// Optional key (e.g. a [PageStorageKey]) forwarded to the inner scrollable list so
+  /// scroll offset survives unmounting across view-mode toggles.
+  final Key? listKey;
+
   static const int _skeletonRows = 5;
 
   @override
   Widget build(BuildContext context) {
     return switch (state) {
       AsyncData(:final value) => _data(value),
+      // Keep the previous list mounted while reloading (e.g. Realtime updates, edits,
+      // or search/filter/sort changes) so scrollController stays attached and never
+      // resets to 0.
+      AsyncLoading(:final value?) => _data(value),
       AsyncError(:final error) => ErrorStateView(
         message: error.toString(),
         onRetry: onRetry,
       ),
-      _ => Skeletonizer(
+      AsyncLoading() => Skeletonizer(
         enabled: true,
         child: AppGroupListView(
           itemCount: _skeletonRows,
@@ -82,6 +91,7 @@ class EntityListBody<T> extends StatelessWidget {
     return AppRefreshIndicator(
       onRefresh: onRefresh,
       child: AppGroupListView(
+        listKey: listKey,
         controller: scrollController,
         itemCount: items.length,
         itemBuilder: (context, index, position) =>

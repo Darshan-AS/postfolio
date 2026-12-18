@@ -1,6 +1,7 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
@@ -41,13 +42,16 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       ref.invalidate(monthlyOperationItemsProvider);
     }
 
-    final scrollController = useTabScrollController(2);
+    final sessionKey = ref.watch(activeSessionKeyProvider);
+    final filters = ref.watch(rDHubFiltersProvider);
+    final scrollController = useTabScrollController(2, resetOn: filters);
 
     return PrimaryScrollController(
       controller: scrollController,
       child: AppRefreshIndicator(
         onRefresh: onRefresh,
         child: CustomScrollView(
+          key: PageStorageKey<String>('rd_monthly_hub_scroll_$sessionKey'),
           controller: scrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: const [
