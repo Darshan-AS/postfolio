@@ -43,8 +43,24 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
     }
 
     final sessionKey = ref.watch(activeSessionKeyProvider);
-    final filters = ref.watch(rDHubFiltersProvider);
-    final scrollController = useTabScrollController(2, resetOn: filters);
+    final scrollController = useTabScrollController(2);
+    final headerKey = useMemoized(GlobalKey.new);
+
+    // Keep the shell out of search/filter rebuilds (zone isolation), and when filters/sort/
+    // search change while scrolled past RDHubHeader, jump to the pinned toolbar rather than
+    // 0 so RDHubHeader never slams back on-screen over the soft keyboard.
+    ref.listen(rDHubFiltersProvider, (previous, next) {
+      if (previous == null || previous == next) return;
+      if (!scrollController.hasClients) return;
+      final headerBox =
+          headerKey.currentContext?.findRenderObject() as RenderBox?;
+      final headerHeight = (headerBox != null && headerBox.hasSize)
+          ? headerBox.size.height
+          : 0.0;
+      if (scrollController.offset > headerHeight) {
+        scrollController.jumpTo(headerHeight);
+      }
+    });
 
     return PrimaryScrollController(
       controller: scrollController,
@@ -54,10 +70,10 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
           key: PageStorageKey<String>('rd_monthly_hub_scroll_$sessionKey'),
           controller: scrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: const [
-            SliverToBoxAdapter(child: RDHubHeader()),
-            PinnedHeaderSliver(child: RDHubToolbar()),
-            RDHubList(),
+          slivers: [
+            SliverToBoxAdapter(child: RDHubHeader(key: headerKey)),
+            const PinnedHeaderSliver(child: RDHubToolbar()),
+            const RDHubList(),
           ],
         ),
       ),
