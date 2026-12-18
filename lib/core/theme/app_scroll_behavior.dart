@@ -16,6 +16,10 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       return child;
     }
 
-    return Scrollbar(controller: details.controller, child: child);
+    return Scrollbar(
+      controller: details.controller,
+      interactive: true,
+      child: child,
+    );
   }
 }

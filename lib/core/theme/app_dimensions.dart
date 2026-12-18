@@ -93,6 +93,11 @@ class AppDimensions {
   static const double progressBarThin = 6.0;
   static const double stepChipMinHeight = 28.0;
 
+  // Scrollbars
+  static const double scrollbarThickness = 6.0;
+  static const double scrollbarThicknessActive = 8.0;
+  static const double scrollbarRadius = 8.0;
+
   // Opacities
   static const double opacityHairline = 0.35;
   static const double opacityDisabled = 0.5;

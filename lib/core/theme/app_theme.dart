@@ -151,6 +151,7 @@ class AppTheme {
       switchTheme: AppWidgetThemes.switchTheme(colorScheme),
       checkboxTheme: AppWidgetThemes.checkboxTheme(colorScheme),
       textSelectionTheme: AppWidgetThemes.textSelectionTheme(colorScheme),
+      scrollbarTheme: AppWidgetThemes.scrollbarTheme(colorScheme),
     );
   }
 
