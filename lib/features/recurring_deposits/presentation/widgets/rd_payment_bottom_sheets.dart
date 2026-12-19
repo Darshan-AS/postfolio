@@ -59,6 +59,10 @@ Future<RDLogPaymentOutcome?> showRDLogPaymentSheet(
   required String rdId,
   double? initialAmount,
   bool showDepositFromPocketShortcut = false,
+  Future<Result<void, String>> Function(
+    Future<Result<void, String>> Function() performUndo,
+  )?
+  onPerformUndo,
 }) => AppAdaptiveSheet.show<RDLogPaymentOutcome>(
   context,
   isScrollable: true,
@@ -67,6 +71,7 @@ Future<RDLogPaymentOutcome?> showRDLogPaymentSheet(
     initialAmount: initialAmount,
     hostContext: context,
     showDepositFromPocketShortcut: showDepositFromPocketShortcut,
+    onPerformUndo: onPerformUndo,
   ),
 );
 
@@ -99,12 +104,17 @@ class _PaymentForm extends HookConsumerWidget {
     this.existing,
     this.initialAmount,
     this.showDepositFromPocketShortcut = false,
+    this.onPerformUndo,
   });
 
   final String rdId;
   final RDTransaction? existing;
   final double? initialAmount;
   final bool showDepositFromPocketShortcut;
+  final Future<Result<void, String>> Function(
+    Future<Result<void, String>> Function() performUndo,
+  )?
+  onPerformUndo;
 
   /// The caller's context — still mounted after this sheet pops, so the toast (and its
   /// Undo) outlive the sheet.
@@ -173,7 +183,9 @@ class _PaymentForm extends HookConsumerWidget {
           onUndo: isEditing
               ? null
               : () async {
-                  final undone = await draft.undo();
+                  final undone = onPerformUndo != null
+                      ? await onPerformUndo!(draft.undo)
+                      : await draft.undo();
                   if (!hostContext.mounted) return;
                   AppFeedback.showResult(
                     hostContext,

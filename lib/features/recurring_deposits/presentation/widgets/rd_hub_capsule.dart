@@ -2,6 +2,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
@@ -183,11 +184,14 @@ class _StepChip extends StatelessWidget {
     final iconSize = MediaQuery.textScalerOf(
       context,
     ).scale(AppDimensions.iconXs);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: AppDimensions.stepChipMinHeight,
       ),
-      child: DecoratedBox(
+      child: AnimatedContainer(
+        duration: disableAnimations ? Duration.zero : AppMotion.effectsDuration,
+        curve: AppMotion.effectsCurve,
         decoration: BoxDecoration(
           color: background,
           borderRadius: borderRadius,
