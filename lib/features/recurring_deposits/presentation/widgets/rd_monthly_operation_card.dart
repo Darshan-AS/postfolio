@@ -36,8 +36,8 @@ typedef RDOperationActionSpec = ({
 /// * Title / subtitle: Customer name, `Inst <installment> · A/c …XXXX · <due date>`.
 /// * Top-right money column: headline amount + base `/mo` sub-label.
 /// * Footer left: uniform-tonal 2-step flipbook track (`Customer | PO`).
-/// * Footer right: filled `Collect` on unpaid rows, tonal `Deposit` on
-///   collected rows, or clean empty edge when paid to PO.
+/// * Footer right: Call icon (when customer phone is present) beside filled
+///   `Collect` on unpaid rows or tonal `Deposit` on collected rows.
 class RDMonthlyOperationCard extends StatelessWidget {
   final RDMonthlyOperationItem item;
   final DateTime evaluationDate;
@@ -47,6 +47,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onCollect;
   final VoidCallback onDeposit;
+  final VoidCallback? onCall;
   final VoidCallback? onDepositFromPocket;
   final VoidCallback? onUndoLatestDeposit;
   final VoidCallback? onAbsorbFee;
@@ -61,6 +62,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
     required this.onTap,
     required this.onCollect,
     required this.onDeposit,
+    this.onCall,
     this.onDepositFromPocket,
     this.onUndoLatestDeposit,
     this.onAbsorbFee,
@@ -220,6 +222,47 @@ class RDMonthlyOperationCard extends StatelessWidget {
         ? null
         : RDOperationActionButton(spec: actionSpec, isBusy: isBusy);
 
+    final callButton = onCall == null
+        ? null
+        : IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+              minWidth: AppDimensions.minTapTarget,
+              minHeight: AppDimensions.minTapTarget,
+              maxWidth: AppDimensions.minTapTarget,
+              maxHeight: AppDimensions.minTapTarget,
+            ),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.zero,
+            ),
+            icon: const AppIcon(
+              HugeIcons.strokeRoundedCall02,
+              size: AppDimensions.iconMd,
+            ),
+            iconSize: AppDimensions.iconMd,
+            tooltip: t.customers.actions.call,
+            color: scheme.primary,
+            onPressed: onCall,
+          );
+
+    final footerActions = switch ((callButton, actionWidget)) {
+      (final call?, final action?) when largeText => Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppDimensions.paddingXs,
+        runSpacing: AppDimensions.paddingXs,
+        children: [call, action],
+      ),
+      (final call?, final action?) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [call, AppSpacings.gapXs, action],
+      ),
+      (final call?, null) => call,
+      (null, final action?) => action,
+      (null, null) => null,
+    };
+
     final trailingMoney = Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -288,11 +331,11 @@ class RDMonthlyOperationCard extends StatelessWidget {
         children: [
           if (largeText) ...[
             Align(alignment: AlignmentDirectional.centerStart, child: capsule),
-            if (actionWidget != null) ...[
+            if (footerActions != null) ...[
               AppSpacings.gapSm,
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: actionWidget,
+                child: footerActions,
               ),
             ],
           ] else
@@ -301,7 +344,7 @@ class RDMonthlyOperationCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: AppDimensions.paddingSm,
               runSpacing: AppDimensions.paddingSm,
-              children: [capsule, ?actionWidget],
+              children: [capsule, ?footerActions],
             ),
           if (caption != null)
             Padding(

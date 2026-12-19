@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
+import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
@@ -301,6 +303,8 @@ class _RDHubRow extends ConsumerWidget {
             amount: item.totalOutstanding.toRupeeFormat(),
           );
 
+    final customerPhone = item.customerPhone.usableOrNull;
+
     return Semantics(
       container: true,
       button: true,
@@ -318,6 +322,9 @@ class _RDHubRow extends ConsumerWidget {
         ).push(context),
         onCollect: onCollect,
         onDeposit: onDeposit,
+        onCall: customerPhone != null
+            ? () => ref.read(intentServiceProvider).launchPhone(customerPhone)
+            : null,
         onDepositFromPocket: isBusy ? null : onDepositFromPocket,
         onUndoLatestDeposit: isBusy ? null : onUndoLatestDeposit,
         onAbsorbFee: isBusy ? null : onAbsorbFee,

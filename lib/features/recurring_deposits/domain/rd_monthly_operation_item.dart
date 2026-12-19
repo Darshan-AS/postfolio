@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
@@ -116,7 +117,12 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
     /// Months before this one the customer still owes on (arrears carried into this month).
     @Default(<RDInstallment>[]) List<RDInstallment> priorOpen,
     @Default(true) bool hasSummary,
+
+    /// Trimmed customer phone number when available on the customer record.
+    String? customerPhone,
   }) = _RDMonthlyOperationItem;
+
+  bool get hasCustomerPhone => customerPhone.isUsable;
 
   int get installmentNumber => installment.installmentNo;
 
@@ -263,6 +269,7 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
     required DateTime now,
     bool hasSummary = false,
     DateTime? includePoMonth,
+    String? customerPhone,
   }) {
     if (deposit.isClosed || deposit.totalMonths < 1) return null;
     final currentMonth = DateTime(now.year, now.month);
@@ -302,6 +309,7 @@ sealed class RDMonthlyOperationItem with _$RDMonthlyOperationItem {
       summary: summary,
       priorOpen: summary.priorOpenInstallments(deposit, no, now),
       hasSummary: hasSummary,
+      customerPhone: customerPhone.usableOrNull,
     );
   }
 

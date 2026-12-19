@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_rules.dart';
@@ -149,6 +150,22 @@ class RDHubFilters extends _$RDHubFilters {
 // Derived data
 // =============================================================================================
 
+Future<Map<String, Customer>> _resolveCustomersById(
+  Ref ref,
+  List<RecurringDeposit> deposits,
+  List<Customer>? liveCustomers,
+) async {
+  if (liveCustomers != null) {
+    return {for (final c in liveCustomers) c.id: c};
+  }
+  if (deposits.any((d) => d.customerName == null)) {
+    final customers = await ref.watch(customersControllerProvider.future);
+    if (!ref.mounted) return const {};
+    return {for (final c in customers) c.id: c};
+  }
+  return const {};
+}
+
 /// Live operation rows for the Hub (anchored to today's calendar month), built from per-RD
 /// summaries (one row per RD) — no schedule hydration, no fact streams, no network.
 ///
@@ -162,30 +179,26 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
   final now = ref.watch(currentDateProvider);
   final depositsFuture = ref.watch(recurringDepositsControllerProvider.future);
   final summariesFuture = ref.watch(rdLedgerSummariesProvider.future);
-  // Overlay live customer names whenever CustomersController has loaded (so renaming a customer
-  // propagates immediately), and only block-await CustomersController when a deposit lacks a name.
+  // Overlay live customer names and phone numbers whenever CustomersController has loaded,
+  // and only block-await CustomersController when a deposit lacks a name.
   final liveCustomers = ref.watch(customersControllerProvider).value;
 
   final deposits = await depositsFuture;
   final summaries = await summariesFuture;
   if (!ref.mounted) return UnmodifiableListView(const []);
 
-  final Map<String, String> customerNames;
-  if (liveCustomers != null) {
-    customerNames = {for (final c in liveCustomers) c.id: c.name};
-  } else if (deposits.any((d) => d.customerName == null)) {
-    final customers = await ref.watch(customersControllerProvider.future);
-    if (!ref.mounted) return UnmodifiableListView(const []);
-    customerNames = {for (final c in customers) c.id: c.name};
-  } else {
-    customerNames = const {};
-  }
+  final customersById = await _resolveCustomersById(
+    ref,
+    deposits,
+    liveCustomers,
+  );
+  if (!ref.mounted) return UnmodifiableListView(const []);
 
   final items = <RDMonthlyOperationItem>[];
   for (var deposit in deposits) {
-    final liveName = customerNames[deposit.customerId];
-    if (liveName != null && liveName != deposit.customerName) {
-      deposit = deposit.copyWith(customerName: liveName);
+    final customer = customersById[deposit.customerId];
+    if (customer != null && customer.name != deposit.customerName) {
+      deposit = deposit.copyWith(customerName: customer.name);
     }
     final summary =
         summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
@@ -196,6 +209,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> monthlyOperationItems(
       hasSummary:
           summaries.containsKey(deposit.id) &&
           !(summaries[deposit.id]?.isStale ?? false),
+      customerPhone: customer?.phone,
     );
     if (item != null) items.add(item);
   }
@@ -499,21 +513,17 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> filteredMonthlyOperations(
     final deposits = await depositsFuture;
     final summaries = await summariesFuture;
     if (!ref.mounted) return UnmodifiableListView(const []);
-    final Map<String, String> customerNames;
-    if (liveCustomers != null) {
-      customerNames = {for (final c in liveCustomers) c.id: c.name};
-    } else if (deposits.any((d) => d.customerName == null)) {
-      final customers = await ref.watch(customersControllerProvider.future);
-      if (!ref.mounted) return UnmodifiableListView(const []);
-      customerNames = {for (final c in customers) c.id: c.name};
-    } else {
-      customerNames = const {};
-    }
+    final customersById = await _resolveCustomersById(
+      ref,
+      deposits,
+      liveCustomers,
+    );
+    if (!ref.mounted) return UnmodifiableListView(const []);
     final matched = <RDMonthlyOperationItem>[];
     for (var deposit in deposits) {
-      final liveName = customerNames[deposit.customerId];
-      if (liveName != null && liveName != deposit.customerName) {
-        deposit = deposit.copyWith(customerName: liveName);
+      final customer = customersById[deposit.customerId];
+      if (customer != null && customer.name != deposit.customerName) {
+        deposit = deposit.copyWith(customerName: customer.name);
       }
       final summary =
           summaries[deposit.id] ?? RDLedgerSummary.pristine(deposit, now);
@@ -525,6 +535,7 @@ Future<UnmodifiableListView<RDMonthlyOperationItem>> filteredMonthlyOperations(
             summaries.containsKey(deposit.id) &&
             !(summaries[deposit.id]?.isStale ?? false),
         includePoMonth: poMonth,
+        customerPhone: customer?.phone,
       );
       if (item != null && item.matchesPoDepositedInMonth(poMonth)) {
         matched.add(item);

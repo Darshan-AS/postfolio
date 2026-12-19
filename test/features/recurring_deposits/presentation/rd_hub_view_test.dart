@@ -8,6 +8,7 @@ import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
+import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
@@ -1210,4 +1211,201 @@ void main() {
       expect(restoredHub.controller!.offset, 250);
     },
   );
+
+  testWidgets(
+    'Monthly Hub shows footer Call icon on unpaid, in-hand, and settled rows when phone is present, omits it when missing, and keeps Call out of the overflow menu',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final now = FakeDataSource.defaultReferenceDate;
+      final intent = _RecordingIntentService();
+      final customers = [
+        for (final c in source.customers)
+          // Clear phone on Lois to test blank/missing guard while keeping
+          // Alfred (in-hand), Arthur (overdue), and Barry (settled) covered.
+          if (c.name == 'Lois Lane') c.copyWith(phone: '   ') else c,
+      ];
+      final deposits = FakeRecurringDepositRepository(
+        deposits: source.recurringDeposits,
+      );
+      final ledger = FakeRDLedgerRepository(
+        transactions: source.rdTransactions,
+        poDeposits: source.rdPoDeposits,
+        absorptions: source.rdFeeAbsorptions,
+      );
+      addTearDown(ledger.dispose);
+      addTearDown(deposits.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => now),
+          customerRepositoryProvider.overrideWithValue(
+            FakeCustomerRepository(customers: customers),
+          ),
+          recurringDepositRepositoryProvider.overrideWithValue(deposits),
+          rdLedgerRepositoryProvider.overrideWithValue(ledger),
+          intentServiceProvider.overrideWithValue(intent),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: RDMonthlyOperationsView()),
+          ),
+        ),
+      );
+      await settle(tester);
+
+      // Verify domain & controller phone resolution (live desk + Paid to PO branch).
+      final items = container.read(monthlyOperationItemsProvider).requireValue;
+      final alfredItem = items.firstWhere(
+        (i) => i.deposit.customerName == 'Alfred Pennyworth',
+      );
+      expect(alfredItem.hasCustomerPhone, isTrue);
+      expect(alfredItem.customerPhone, isNotEmpty);
+
+      final loisItem = items.firstWhere(
+        (i) => i.deposit.customerName == 'Lois Lane',
+      );
+      expect(loisItem.hasCustomerPhone, isFalse);
+      expect(loisItem.customerPhone, isNull);
+
+      container
+          .read(rDHubFiltersProvider.notifier)
+          .setStatus(RDMonthlyFilter.paidToPo);
+      await settle(tester);
+      final paidToPoItems = container
+          .read(filteredMonthlyOperationsProvider)
+          .requireValue;
+      expect(paidToPoItems, isNotEmpty);
+      expect(paidToPoItems.any((i) => i.hasCustomerPhone), isTrue);
+      container.read(rDHubFiltersProvider.notifier).clear();
+      await settle(tester);
+
+      Future<void> verifyRowCall(
+        String customerName,
+        String? expectedPhone,
+      ) async {
+        container
+            .read(rDHubFiltersProvider.notifier)
+            .setSearchQuery(customerName);
+        await settle(tester);
+
+        final cardFinder = find.byType(RDMonthlyOperationCard);
+        expect(cardFinder, findsOneWidget);
+
+        final callFinder = find.descendant(
+          of: cardFinder,
+          matching: find.byTooltip(t.customers.actions.call),
+        );
+        if (expectedPhone == null) {
+          expect(callFinder, findsNothing);
+        } else {
+          expect(callFinder, findsOneWidget);
+          await tester.tap(callFinder);
+          await tester.pump();
+          expect(intent.calledPhones.last, expectedPhone);
+        }
+
+        // Verify Call was not added to the three-dots overflow menu.
+        final menu = tester.widget<AppMenu>(
+          find.descendant(of: cardFinder, matching: find.byType(AppMenu)),
+        );
+        expect(
+          menu.entries.any((e) => e.label == t.customers.actions.call),
+          isFalse,
+        );
+      }
+
+      final arthurItem = items.firstWhere(
+        (i) => i.deposit.customerName == 'Arthur Curry',
+      );
+      final barryItem = items.firstWhere(
+        (i) => i.deposit.customerName == 'Barry Allen',
+      );
+      expect(barryItem.isSettled, isTrue);
+
+      await verifyRowCall('Alfred Pennyworth', alfredItem.customerPhone);
+      await verifyRowCall('Arthur Curry', arthurItem.customerPhone);
+      await verifyRowCall('Barry Allen', barryItem.customerPhone);
+      await verifyRowCall('Lois Lane', null);
+    },
+  );
+
+  testWidgets(
+    'RDMonthlyOperationCard with Call icon and Collect button has zero overflow at 360x800 @ 2.0x text scale',
+    (tester) async {
+      final now = FakeDataSource.defaultReferenceDate;
+      final deposit = source.recurringDeposits.first;
+      final summary = RDLedgerSummary(
+        rdId: deposit.id,
+        factsVersion: 1,
+        projectedOn: now,
+        paidThroughNo: 0,
+        depositedThroughNo: 0,
+      );
+      final item = RDMonthlyOperationItem.buildLive(
+        deposit: deposit,
+        summary: summary,
+        now: now,
+        customerPhone: ' +91 98765 43210 ',
+      )!;
+      expect(item.customerPhone, '+91 98765 43210');
+
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var called = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(AppDimensions.pageMargin),
+                child: RDMonthlyOperationCard(
+                  item: item,
+                  evaluationDate: now,
+                  onTap: () {},
+                  onCollect: () {},
+                  onDeposit: () {},
+                  onCall: () => called = true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      final callFinder = find.byTooltip(t.customers.actions.call);
+      expect(callFinder, findsOneWidget);
+      await tester.tap(callFinder);
+      expect(called, isTrue);
+    },
+  );
+}
+
+class _RecordingIntentService extends IntentService {
+  final List<String> calledPhones = [];
+
+  @override
+  Future<void> launchPhone(String phone) async {
+    calledPhones.add(phone);
+  }
 }

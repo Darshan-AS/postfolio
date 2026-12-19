@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📞 Monthly Hub 1-Tap Footer Call Button (2026-12-19)
+*Log: `.agents/session_logs/2026-12-19_session_3.md`. Zero DB migrations.*
+- [x] **Wire Customer Phone Into Hub Rows (`rd_monthly_operation_item.dart`, `rd_monthly_operations_controller.dart`)**: Added `customerPhone` / `hasCustomerPhone` to `RDMonthlyOperationItem` and unified customer resolution via `_resolveCustomersById` across live and `Paid to PO` Hub items.
+- [x] **Add Consistent Footer Call Button (`rd_monthly_operation_card.dart`, `rd_hub_list.dart`)**: Added `48dp` M3E Call `IconButton` (matching `CustomerCard`) in the card footer for all rows with a usable customer phone number, wired to `IntentService.launchPhone`, without modifying the `⋮` overflow menu.
+- [x] **Tests & Verification (`rd_hub_view_test.dart`)**: Verified unpaid/in-hand/settled rows, `Paid to PO`, blank-phone omission, overflow-menu exclusion, `360×800 @ 2.0x` layout, `dart format` (`0` diffs), `dart analyze --fatal-infos` (`0` issues), **778/778** fast tests, and `ship-audit`.
+
 ## ✨ Monthly Hub Continuous Morphing Dock & Zero-Lag Feedback (2026-12-19)
 *Log: `.agents/session_logs/2026-12-19_session_2.md`. Zero DB migrations.*
 - [x] **Continuous Single-Tree KPI Morphing (`rd_hub_layout.dart`, `rd_hub_header.dart`, `app_group.dart`, `en.i18n.yaml`)**: Removed binary `isCondensed` (`t >= 0.65`) swap and `_SafeMorphViewport` clipping; replaced with continuous `TextStyle.lerp`, `AlignmentDirectional.lerp`, curved 2-phase morph (`_alignPhaseEnd = 0.55`), `detailsFactor`/`detailsOpacity` collapse, `CrossAxisAlignment.stretch` on `proportionalBar`, single-line horizontal mode legend strip, `AppGroupTile.selectedBorderRadius`, and exact `constraints.maxHeight` binding.
