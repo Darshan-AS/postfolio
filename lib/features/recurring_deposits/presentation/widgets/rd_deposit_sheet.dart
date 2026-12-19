@@ -37,10 +37,6 @@ Future<bool?> showRDDepositSheet(
   BuildContext context, {
   required String rdId,
   int? initialCount,
-  Future<Result<void, String>> Function(
-    Future<Result<void, String>> Function() performUndo,
-  )?
-  onPerformUndo,
 }) => AppAdaptiveSheet.show<bool>(
   context,
   isScrollable: true,
@@ -48,7 +44,6 @@ Future<bool?> showRDDepositSheet(
     rdId: rdId,
     initialCount: initialCount,
     hostContext: context,
-    onPerformUndo: onPerformUndo,
   ),
 );
 
@@ -96,15 +91,10 @@ class _DepositForm extends HookConsumerWidget {
     required this.rdId,
     required this.hostContext,
     this.initialCount,
-    this.onPerformUndo,
   });
 
   final String rdId;
   final int? initialCount;
-  final Future<Result<void, String>> Function(
-    Future<Result<void, String>> Function() performUndo,
-  )?
-  onPerformUndo;
 
   /// The caller's context — still mounted after this sheet pops, so the snackbar's Undo
   /// can report its own outcome.
@@ -171,9 +161,7 @@ class _DepositForm extends HookConsumerWidget {
             successMessage,
             undoLabel: t.recurringDeposits.monthlyOperations.undo,
             onUndo: () async {
-              final undone = onPerformUndo != null
-                  ? await onPerformUndo!(draft.undo)
-                  : await draft.undo();
+              final undone = await draft.undo();
               if (!hostContext.mounted) return;
               AppFeedback.showResult(
                 hostContext,

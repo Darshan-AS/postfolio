@@ -29,7 +29,7 @@ class RDHubDockTileSlot {
 /// * Narrow / tablet (`< AppDimensions.breakpointExpanded`):
 ///   Expanded (`progress = 0`) = Hero `In hand` card over 2×2 M3E cluster.
 ///   Condensed (`progress = 1`) = **2-Row Micro-Dock**: slim full-width `In hand`
-///   bar on Row 1 + 1×4 connected cluster (`Due | Overdue | Recv | Settled`) on Row 2.
+///   bar on Row 1 + 1×4 connected cluster (`Due | Overdue | Receivable | Settled`) on Row 2.
 /// * Wide desktop (`>= AppDimensions.breakpointExpanded`):
 ///   Expanded (`progress = 0`) = Bento (`In hand` flex 5 beside 2×2 cluster flex 7).
 ///   Condensed (`progress = 1`) = single 5-tile horizontal M3E bar.
@@ -43,9 +43,20 @@ class RDHubDockGeometry {
   final double maxExtent;
   final double minExtent;
   final double currentHeight;
+
+  /// Smooth collapse factor (`1.0 → 0.0` over `t ∈ [0.0, 0.42]`) for secondary details
+  /// (mode legend, cluster captions, settled progress bar, count badges). Reaches `0.0`
+  /// well before tiles reach condensed height so nothing ever clips or overflows.
+  final double detailsFactor;
+
+  /// Smooth opacity (`1.0 → 0.0` over `t ∈ [0.0, 0.30]`) so secondary details fade out
+  /// slightly ahead of their height/width collapse.
   final double detailsOpacity;
-  final double countOpacity;
-  final bool isCondensed;
+
+  /// Tile-internal morph progress (`0.0 → 1.0` over Phase 1 `t ∈ [0.0, 0.55]`), synchronized
+  /// with each tile's height/width compaction so internal typography and padding finish
+  /// settling at the exact frame the tile reaches its condensed `48dp`/`52dp` height.
+  final double tileMorph;
   final bool isExpandedWide;
   final RDHubDockTileSlot inHand;
   final RDHubDockTileSlot due;
@@ -58,9 +69,9 @@ class RDHubDockGeometry {
     required this.maxExtent,
     required this.minExtent,
     required this.currentHeight,
+    required this.detailsFactor,
     required this.detailsOpacity,
-    required this.countOpacity,
-    required this.isCondensed,
+    required this.tileMorph,
     required this.isExpandedWide,
     required this.inHand,
     required this.due,
@@ -69,16 +80,16 @@ class RDHubDockGeometry {
     required this.settled,
   });
 
-  static const double _baseHeroHeight = 172.0;
-  static const double _baseClusterCellHeight = 100.0;
-  static const double _baseCondensedRow1Height = 44.0;
-  static const double _baseCondensedRow2Height = 48.0;
+  static const double _baseHeroHeight = 132.0;
+  static const double _baseClusterCellHeight = 104.0;
+  static const double _baseCondensedRow1Height = 48.0;
+  static const double _baseCondensedRow2Height = 52.0;
   static const double _baseWideCondensedHeight = 52.0;
   static const double _expandedHeroFlexFraction = 5 / 12;
   static const double _wideCondensedHeroFraction = 0.28;
-  static const double _detailsFadeRate = 2.5;
-  static const double _countFadeRate = 2.2;
-  static const double _condensedThreshold = 0.65;
+  static const double _detailsCollapseEnd = 0.42;
+  static const double _detailsFadeEnd = 0.30;
+  static const double _alignPhaseEnd = 0.55;
 
   /// Computes exact [maxExtent] and [minExtent] for the `SliverPersistentHeaderDelegate`
   /// without needing the full slot interpolation.
@@ -164,13 +175,17 @@ class RDHubDockGeometry {
       final bentoH = cellH * 2 + gap;
       final sectionGap = AppDimensions.paddingSm;
       final heroW = ((innerW - sectionGap) * _expandedHeroFlexFraction)
-          .floorToDouble();
+          .floorToDouble()
+          .clamp(0.0, double.infinity);
       final clusterLeft = margin + heroW + sectionGap;
       final clusterW = (innerW - heroW - sectionGap).clamp(
         0.0,
         double.infinity,
       );
-      final halfClusterW = ((clusterW - gap) / 2).floorToDouble();
+      final halfClusterW = ((clusterW - gap) / 2).floorToDouble().clamp(
+        0.0,
+        double.infinity,
+      );
       final rightClusterW = (clusterW - halfClusterW - gap).clamp(
         0.0,
         double.infinity,
@@ -200,9 +215,10 @@ class RDHubDockGeometry {
       final colY = AppDimensions.paddingXs;
       final colH = (_baseWideCondensedHeight * scale).ceilToDouble();
       final colHeroW = ((innerW - gap * 4) * _wideCondensedHeroFraction)
-          .floorToDouble();
+          .floorToDouble()
+          .clamp(0.0, double.infinity);
       final remW = (innerW - colHeroW - gap * 4).clamp(0.0, double.infinity);
-      final colCellW = (remW / 4).floorToDouble();
+      final colCellW = (remW / 4).floorToDouble().clamp(0.0, double.infinity);
       final colLastW = (remW - colCellW * 3).clamp(0.0, double.infinity);
 
       colInHand = Rect.fromLTWH(margin, colY, colHeroW, colH);
@@ -240,7 +256,10 @@ class RDHubDockGeometry {
     } else {
       final heroH = (_baseHeroHeight * scale).ceilToDouble();
       final clusterTop = topPad + heroH + AppDimensions.paddingSm;
-      final halfW = ((innerW - gap) / 2).floorToDouble();
+      final halfW = ((innerW - gap) / 2).floorToDouble().clamp(
+        0.0,
+        double.infinity,
+      );
       final rightW = (innerW - halfW - gap).clamp(0.0, double.infinity);
 
       expInHand = Rect.fromLTWH(margin, topPad, innerW, heroH);
@@ -269,7 +288,10 @@ class RDHubDockGeometry {
       final row1H = (_baseCondensedRow1Height * scale).ceilToDouble();
       final row2Y = row1Y + row1H + gap;
       final row2H = (_baseCondensedRow2Height * scale).ceilToDouble();
-      final quarterW = ((innerW - gap * 3) / 4).floorToDouble();
+      final quarterW = ((innerW - gap * 3) / 4).floorToDouble().clamp(
+        0.0,
+        double.infinity,
+      );
       final lastW = (innerW - quarterW * 3 - gap * 3).clamp(
         0.0,
         double.infinity,
@@ -316,13 +338,27 @@ class RDHubDockGeometry {
       );
     }
 
+    final rawAlign = (t / _alignPhaseEnd).clamp(0.0, 1.0);
+    // Smooth ease-out horizontal & height compaction; blended with linear so vertical
+    // velocity flows into Phase 2 without a sharp stop-and-go corner.
+    final tAlign =
+        0.35 * rawAlign + 0.65 * Curves.easeOutCubic.transform(rawAlign);
+    final rawRise = ((t - _alignPhaseEnd) / (1.0 - _alignPhaseEnd)).clamp(
+      0.0,
+      1.0,
+    );
+    final tRise = Curves.easeOutCubic.transform(rawRise);
+
     RDHubDockTileSlot slot(
       Rect expandedRect,
+      Rect alignedRect,
       Rect condensedRect,
       BorderRadiusGeometry expandedRadius,
       BorderRadiusGeometry condensedRadius,
     ) {
-      final raw = Rect.lerp(expandedRect, condensedRect, t)!;
+      final raw = t <= _alignPhaseEnd
+          ? Rect.lerp(expandedRect, alignedRect, tAlign)!
+          : Rect.lerp(alignedRect, condensedRect, tRise)!;
       final positioned = isRtl
           ? Rect.fromLTRB(
               width - raw.right,
@@ -341,17 +377,25 @@ class RDHubDockGeometry {
       );
     }
 
+    final row2AlignedOffset = Offset(0, colDue.height + gap);
+    final alignedReceivable = colReceivable.shift(row2AlignedOffset);
+    final alignedSettled = colSettled.shift(row2AlignedOffset);
+
+    final detailsFactor = (1.0 - t / _detailsCollapseEnd).clamp(0.0, 1.0);
+    final detailsOpacity = (1.0 - t / _detailsFadeEnd).clamp(0.0, 1.0);
+
     return RDHubDockGeometry(
       progress: t,
       maxExtent: maxExtent,
       minExtent: minExtent,
       currentHeight: currentHeight,
-      detailsOpacity: (1.0 - t * _detailsFadeRate).clamp(0.0, 1.0),
-      countOpacity: (1.0 - t * _countFadeRate).clamp(0.0, 1.0),
-      isCondensed: t >= _condensedThreshold,
+      detailsFactor: detailsFactor,
+      detailsOpacity: detailsOpacity,
+      tileMorph: tAlign,
       isExpandedWide: isExpandedWide,
       inHand: slot(
         expInHand,
+        colInHand,
         colInHand,
         BorderRadius.circular(AppShapes.extraLarge),
         colInHandRadius,
@@ -359,23 +403,27 @@ class RDHubDockGeometry {
       due: slot(
         expDue,
         colDue,
+        colDue,
         AppShapes.gridCell(topStart: true),
         colDueRadius,
       ),
       overdue: slot(
         expOverdue,
         colOverdue,
+        colOverdue,
         AppShapes.gridCell(topEnd: true),
         colOverdueRadius,
       ),
       receivable: slot(
         expReceivable,
+        alignedReceivable,
         colReceivable,
         AppShapes.gridCell(bottomStart: true),
         colReceivableRadius,
       ),
       settled: slot(
         expSettled,
+        alignedSettled,
         colSettled,
         AppShapes.gridCell(bottomEnd: true),
         colSettledRadius,

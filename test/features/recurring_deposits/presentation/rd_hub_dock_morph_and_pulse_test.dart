@@ -6,7 +6,6 @@ import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
-import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
@@ -75,7 +74,7 @@ void main() {
               isExpandedWide: false,
             );
             expectDisjointAndBounded(expanded, width: width);
-            expect(expanded.isCondensed, isFalse);
+            expect(expanded.detailsFactor, 1.0);
             expect(expanded.detailsOpacity, 1.0);
             expect(expanded.inHand.rect.left, AppDimensions.pageMargin);
             expect(
@@ -99,7 +98,7 @@ void main() {
               isExpandedWide: false,
             );
             expectDisjointAndBounded(condensed, width: width);
-            expect(condensed.isCondensed, isTrue);
+            expect(condensed.detailsFactor, 0.0);
             expect(condensed.detailsOpacity, 0.0);
             // Row 1: full-width In hand.
             expect(condensed.inHand.rect.left, AppDimensions.pageMargin);
@@ -180,58 +179,93 @@ void main() {
       expect(rtl.overdue.rect.left, greaterThan(rtl.receivable.rect.right));
       expect(rtl.receivable.rect.left, greaterThan(rtl.settled.rect.right));
     });
-  });
+    test(
+      'all 5 live KPIs stay strictly disjoint and bounded across EVERY mid-morph step (0.0..1.0) on mobile, desktop, and RTL',
+      () {
+        for (final isExpandedWide in const [false, true]) {
+          final widths = isExpandedWide
+              ? const [840.0, 1280.0]
+              : const [360.0, 412.0];
+          for (final width in widths) {
+            for (final scale in const [1.0, 1.3]) {
+              for (final isRtl in const [false, true]) {
+                for (var step = 0; step <= 20; step++) {
+                  final progress = step / 20.0;
+                  final g = RDHubDockGeometry.compute(
+                    width: width,
+                    textScale: scale,
+                    progress: progress,
+                    isRtl: isRtl,
+                    isExpandedWide: isExpandedWide,
+                  );
+                  expectDisjointAndBounded(g, width: width);
+                }
+              }
+            }
+          }
+        }
+      },
+    );
 
-  group('computeRDHubKpiDeltas & RDHubKpiPulse', () {
-    test('computes signed money and settled count deltas cleanly', () {
-      const before = RDMonthlyKpiSummary(
-        inHandAmount: 5000,
-        dueAmount: 7500,
-        overdueAmount: 2000,
-        receivableAmount: 1500,
-        settledCount: 2,
-      );
-      const afterCollect = RDMonthlyKpiSummary(
-        inHandAmount: 7500,
-        dueAmount: 5000,
-        overdueAmount: 2000,
-        receivableAmount: 1500,
-        settledCount: 2,
-      );
-      expect(computeRDHubKpiDeltas(before, afterCollect), {
-        RDMonthlyFilter.inHand: '+₹2,500',
-        RDMonthlyFilter.due: '-₹2,500',
-      });
-
-      const afterDeposit = RDMonthlyKpiSummary(
-        inHandAmount: 5000,
-        dueAmount: 5000,
-        overdueAmount: 2000,
-        receivableAmount: 1500,
-        settledCount: 3,
-      );
-      expect(computeRDHubKpiDeltas(afterCollect, afterDeposit), {
-        RDMonthlyFilter.inHand: '-₹2,500',
-        RDMonthlyFilter.settled: '+1',
-      });
-    });
-
-    test('reduced motion (animate: false) leaves no active pulse state', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      container
-          .read(rDHubKpiPulseProvider.notifier)
-          .trigger(
-            before: const RDMonthlyKpiSummary(inHandAmount: 1000),
-            after: const RDMonthlyKpiSummary(inHandAmount: 2000),
-            animate: false,
+    test('clamps widths safely to >= 0 for degenerate zero/tiny widths', () {
+      for (final isExpandedWide in const [false, true]) {
+        for (final width in const [0.0, 10.0, 32.0]) {
+          final g = RDHubDockGeometry.compute(
+            width: width,
+            textScale: 1.0,
+            progress: 0.5,
+            isRtl: false,
+            isExpandedWide: isExpandedWide,
           );
-      expect(container.read(rDHubKpiPulseProvider), isNull);
+          for (final r in [
+            g.inHand.rect,
+            g.due.rect,
+            g.overdue.rect,
+            g.receivable.rect,
+            g.settled.rect,
+          ]) {
+            expect(r.width, greaterThanOrEqualTo(0.0));
+            expect(r.height, greaterThan(0.0));
+          }
+        }
+      }
     });
+
+    test(
+      'detailsFactor and detailsOpacity decay smoothly before mid-morph',
+      () {
+        final atZero = RDHubDockGeometry.compute(
+          width: 360,
+          textScale: 1.0,
+          progress: 0.0,
+          isRtl: false,
+          isExpandedWide: false,
+        );
+        final atQuarter = RDHubDockGeometry.compute(
+          width: 360,
+          textScale: 1.0,
+          progress: 0.25,
+          isRtl: false,
+          isExpandedWide: false,
+        );
+        final atHalf = RDHubDockGeometry.compute(
+          width: 360,
+          textScale: 1.0,
+          progress: 0.5,
+          isRtl: false,
+          isExpandedWide: false,
+        );
+        expect(atZero.detailsOpacity, 1.0);
+        expect(atZero.detailsFactor, 1.0);
+        expect(atQuarter.detailsOpacity, inExclusiveRange(0.0, 1.0));
+        expect(atQuarter.detailsFactor, greaterThan(atQuarter.detailsOpacity));
+        expect(atHalf.detailsOpacity, 0.0);
+        expect(atHalf.detailsFactor, 0.0);
+      },
+    );
   });
 
-  group('Monthly Hub pinned 2-Row Micro-Dock & pulse widget behavior', () {
+  group('Monthly Hub pinned 2-Row Micro-Dock & snap-to-rest widget behavior', () {
     final source = FakeDataSource();
     final ops = t.recurringDeposits.monthlyOperations;
 
@@ -318,7 +352,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 200));
           expect(tester.takeException(), isNull);
 
-          // All 5 live KPIs remain pinned at top of viewport (Receivable switches to Recv).
+          // All 5 live KPIs remain pinned at top of viewport without abbreviating labels.
           Rect pinnedRect(String label) => tester.getRect(
             find.ancestor(
               of: find.descendant(
@@ -332,8 +366,28 @@ void main() {
           final inHand = pinnedRect(ops.kpis.inHand);
           final due = pinnedRect(ops.kpis.due);
           final overdue = pinnedRect(ops.kpis.overdue);
-          final recv = pinnedRect(ops.kpis.receivableShort);
+          final recv = pinnedRect(ops.kpis.receivable);
           final settled = pinnedRect(ops.kpis.settled);
+
+          // Proportional bar segments inside In hand must stretch to full progressBarThin height
+          // (not 0dp from a default CrossAxisAlignment.center Row).
+          final barSegments = find.descendant(
+            of: find.ancestor(
+              of: find.descendant(
+                of: find.byType(RDHubHeader),
+                matching: find.text(ops.kpis.inHand),
+              ),
+              matching: find.byType(AppGroupTile),
+            ),
+            matching: find.byType(ColoredBox),
+          );
+          expect(barSegments, findsWidgets);
+          for (final element in barSegments.evaluate()) {
+            expect(
+              (element.renderObject! as RenderBox).size.height,
+              AppDimensions.progressBarThin,
+            );
+          }
 
           expect(inHand.top, greaterThanOrEqualTo(0));
           expect(due.top, greaterThan(inHand.bottom));
@@ -341,11 +395,12 @@ void main() {
           expect(overdue.top, recv.top);
           expect(recv.top, settled.top);
 
-          // Tapping a condensed tile still filters the list cleanly.
+          // Tapping a condensed tile filters the list AND keeps the dock condensed
+          // (even when only 1–2 rows match) without yanking the header back open.
           await tester.tap(
             find.descendant(
               of: find.byType(RDHubHeader),
-              matching: find.text(ops.kpis.receivableShort),
+              matching: find.text(ops.kpis.receivable),
             ),
           );
           await tester.pump(const Duration(milliseconds: 250));
@@ -353,44 +408,165 @@ void main() {
             container.read(rDHubFiltersProvider).status,
             RDMonthlyFilter.receivable,
           );
+          final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+            textScale: textScale,
+            isExpandedWide: false,
+          );
+          final scrollView = tester.widget<CustomScrollView>(
+            find.byType(CustomScrollView),
+          );
+          expect(
+            scrollView.controller!.offset,
+            greaterThanOrEqualTo(maxExtent - minExtent - 0.5),
+          );
           expect(tester.takeException(), isNull);
         },
       );
     }
 
     testWidgets(
-      'KPI pulse renders signed delta chips on condensed pinned tiles and auto-clears cleanly',
+      'stopping mid-scroll inside the morph range snaps cleanly to expanded or condensed',
       (tester) async {
-        final container = await pumpHub(tester, disableAnimations: false);
+        await pumpHub(tester, disableAnimations: false);
+
+        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+          textScale: 1.0,
+          isExpandedWide: false,
+        );
+        final morphRange = maxExtent - minExtent;
+
+        // Drag ~25% into the morph range and release → should snap back to 0.0 (expanded).
+        await tester.drag(
+          find.byType(CustomScrollView),
+          Offset(0, -(morphRange * 0.25)),
+        );
+        await tester.pumpAndSettle();
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(scrollView.controller!.offset, closeTo(0.0, 1.0));
+        expect(tester.takeException(), isNull);
+
+        // Drag ~70% into the morph range and release → should snap forward to morphRange (condensed).
+        await tester.drag(
+          find.byType(CustomScrollView),
+          Offset(0, -(morphRange * 0.70)),
+        );
+        await tester.pumpAndSettle();
+        expect(scrollView.controller!.offset, closeTo(morphRange, 1.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    for (final (label, width, isExpandedWide) in const [
+      ('mobile', 360.0, false),
+      ('desktop', 1280.0, true),
+    ]) {
+      testWidgets(
+        'RDHubHeader renders with zero overflow across every intermediate progress (0.0..1.0) on $label @ 1.3x',
+        (tester) async {
+          await pumpHub(tester, width: width, textScale: 1.3);
+          final scrollView = tester.widget<CustomScrollView>(
+            find.byType(CustomScrollView),
+          );
+          final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+            textScale: 1.3,
+            isExpandedWide: isExpandedWide,
+          );
+          final morphRange = maxExtent - minExtent;
+          for (final fraction in const [0.0, 0.25, 0.45, 0.60, 0.80, 1.0]) {
+            scrollView.controller!.jumpTo(morphRange * fraction);
+            await tester.pump();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'Overflow at width=$width progress=$fraction',
+            );
+          }
+          await tester.pump(const Duration(milliseconds: 50));
+        },
+      );
+    }
+
+    testWidgets(
+      'snap-to-rest uses instant jumpTo under reduced motion (disableAnimations: true)',
+      (tester) async {
+        await pumpHub(tester, disableAnimations: true);
+        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+          textScale: 1.0,
+          isExpandedWide: false,
+        );
+        final morphRange = maxExtent - minExtent;
+
+        await tester.drag(
+          find.byType(CustomScrollView),
+          Offset(0, -(morphRange * 0.70)),
+        );
+        await tester.pump();
+        await tester.pump();
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(scrollView.controller!.offset, closeTo(morphRange, 1.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'filtering to zero matching rows while condensed keeps the dock condensed with zero layout exceptions',
+      (tester) async {
+        final container = await pumpHub(tester, textScale: 1.0);
+        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+          textScale: 1.0,
+          isExpandedWide: false,
+        );
+        final morphRange = maxExtent - minExtent;
+
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
         await tester.pump(const Duration(milliseconds: 200));
 
         container
-            .read(rDHubKpiPulseProvider.notifier)
-            .trigger(
-              before: const RDMonthlyKpiSummary(
-                inHandAmount: 5000,
-                dueAmount: 7500,
-                settledCount: 2,
-              ),
-              after: const RDMonthlyKpiSummary(
-                inHandAmount: 7500,
-                dueAmount: 5000,
-                settledCount: 3,
-              ),
-              animate: true,
-            );
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(find.text('+₹2,500'), findsOneWidget);
-        expect(find.text('-₹2,500'), findsOneWidget);
-        expect(find.text('+1'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+            .read(rDHubFiltersProvider.notifier)
+            .setSearchQuery('no_customer_matches_this_xyz');
+        await tester.pump(const Duration(milliseconds: 250));
 
-        // Auto-clears after AppMotion.kpiPulseDuration so no timers remain pending.
-        await tester.pump(AppMotion.kpiPulseDuration);
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(find.text('+₹2,500'), findsNothing);
-        expect(container.read(rDHubKpiPulseProvider), isNull);
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(
+          scrollView.controller!.offset,
+          greaterThanOrEqualTo(morphRange - 0.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'AppGroupTile.selectedBorderRadius overrides AppShapes.large when selected',
+      (tester) async {
+        const customRadius = BorderRadius.all(Radius.circular(AppShapes.small));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(
+              body: AppGroupTile(
+                selected: true,
+                selectedBorderRadius: customRadius,
+                child: SizedBox(width: 80, height: 52),
+              ),
+            ),
+          ),
+        );
+        final material = tester.widget<Material>(
+          find.descendant(
+            of: find.byType(AppGroupTile),
+            matching: find.byType(Material),
+          ),
+        );
+        expect(
+          material.shape,
+          const RoundedRectangleBorder(borderRadius: customRadius),
+        );
       },
     );
   });

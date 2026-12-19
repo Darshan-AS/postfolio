@@ -49,10 +49,6 @@ abstract final class AppMotion {
   static const Duration stagger = Duration(milliseconds: 50);
   static const Duration keyboardInsetDuration = Duration(milliseconds: 100);
   static const Duration copyConfirmationDuration = Duration(milliseconds: 2600);
-  static const Duration kpiPulseDuration = Duration(milliseconds: 1800);
-  static const Duration sheetDismissSettleDuration = Duration(
-    milliseconds: 220,
-  );
   static const Duration snackDuration = Duration(seconds: 4);
 
   /// Fixed vertical entrance distance in logical pixels (used with `moveY`).

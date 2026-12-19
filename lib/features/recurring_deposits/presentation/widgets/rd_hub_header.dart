@@ -9,7 +9,6 @@ import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
-import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -118,7 +117,7 @@ class _RDHubHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
 /// continuously from expanded (`0.0`) to condensed (`1.0`). When [progress] is `null`
 /// (large-text fallback or direct standalone render), renders the static vertical layout.
 ///
-/// Rebuilds only on KPI / status-filter / pulse changes — never on a search keystroke or
+/// Rebuilds only on KPI or status-filter changes — never on a search keystroke or
 /// `Paid to PO` month step.
 class RDHubHeader extends ConsumerWidget {
   final double? progress;
@@ -176,11 +175,14 @@ class RDHubHeader extends ConsumerWidget {
             isRtl: isRtl,
             isExpandedWide: wide,
           );
+          final boxHeight = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : geometry.currentHeight;
           return Skeletonizer(
             enabled: isLoading,
             child: SizedBox(
               width: constraints.maxWidth,
-              height: geometry.currentHeight,
+              height: boxHeight,
               child: Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
@@ -275,13 +277,6 @@ class _HeroInHandCard extends ConsumerWidget {
     final statusFilter = ref.watch(
       rDHubFiltersProvider.select((s) => s.status),
     );
-    final pulse = ref.watch(
-      rDHubKpiPulseProvider.select(
-        (p) => p == null
-            ? null
-            : (sequence: p.sequence, delta: p.deltas[RDMonthlyFilter.inHand]),
-      ),
-    );
     final isSelected = statusFilter == RDMonthlyFilter.inHand;
     final hasInHand = kpis.inHandCount > 0;
 
@@ -338,9 +333,9 @@ class _HeroInHandCard extends ConsumerWidget {
           .setStatus(isSelected ? RDMonthlyFilter.all : RDMonthlyFilter.inHand);
     }
 
-    final isCondensed = geometry?.isCondensed ?? false;
-    final isWideCondensed = isCondensed && (geometry?.isExpandedWide ?? false);
-    final tMorph = geometry?.progress ?? 0.0;
+    final tMorph = geometry?.tileMorph ?? 0.0;
+    final isExpandedWide = geometry?.isExpandedWide ?? false;
+    final detailsFactor = geometry?.detailsFactor ?? 1.0;
     final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
 
     final Widget proportionalBar = ClipRRect(
@@ -348,6 +343,7 @@ class _HeroInHandCard extends ConsumerWidget {
       child: SizedBox(
         height: AppDimensions.progressBarThin,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < buckets.length; i++) ...[
               if (i > 0) const SizedBox(width: AppShapes.groupGap),
@@ -361,218 +357,328 @@ class _HeroInHandCard extends ConsumerWidget {
       ),
     );
 
-    final Widget deltaChip = pulse?.delta == null
-        ? const SizedBox.shrink()
-        : _PulseDeltaChip(
-            label: pulse!.delta!,
-            background: fg,
-            foreground: isSelected ? baseFg : baseBg,
-          );
-
-    final Widget body;
-    if (isCondensed && !isWideCondensed) {
-      // 2-Row Micro-Dock Row 1: full-width slim bar with label + count + mini bar + figure.
-      body = Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.paddingMd,
-          vertical: AppDimensions.paddingXs,
-        ),
-        child: Row(
-          children: [
-            Text(
-              strings.inHand,
-              style:
-                  (isSelected
-                          ? emphasized.labelMedium
-                          : theme.textTheme.labelMedium)
-                      ?.copyWith(color: fg),
-              maxLines: 1,
+    final Widget legendStrip = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < buckets.length; i++) ...[
+            if (i > 0) AppSpacings.gapMd,
+            SizedBox(
+              width: AppDimensions.badgeSizeSm,
+              height: AppDimensions.badgeSizeSm,
+              child: Material(color: buckets[i].color, shape: AppShapes.pill),
             ),
             AppSpacings.gapXs,
             Text(
-              '${kpis.inHandCount}',
-              style: theme.textTheme.labelSmall?.copyWith(color: fg),
+              buckets[i].label,
+              style: theme.textTheme.labelMedium?.copyWith(color: fg),
               maxLines: 1,
             ),
-            if (isSelected) ...[
-              AppSpacings.gapXxs,
-              AppIcon(
-                HugeIcons.strokeRoundedTick02,
-                size: AppDimensions.iconXs,
-                color: fg,
-                emphasized: true,
-              ),
-            ],
-            if (buckets.isNotEmpty && pulse?.delta == null) ...[
-              AppSpacings.gapSm,
-              Expanded(child: proportionalBar),
-              AppSpacings.gapSm,
-            ] else
-              const Spacer(),
-            Flexible(
-              flex: pulse?.delta != null ? 2 : 0,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerEnd,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedFigure(
-                      value: kpis.inHandAmount,
-                      format: _formatRupees,
-                      style: emphasized.titleSmall?.copyWith(color: fg),
-                    ),
-                    if (pulse?.delta != null) ...[AppSpacings.gapXs, deltaChip],
-                  ],
-                ),
-              ),
-            ),
           ],
-        ),
-      );
-    } else if (isWideCondensed) {
-      // Desktop 1-Row 5-Tile Dock slot 1.
-      body = Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.paddingMd,
-          vertical: AppDimensions.paddingXs,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    strings.inHand,
-                    style:
-                        (isSelected
-                                ? emphasized.labelSmall
-                                : theme.textTheme.labelSmall)
-                            ?.copyWith(color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (pulse?.delta != null) ...[AppSpacings.gapXs, deltaChip],
-              ],
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: AnimatedFigure(
-                value: kpis.inHandAmount,
-                format: _formatRupees,
-                style: emphasized.titleSmall?.copyWith(color: fg),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
+        ],
+      ),
+    );
+
+    final Widget body;
+    if (geometry == null || isExpandedWide) {
+      // Static large-text fallback (t=0) and Desktop wide Bento → Slot 1 of 5 morph.
       final padH = lerpDouble(
         AppDimensions.paddingLg,
         AppDimensions.paddingMd,
         tMorph,
       )!;
       final padV = lerpDouble(
-        AppDimensions.paddingLg,
+        geometry == null ? AppDimensions.paddingLg : AppDimensions.paddingMd,
         AppDimensions.paddingXs,
         tMorph,
       )!;
-      final expandedContent = Padding(
+      final labelStyle = TextStyle.lerp(
+        isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
+        isSelected ? emphasized.labelSmall : theme.textTheme.labelSmall,
+        tMorph,
+      )?.copyWith(color: fg);
+      final figureStyle = TextStyle.lerp(
+        emphasized.headlineSmall,
+        emphasized.titleSmall,
+        tMorph,
+      )?.copyWith(color: fg);
+
+      body = Padding(
         padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: geometry == null ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TileHeaderRow(
-                  label: strings.inHand,
-                  count: kpis.inHandCount,
-                  foreground: fg,
-                  isSelected: isSelected,
-                ),
-                AppSpacings.gapXs,
-                Row(
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: AnimatedFigure(
-                          value: kpis.inHandAmount,
-                          format: _formatRupees,
-                          style: emphasized.headlineSmall?.copyWith(color: fg),
-                        ),
+            _MorphingHeaderRow(
+              label: strings.inHand,
+              labelStyle: labelStyle,
+              count: kpis.inHandCount,
+              countStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
+              detailsFactor: detailsFactor,
+              detailsOpacity: detailsOpacity,
+              foreground: fg,
+              isSelected: isSelected,
+              tickSize: lerpDouble(
+                AppDimensions.iconSm,
+                AppDimensions.iconXs,
+                tMorph,
+              )!,
+            ),
+            SizedBox(height: lerpDouble(AppDimensions.paddingXs, 0.0, tMorph)!),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: AnimatedFigure(
+                value: kpis.inHandAmount,
+                format: _formatRupees,
+                style: figureStyle,
+              ),
+            ),
+            if (detailsFactor > 0)
+              _CollapsingDetail(
+                factor: detailsFactor,
+                opacity: detailsOpacity,
+                topPadding: AppDimensions.paddingSm,
+                child: buckets.isEmpty
+                    ? Text(
+                        strings.nothingToDeposit,
+                        style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          proportionalBar,
+                          AppSpacings.gapSm,
+                          if (geometry == null)
+                            Wrap(
+                              spacing: AppDimensions.paddingMd,
+                              runSpacing: AppDimensions.paddingXs,
+                              children: [
+                                for (final bucket in buckets)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: AppDimensions.badgeSizeSm,
+                                        height: AppDimensions.badgeSizeSm,
+                                        child: Material(
+                                          color: bucket.color,
+                                          shape: AppShapes.pill,
+                                        ),
+                                      ),
+                                      AppSpacings.gapXs,
+                                      Flexible(
+                                        child: Text(
+                                          bucket.label,
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(color: fg),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            )
+                          else
+                            legendStrip,
+                        ],
                       ),
-                    ),
-                    if (pulse?.delta != null) ...[AppSpacings.gapSm, deltaChip],
-                  ],
-                ),
-              ],
-            ),
-            AppSpacings.gapSm,
-            Opacity(
-              opacity: detailsOpacity,
-              child: buckets.isEmpty
-                  ? Text(
-                      strings.nothingToDeposit,
-                      style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        proportionalBar,
-                        AppSpacings.gapSm,
-                        Wrap(
-                          spacing: AppDimensions.paddingMd,
-                          runSpacing: AppDimensions.paddingXs,
-                          children: [
-                            for (final bucket in buckets)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: AppDimensions.badgeSizeSm,
-                                    height: AppDimensions.badgeSizeSm,
-                                    child: Material(
-                                      color: bucket.color,
-                                      shape: AppShapes.pill,
-                                    ),
-                                  ),
-                                  AppSpacings.gapXs,
-                                  Flexible(
-                                    child: Text(
-                                      bucket.label,
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(color: fg),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-            ),
+              ),
           ],
         ),
       );
-      body = geometry != null && tMorph > 0
-          ? _SafeMorphViewport(child: expandedContent)
-          : expandedContent;
+    } else {
+      // Mobile / tablet: continuous single-tree morph from Hero card to slim full-width bar.
+      // Label glides topStart → centerStart; amount glides tightly from directly below label
+      // to right-aligned centerEnd with bounded width so long figures scale instead of colliding.
+      final padH = lerpDouble(
+        AppDimensions.paddingLg,
+        AppDimensions.paddingMd,
+        tMorph,
+      )!;
+      final padV = lerpDouble(
+        AppDimensions.paddingMd,
+        AppDimensions.paddingXs,
+        tMorph,
+      )!;
+      final labelStyle = TextStyle.lerp(
+        isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
+        isSelected ? emphasized.labelMedium : theme.textTheme.labelMedium,
+        tMorph,
+      )?.copyWith(color: fg);
+      final countStyle = TextStyle.lerp(
+        theme.textTheme.labelLarge,
+        theme.textTheme.labelSmall,
+        tMorph,
+      )?.copyWith(color: fg);
+      final figureStyle = TextStyle.lerp(
+        emphasized.headlineSmall,
+        emphasized.titleSmall,
+        tMorph,
+      )?.copyWith(color: fg);
+      final tickSize = lerpDouble(
+        AppDimensions.iconSm,
+        AppDimensions.iconXs,
+        tMorph,
+      )!;
+      final labelMetrics = theme.textTheme.labelLarge;
+      final ambientScale = MediaQuery.textScalerOf(
+        context,
+      ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
+      final expandedFigureTop =
+          (labelMetrics?.fontSize ?? AppDimensions.iconSm) *
+              (labelMetrics?.height ?? 1.4) *
+              ambientScale +
+          AppDimensions.paddingXs;
+      final textDirection = Directionality.of(context);
+
+      body = Padding(
+        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final labelMaxW =
+                      box.maxWidth * lerpDouble(1.0, 0.44, tMorph)!;
+                  final figureMaxW =
+                      box.maxWidth * lerpDouble(1.0, 0.54, tMorph)!;
+                  return Stack(
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.lerp(
+                          AlignmentDirectional.topStart,
+                          AlignmentDirectional.centerStart,
+                          tMorph,
+                        )!,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: labelMaxW),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  strings.inHand,
+                                  style: labelStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              AppSpacings.gapXs,
+                              if (detailsFactor > 0)
+                                ClipRect(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    widthFactor: detailsFactor,
+                                    heightFactor: 1.0,
+                                    child: Opacity(
+                                      opacity: detailsOpacity,
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              end: AppDimensions.paddingXxs,
+                                            ),
+                                        child: AppIcon(
+                                          HugeIcons.strokeRoundedUser,
+                                          size: AppDimensions.iconXs,
+                                          color: fg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                '${kpis.inHandCount}',
+                                style: countStyle,
+                                maxLines: 1,
+                              ),
+                              if (isSelected) ...[
+                                AppSpacings.gapXs,
+                                AppIcon(
+                                  HugeIcons.strokeRoundedTick02,
+                                  size: tickSize,
+                                  color: fg,
+                                  emphasized: true,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned.directional(
+                        textDirection: textDirection,
+                        top: lerpDouble(expandedFigureTop, 0.0, tMorph),
+                        bottom: 0,
+                        start: 0,
+                        end: 0,
+                        child: Align(
+                          alignment: AlignmentDirectional.lerp(
+                            AlignmentDirectional.topStart,
+                            AlignmentDirectional.centerEnd,
+                            tMorph,
+                          )!,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: figureMaxW),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.lerp(
+                                AlignmentDirectional.centerStart,
+                                AlignmentDirectional.centerEnd,
+                                tMorph,
+                              )!,
+                              child: AnimatedFigure(
+                                value: kpis.inHandAmount,
+                                format: _formatRupees,
+                                style: figureStyle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (buckets.isNotEmpty) ...[
+              SizedBox(
+                height: lerpDouble(
+                  AppDimensions.paddingSm,
+                  AppDimensions.paddingXxs,
+                  tMorph,
+                )!,
+              ),
+              proportionalBar,
+              if (detailsFactor > 0)
+                _CollapsingDetail(
+                  factor: detailsFactor,
+                  opacity: detailsOpacity,
+                  topPadding: AppDimensions.paddingSm,
+                  child: legendStrip,
+                ),
+            ] else if (detailsFactor > 0)
+              _CollapsingDetail(
+                factor: detailsFactor,
+                opacity: detailsOpacity,
+                topPadding: AppDimensions.paddingSm,
+                child: Text(
+                  strings.nothingToDeposit,
+                  style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+      );
     }
 
     return Semantics(
@@ -593,18 +699,19 @@ class _HeroInHandCard extends ConsumerWidget {
             ),
       hint: strings.filterHint(label: strings.inHand),
       child: ExcludeSemantics(
-        child: _PulseTileShell(
-          sequence: pulse?.delta != null ? pulse!.sequence : null,
-          child: AppGroupTile(
-            borderRadius:
-                slot?.borderRadius ??
-                BorderRadius.circular(AppShapes.extraLarge),
-            selected: isSelected,
-            color: baseBg,
-            selectedColor: baseFg,
-            onTap: onTap,
-            child: body,
-          ),
+        child: AppGroupTile(
+          borderRadius:
+              slot?.borderRadius ?? BorderRadius.circular(AppShapes.extraLarge),
+          selectedBorderRadius: geometry == null
+              ? null
+              : BorderRadius.circular(
+                  lerpDouble(AppShapes.large, AppShapes.medium, tMorph)!,
+                ),
+          selected: isSelected,
+          color: baseBg,
+          selectedColor: baseFg,
+          onTap: onTap,
+          child: body,
         ),
       ),
     );
@@ -613,7 +720,7 @@ class _HeroInHandCard extends ConsumerWidget {
 
 /// Hosts one of the 4 live cluster tiles (`Due`, `Overdue`, `Receivable`, `Settled`) with
 /// isolated Riverpod subscriptions. Used both inside the morphing [Stack] and the large-text
-/// vertical fallback so colors, captions, semantics, and KPI pulse logic live in one place.
+/// vertical fallback so colors, captions, and semantics live in one place.
 class _LiveClusterTileHost extends ConsumerWidget {
   final RDMonthlyFilter filter;
   final RDHubDockGeometry? geometry;
@@ -637,12 +744,6 @@ class _LiveClusterTileHost extends ConsumerWidget {
     final statusFilter = ref.watch(
       rDHubFiltersProvider.select((s) => s.status),
     );
-    final pulse = ref.watch(
-      rDHubKpiPulseProvider.select(
-        (p) =>
-            p == null ? null : (sequence: p.sequence, delta: p.deltas[filter]),
-      ),
-    );
     final filters = ref.read(rDHubFiltersProvider.notifier);
 
     void onTap() {
@@ -659,97 +760,84 @@ class _LiveClusterTileHost extends ConsumerWidget {
         : (background: scheme.raised, foreground: scheme.onSurfaceVariant);
 
     final isSelected = statusFilter == filter;
-    final isCondensed = geometry?.isCondensed ?? false;
-    final useShortReceivable =
-        isCondensed && !(geometry?.isExpandedWide ?? false);
     final borderRadius =
         slot?.borderRadius ??
         fallbackBorderRadius ??
         AppShapes.groupRadius(AppGroupPosition.single);
 
-    return _PulseTileShell(
-      sequence: pulse?.delta != null ? pulse!.sequence : null,
-      child: switch (filter) {
-        RDMonthlyFilter.due => _ClusterMetricTile(
-          label: strings.due,
-          amount: kpis.dueAmount.toRupeeFormat(),
-          figureValue: kpis.dueAmount,
-          count: kpis.dueCount,
-          caption: kpis.dueCount > 0 ? strings.thisMonth : strings.allCaughtUp,
-          colors: activeOrMuted(
-            kpis.dueCount > 0,
-            background: scheme.primaryContainer,
-            foreground: scheme.onPrimaryContainer,
-          ),
-          borderRadius: borderRadius,
-          isSelected: isSelected,
-          onTap: onTap,
-          hint: strings.filterHint(label: strings.due),
-          geometry: geometry,
-          deltaLabel: pulse?.delta,
+    return switch (filter) {
+      RDMonthlyFilter.due => _ClusterMetricTile(
+        label: strings.due,
+        amount: kpis.dueAmount.toRupeeFormat(),
+        figureValue: kpis.dueAmount,
+        count: kpis.dueCount,
+        caption: kpis.dueCount > 0 ? strings.thisMonth : strings.allCaughtUp,
+        colors: activeOrMuted(
+          kpis.dueCount > 0,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
         ),
-        RDMonthlyFilter.overdue => _ClusterMetricTile(
-          label: strings.overdue,
-          amount: kpis.overdueAmount.toRupeeFormat(),
-          figureValue: kpis.overdueAmount,
-          count: kpis.overdueCount,
-          caption: kpis.overdueCount > 0
-              ? strings.pastDueMonths(n: kpis.overdueMonths)
-              : strings.allCaughtUp,
-          colors: activeOrMuted(
-            kpis.overdueCount > 0,
-            background: financial.overdue.container,
-            foreground: financial.overdue.onContainer,
-          ),
-          borderRadius: borderRadius,
-          isSelected: isSelected,
-          onTap: onTap,
-          hint: strings.filterHint(label: strings.overdue),
-          geometry: geometry,
-          deltaLabel: pulse?.delta,
+        borderRadius: borderRadius,
+        isSelected: isSelected,
+        onTap: onTap,
+        hint: strings.filterHint(label: strings.due),
+        geometry: geometry,
+      ),
+      RDMonthlyFilter.overdue => _ClusterMetricTile(
+        label: strings.overdue,
+        amount: kpis.overdueAmount.toRupeeFormat(),
+        figureValue: kpis.overdueAmount,
+        count: kpis.overdueCount,
+        caption: kpis.overdueCount > 0
+            ? strings.pastDueMonths(n: kpis.overdueMonths)
+            : strings.allCaughtUp,
+        colors: activeOrMuted(
+          kpis.overdueCount > 0,
+          background: financial.overdue.container,
+          foreground: financial.overdue.onContainer,
         ),
-        RDMonthlyFilter.receivable => _ClusterMetricTile(
-          label: useShortReceivable
-              ? strings.receivableShort
-              : strings.receivable,
-          semanticsLabel: strings.receivable,
-          amount: kpis.receivableAmount.toRupeeFormat(),
-          figureValue: kpis.receivableAmount,
-          count: kpis.receivableCount,
-          caption: kpis.receivableCount > 0
-              ? strings.fromPocket
-              : strings.allCaughtUp,
-          colors: activeOrMuted(
-            kpis.receivableCount > 0,
-            background: financial.receivable.container,
-            foreground: financial.receivable.onContainer,
-          ),
-          borderRadius: borderRadius,
-          isSelected: isSelected,
-          onTap: onTap,
-          hint: strings.filterHint(label: strings.receivable),
-          geometry: geometry,
-          deltaLabel: pulse?.delta,
+        borderRadius: borderRadius,
+        isSelected: isSelected,
+        onTap: onTap,
+        hint: strings.filterHint(label: strings.overdue),
+        geometry: geometry,
+      ),
+      RDMonthlyFilter.receivable => _ClusterMetricTile(
+        label: strings.receivable,
+        amount: kpis.receivableAmount.toRupeeFormat(),
+        figureValue: kpis.receivableAmount,
+        count: kpis.receivableCount,
+        caption: kpis.receivableCount > 0
+            ? strings.fromPocket
+            : strings.allCaughtUp,
+        colors: activeOrMuted(
+          kpis.receivableCount > 0,
+          background: financial.receivable.container,
+          foreground: financial.receivable.onContainer,
         ),
-        RDMonthlyFilter.settled => _SettledClusterTile(
-          settledCount: kpis.settledCount,
-          totalCount: kpis.totalCollectingCount,
-          colors: activeOrMuted(
-            kpis.settledCount > 0,
-            background: financial.settled.container,
-            foreground: financial.settled.onContainer,
-          ),
-          borderRadius: borderRadius,
-          isSelected: isSelected,
-          onTap: onTap,
-          geometry: geometry,
-          deltaLabel: pulse?.delta,
+        borderRadius: borderRadius,
+        isSelected: isSelected,
+        onTap: onTap,
+        hint: strings.filterHint(label: strings.receivable),
+        geometry: geometry,
+      ),
+      RDMonthlyFilter.settled => _SettledClusterTile(
+        settledCount: kpis.settledCount,
+        totalCount: kpis.totalCollectingCount,
+        colors: activeOrMuted(
+          kpis.settledCount > 0,
+          background: financial.settled.container,
+          foreground: financial.settled.onContainer,
         ),
-        RDMonthlyFilter.all ||
-        RDMonthlyFilter.inHand ||
-        RDMonthlyFilter.paidToPo => const SizedBox.shrink(),
-      },
-    );
+        borderRadius: borderRadius,
+        isSelected: isSelected,
+        onTap: onTap,
+        geometry: geometry,
+      ),
+      RDMonthlyFilter.all ||
+      RDMonthlyFilter.inHand ||
+      RDMonthlyFilter.paidToPo => const SizedBox.shrink(),
+    };
   }
 }
 
@@ -832,10 +920,12 @@ class _LiveCluster extends StatelessWidget {
   }
 }
 
-/// One money tile inside the 2×2 live cluster (`Due`, `Overdue`, `Receivable`).
+/// One money tile inside the live cluster (`Due`, `Overdue`, `Receivable`).
+///
+/// Uses a single continuous widget tree driven by [RDHubDockGeometry.progress] (`TextStyle.lerp`
+/// + collapsing details) with zero threshold swaps or clipping hacks.
 class _ClusterMetricTile extends StatelessWidget {
   final String label;
-  final String? semanticsLabel;
   final String amount;
   final double figureValue;
   final int count;
@@ -846,11 +936,9 @@ class _ClusterMetricTile extends StatelessWidget {
   final VoidCallback onTap;
   final String hint;
   final RDHubDockGeometry? geometry;
-  final String? deltaLabel;
 
   const _ClusterMetricTile({
     required this.label,
-    this.semanticsLabel,
     required this.amount,
     required this.figureValue,
     required this.count,
@@ -861,7 +949,6 @@ class _ClusterMetricTile extends StatelessWidget {
     required this.onTap,
     required this.hint,
     this.geometry,
-    this.deltaLabel,
   });
 
   @override
@@ -870,124 +957,69 @@ class _ClusterMetricTile extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
     final strings = t.recurringDeposits.monthlyOperations.kpis;
     final fg = isSelected ? colors.background : colors.foreground;
-    final isCondensed = geometry?.isCondensed ?? false;
-    final tMorph = geometry?.progress ?? 0.0;
+
+    final tMorph = geometry?.tileMorph ?? 0.0;
+    final detailsFactor = geometry?.detailsFactor ?? 1.0;
     final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
 
-    final Widget body;
-    if (isCondensed) {
-      body = Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.paddingSm,
-          vertical: AppDimensions.paddingXs,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style:
-                        (isSelected
-                                ? emphasized.labelSmall
-                                : theme.textTheme.labelSmall)
-                            ?.copyWith(color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isSelected)
-                  AppIcon(
-                    HugeIcons.strokeRoundedTick02,
-                    size: AppDimensions.iconXs,
-                    color: fg,
-                    emphasized: true,
-                  ),
-              ],
+    final padH = lerpDouble(
+      AppDimensions.paddingLg,
+      AppDimensions.paddingSm,
+      tMorph,
+    )!;
+    final padV = lerpDouble(
+      AppDimensions.paddingMd,
+      AppDimensions.paddingXs,
+      tMorph,
+    )!;
+    final labelStyle = TextStyle.lerp(
+      isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
+      isSelected ? emphasized.labelSmall : theme.textTheme.labelSmall,
+      tMorph,
+    )?.copyWith(color: fg);
+    final figureStyle = TextStyle.lerp(
+      emphasized.titleLarge,
+      emphasized.labelLarge,
+      tMorph,
+    )?.copyWith(color: fg);
+
+    final body = Padding(
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MorphingHeaderRow(
+            label: label,
+            labelStyle: labelStyle,
+            count: count,
+            countStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
+            detailsFactor: detailsFactor,
+            detailsOpacity: detailsOpacity,
+            foreground: fg,
+            isSelected: isSelected,
+            tickSize: lerpDouble(
+              AppDimensions.iconSm,
+              AppDimensions.iconXs,
+              tMorph,
+            )!,
+          ),
+          SizedBox(height: lerpDouble(AppDimensions.paddingXs, 0.0, tMorph)!),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: AnimatedFigure(
+              value: figureValue,
+              format: _formatRupees,
+              style: figureStyle,
             ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedFigure(
-                    value: figureValue,
-                    format: _formatRupees,
-                    style: emphasized.labelLarge?.copyWith(color: fg),
-                  ),
-                  if (deltaLabel != null) ...[
-                    AppSpacings.gapXxs,
-                    _PulseDeltaChip(
-                      label: deltaLabel!,
-                      background: fg,
-                      foreground: isSelected
-                          ? colors.foreground
-                          : colors.background,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      final padH = lerpDouble(
-        AppDimensions.paddingLg,
-        AppDimensions.paddingSm,
-        tMorph,
-      )!;
-      final padV = lerpDouble(
-        AppDimensions.paddingMd,
-        AppDimensions.paddingXs,
-        tMorph,
-      )!;
-      final expandedContent = Padding(
-        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TileHeaderRow(
-              label: label,
-              count: count,
-              foreground: fg,
-              isSelected: isSelected,
-            ),
-            AppSpacings.gapXs,
-            Row(
-              children: [
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AnimatedFigure(
-                      value: figureValue,
-                      format: _formatRupees,
-                      style: emphasized.titleLarge?.copyWith(color: fg),
-                    ),
-                  ),
-                ),
-                if (deltaLabel != null) ...[
-                  AppSpacings.gapXs,
-                  _PulseDeltaChip(
-                    label: deltaLabel!,
-                    background: fg,
-                    foreground: isSelected
-                        ? colors.foreground
-                        : colors.background,
-                  ),
-                ],
-              ],
-            ),
-            AppSpacings.gapXxs,
-            Opacity(
+          ),
+          if (detailsFactor > 0)
+            _CollapsingDetail(
+              factor: detailsFactor,
               opacity: detailsOpacity,
+              topPadding: AppDimensions.paddingXxs,
               child: Text(
                 caption,
                 style: theme.textTheme.labelMedium?.copyWith(color: fg),
@@ -995,20 +1027,16 @@ class _ClusterMetricTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          ],
-        ),
-      );
-      body = geometry != null && tMorph > 0
-          ? _SafeMorphViewport(child: expandedContent)
-          : expandedContent;
-    }
+        ],
+      ),
+    );
 
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
       label: strings.tileSemantics(
-        label: semanticsLabel ?? label,
+        label: label,
         amount: amount,
         caption: caption,
       ),
@@ -1016,6 +1044,11 @@ class _ClusterMetricTile extends StatelessWidget {
       child: ExcludeSemantics(
         child: AppGroupTile(
           borderRadius: borderRadius,
+          selectedBorderRadius: geometry == null
+              ? null
+              : BorderRadius.circular(
+                  lerpDouble(AppShapes.large, AppShapes.small, tMorph)!,
+                ),
           selected: isSelected,
           color: colors.background,
           selectedColor: colors.foreground,
@@ -1027,7 +1060,9 @@ class _ClusterMetricTile extends StatelessWidget {
   }
 }
 
-/// Live `Settled` (`✓ | ✓`) cell inside the 2×2 cluster: ratio + percentage + flat M3E bar.
+/// Live `Settled` (`✓ | ✓`) cell inside the live cluster: ratio + percentage + flat M3E bar.
+///
+/// Uses a single continuous widget tree driven by [RDHubDockGeometry.progress].
 class _SettledClusterTile extends StatelessWidget {
   final int settledCount;
   final int totalCount;
@@ -1036,7 +1071,6 @@ class _SettledClusterTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final RDHubDockGeometry? geometry;
-  final String? deltaLabel;
 
   const _SettledClusterTile({
     required this.settledCount,
@@ -1046,7 +1080,6 @@ class _SettledClusterTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.geometry,
-    this.deltaLabel,
   });
 
   @override
@@ -1064,136 +1097,95 @@ class _SettledClusterTile extends StatelessWidget {
       settled: settledCount,
       total: totalCount,
     );
-    final compactRatioText = strings.settledCompact(
-      settled: settledCount,
-      total: totalCount,
-    );
     final percentText = strings.settledPercent(percent: percent);
-    final isCondensed = geometry?.isCondensed ?? false;
-    final tMorph = geometry?.progress ?? 0.0;
+
+    final tMorph = geometry?.tileMorph ?? 0.0;
+    final detailsFactor = geometry?.detailsFactor ?? 1.0;
     final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
 
-    final Widget body;
-    if (isCondensed) {
-      body = Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.paddingSm,
-          vertical: AppDimensions.paddingXs,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    strings.settled,
-                    style:
-                        (isSelected
-                                ? emphasized.labelSmall
-                                : theme.textTheme.labelSmall)
-                            ?.copyWith(color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+    final padH = lerpDouble(
+      AppDimensions.paddingLg,
+      AppDimensions.paddingSm,
+      tMorph,
+    )!;
+    final padV = lerpDouble(
+      AppDimensions.paddingMd,
+      AppDimensions.paddingXs,
+      tMorph,
+    )!;
+    final labelStyle = TextStyle.lerp(
+      isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
+      isSelected ? emphasized.labelSmall : theme.textTheme.labelSmall,
+      tMorph,
+    )?.copyWith(color: fg);
+    final figureStyle = TextStyle.lerp(
+      emphasized.titleLarge,
+      emphasized.labelLarge,
+      tMorph,
+    )?.copyWith(color: fg);
+
+    final body = Padding(
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MorphingHeaderRow(
+            label: strings.settled,
+            labelStyle: labelStyle,
+            detailsFactor: detailsFactor,
+            detailsOpacity: detailsOpacity,
+            foreground: fg,
+            isSelected: isSelected,
+            tickSize: lerpDouble(
+              AppDimensions.iconSm,
+              AppDimensions.iconXs,
+              tMorph,
+            )!,
+          ),
+          SizedBox(height: lerpDouble(AppDimensions.paddingXs, 0.0, tMorph)!),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(ratioText, style: figureStyle, maxLines: 1),
                 ),
-                if (isSelected)
-                  AppIcon(
-                    HugeIcons.strokeRoundedTick02,
-                    size: AppDimensions.iconXs,
-                    color: fg,
-                    emphasized: true,
-                  ),
-              ],
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    compactRatioText,
-                    style: emphasized.labelLarge?.copyWith(color: fg),
-                    maxLines: 1,
-                  ),
-                  if (deltaLabel != null) ...[
-                    AppSpacings.gapXxs,
-                    _PulseDeltaChip(
-                      label: deltaLabel!,
-                      background: fg,
-                      foreground: isSelected
-                          ? colors.foreground
-                          : colors.background,
-                    ),
-                  ],
-                ],
               ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      final padH = lerpDouble(
-        AppDimensions.paddingLg,
-        AppDimensions.paddingSm,
-        tMorph,
-      )!;
-      final padV = lerpDouble(
-        AppDimensions.paddingMd,
-        AppDimensions.paddingXs,
-        tMorph,
-      )!;
-      final expandedContent = Padding(
-        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TileHeaderRow(
-              label: strings.settled,
-              foreground: fg,
-              isSelected: isSelected,
-            ),
-            AppSpacings.gapXs,
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      ratioText,
-                      style: emphasized.titleLarge?.copyWith(color: fg),
-                      maxLines: 1,
+              if (detailsFactor > 0)
+                ClipRect(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    widthFactor: detailsFactor,
+                    heightFactor: 1.0,
+                    child: Opacity(
+                      opacity: detailsOpacity,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppDimensions.paddingXs,
+                        ),
+                        child: Text(
+                          percentText,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: fg,
+                          ),
+                          maxLines: 1,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                AppSpacings.gapXs,
-                if (deltaLabel != null)
-                  _PulseDeltaChip(
-                    label: deltaLabel!,
-                    background: fg,
-                    foreground: isSelected
-                        ? colors.foreground
-                        : colors.background,
-                  )
-                else
-                  Text(
-                    percentText,
-                    style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                    maxLines: 1,
-                  ),
-              ],
-            ),
-            AppSpacings.gapSm,
-            Opacity(
+            ],
+          ),
+          if (detailsFactor > 0)
+            _CollapsingDetail(
+              factor: detailsFactor,
               opacity: detailsOpacity,
+              topPadding: AppDimensions.paddingSm,
               child: AppLinearProgress(
                 value: ratio,
                 wavy: false,
@@ -1201,13 +1193,9 @@ class _SettledClusterTile extends StatelessWidget {
                 trackColor: fg.withValues(alpha: AppDimensions.opacityHairline),
               ),
             ),
-          ],
-        ),
-      );
-      body = geometry != null && tMorph > 0
-          ? _SafeMorphViewport(child: expandedContent)
-          : expandedContent;
-    }
+        ],
+      ),
+    );
 
     return Semantics(
       container: true,
@@ -1222,6 +1210,11 @@ class _SettledClusterTile extends StatelessWidget {
       child: ExcludeSemantics(
         child: AppGroupTile(
           borderRadius: borderRadius,
+          selectedBorderRadius: geometry == null
+              ? null
+              : BorderRadius.circular(
+                  lerpDouble(AppShapes.large, AppShapes.small, tMorph)!,
+                ),
           selected: isSelected,
           color: colors.background,
           selectedColor: colors.foreground,
@@ -1233,94 +1226,111 @@ class _SettledClusterTile extends StatelessWidget {
   }
 }
 
-/// Clips intermediate mid-morph frames cleanly so fading expanded details never throw a
-/// `RenderFlex` overflow while the tile height interpolates toward the micro-dock.
-class _SafeMorphViewport extends StatelessWidget {
-  final Widget child;
-
-  const _SafeMorphViewport({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      child: OverflowBox(
-        alignment: AlignmentDirectional.topStart,
-        minHeight: 0,
-        maxHeight: double.infinity,
-        child: child,
-      ),
-    );
-  }
-}
-
-/// Plays a 1-beat M3E scale pulse (`1.0 → 1.035 → 1.0`) whenever [sequence] changes,
-/// coming cleanly to rest so `pumpAndSettle` always terminates.
-class _PulseTileShell extends StatelessWidget {
-  final int? sequence;
-  final Widget child;
-
-  const _PulseTileShell({required this.sequence, required this.child});
-
-  static const double _peakScale = 1.035;
-  static const double _riseFraction = 0.35;
-
-  @override
-  Widget build(BuildContext context) {
-    if (sequence == null || MediaQuery.disableAnimationsOf(context)) {
-      return child;
-    }
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<int>(sequence!),
-      tween: Tween<double>(begin: 0.0, end: 1.0),
-      duration: AppMotion.spatialFastDuration,
-      builder: (context, t, child) {
-        final double scale;
-        if (t < _riseFraction) {
-          final rise = AppMotion.effectsFastCurve.transform(
-            (t / _riseFraction).clamp(0.0, 1.0),
-          );
-          scale = lerpDouble(1.0, _peakScale, rise)!;
-        } else {
-          final fall = AppMotion.effectsCurve.transform(
-            ((t - _riseFraction) / (1.0 - _riseFraction)).clamp(0.0, 1.0),
-          );
-          scale = lerpDouble(_peakScale, 1.0, fall)!;
-        }
-        return Transform.scale(scale: scale, child: child);
-      },
-      child: child,
-    );
-  }
-}
-
-/// High-contrast transient delta chip (`+₹2,500`, `-₹2,500`, `+1`) rendered on a pulsed KPI.
-class _PulseDeltaChip extends StatelessWidget {
+/// Continuously morphing label row shared by live KPI tiles: label scales cleanly with
+/// `FittedBox` (never truncating or swapping abbreviations) while the optional count fades
+/// and collapses smoothly via [detailsFactor].
+class _MorphingHeaderRow extends StatelessWidget {
   final String label;
-  final Color background;
+  final TextStyle? labelStyle;
+  final int? count;
+  final TextStyle? countStyle;
+  final double detailsFactor;
+  final double detailsOpacity;
   final Color foreground;
+  final bool isSelected;
+  final double tickSize;
 
-  const _PulseDeltaChip({
+  const _MorphingHeaderRow({
     required this.label,
-    required this.background,
+    required this.labelStyle,
+    this.count,
+    this.countStyle,
+    required this.detailsFactor,
+    required this.detailsOpacity,
     required this.foreground,
+    required this.isSelected,
+    required this.tickSize,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: background,
-      shape: AppShapes.pill,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.paddingXs,
-          vertical: AppDimensions.paddingXxs,
+    return Row(
+      children: [
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(label, style: labelStyle, maxLines: 1),
+          ),
         ),
-        child: Text(
-          label,
-          style: AppTypography.emphasizedOf(
-            context,
-          ).labelSmall?.copyWith(color: foreground),
-          maxLines: 1,
+        if (count != null && detailsFactor > 0)
+          ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              widthFactor: detailsFactor,
+              heightFactor: 1.0,
+              child: Opacity(
+                opacity: detailsOpacity,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppDimensions.paddingXs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon(
+                        HugeIcons.strokeRoundedUser,
+                        size: AppDimensions.iconXs,
+                        color: foreground,
+                      ),
+                      AppSpacings.gapXxs,
+                      Text('$count', style: countStyle, maxLines: 1),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (isSelected) ...[
+          AppSpacings.gapXxs,
+          AppIcon(
+            HugeIcons.strokeRoundedTick02,
+            size: tickSize,
+            color: foreground,
+            emphasized: true,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Smoothly fades and collapses a secondary detail block to zero height during scroll morph.
+class _CollapsingDetail extends StatelessWidget {
+  final double factor;
+  final double opacity;
+  final double topPadding;
+  final Widget child;
+
+  const _CollapsingDetail({
+    required this.factor,
+    required this.opacity,
+    required this.topPadding,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: factor,
+        child: Opacity(
+          opacity: opacity,
+          child: Padding(
+            padding: EdgeInsets.only(top: topPadding),
+            child: child,
+          ),
         ),
       ),
     );

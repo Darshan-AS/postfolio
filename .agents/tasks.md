@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## ✨ Monthly Hub Continuous Morphing Dock & Zero-Lag Feedback (2026-12-19)
+*Log: `.agents/session_logs/2026-12-19_session_2.md`. Zero DB migrations.*
+- [x] **Continuous Single-Tree KPI Morphing (`rd_hub_layout.dart`, `rd_hub_header.dart`, `app_group.dart`, `en.i18n.yaml`)**: Removed binary `isCondensed` (`t >= 0.65`) swap and `_SafeMorphViewport` clipping; replaced with continuous `TextStyle.lerp`, `AlignmentDirectional.lerp`, curved 2-phase morph (`_alignPhaseEnd = 0.55`), `detailsFactor`/`detailsOpacity` collapse, `CrossAxisAlignment.stretch` on `proportionalBar`, single-line horizontal mode legend strip, `AppGroupTile.selectedBorderRadius`, and exact `constraints.maxHeight` binding.
+- [x] **M3E Snap-to-Rest, Filter Stability & Clean Sheet Feedback (`rd_monthly_operations_view.dart`, `rd_hub_list.dart`, `rd_monthly_operations_controller.dart`, `rd_payment_bottom_sheets.dart`, `rd_deposit_sheet.dart`, `app_motion.dart`)**: Added `ScrollEndNotification` snap-to-rest (`AppMotion.effectsSlowCurve`) and trailing `SliverLayoutBuilder` min-extent stabilizer; removed `220ms` delay, `RDHubKpiPulse*`, `_PulseTileShell`, and `_PulseDeltaChip` in favor of immediate `AppFeedback.showSuccess` + `AnimatedFigure` + `AppLinearProgress` + `RDHubStageCapsule`.
+- [x] **Tests & Verification (`rd_hub_dock_morph_and_pulse_test.dart`, `rd_hub_view_test.dart`)**: Verified `dart format` (`0` diffs), `dart analyze --fatal-infos` (`0` issues), and **776/776** fast tests pass.
+
 ## ✨ Monthly Hub 2-Row Micro-Dock & Post-Dismiss KPI Pulse (2026-12-19)
 *Log: `.agents/session_logs/2026-12-19_session_1.md`. Zero DB migrations.*
 - [x] **Pure Morphing Dock Geometry (`rd_hub_layout.dart`, `rd_hub_header.dart`, `rd_monthly_operations_view.dart`, `en.i18n.yaml`)**: Implemented `RDHubDockGeometry` + `RDHubHeaderSliver` (`SliverPersistentHeader(pinned: true)`) morphing all 5 live KPIs into a 2-Row Micro-Dock on mobile/tablet and 1-Row 5-Tile Dock on `>= 840dp` desktop (with non-pinned fallback at `> 1.3x` large text), plus scroll-away `RDHubPaidToPoStrip`.

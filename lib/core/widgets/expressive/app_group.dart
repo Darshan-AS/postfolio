@@ -18,6 +18,7 @@ class AppGroupTile extends StatefulWidget {
     required this.child,
     this.position = AppGroupPosition.single,
     this.borderRadius,
+    this.selectedBorderRadius,
     this.onTap,
     this.onLongPress,
     this.selected = false,
@@ -31,6 +32,9 @@ class AppGroupTile extends StatefulWidget {
   /// Optional resting corner radii overriding [position] (e.g. hero `extraLarge` or 2×2 grid cells).
   /// Press (`AppShapes.pressed`) and selected (`AppShapes.large`) morphing still apply automatically.
   final BorderRadiusGeometry? borderRadius;
+
+  /// Optional selected corner radii overriding [AppShapes.large] (e.g. tight condensed dock cells).
+  final BorderRadiusGeometry? selectedBorderRadius;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -60,7 +64,11 @@ class _AppGroupTileState extends State<AppGroupTile> {
     final shape = _pressed
         ? AppShapes.rounded(AppShapes.pressed)
         : widget.selected
-        ? AppShapes.rounded(AppShapes.large)
+        ? (widget.selectedBorderRadius != null
+              ? RoundedRectangleBorder(
+                  borderRadius: widget.selectedBorderRadius!,
+                )
+              : AppShapes.rounded(AppShapes.large))
         : restingShape;
 
     return Material(

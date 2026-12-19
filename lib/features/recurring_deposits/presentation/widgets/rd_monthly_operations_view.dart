@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
@@ -49,6 +50,23 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
     final scrollController = useTabScrollController(2);
     final headerKey = useMemoized(GlobalKey.new);
     final paidToPoKey = useMemoized(GlobalKey.new);
+    final isSnapping = useRef(false);
+    final viewportWidthRef = useRef(0.0);
+
+    double currentMorphRange() {
+      final textScale = MediaQuery.textScalerOf(
+        context,
+      ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
+      final availableWidth = viewportWidthRef.value > 0
+          ? viewportWidthRef.value
+          : MediaQuery.sizeOf(context).width;
+      final isExpandedWide = availableWidth >= AppDimensions.breakpointExpanded;
+      final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+        textScale: textScale,
+        isExpandedWide: isExpandedWide,
+      );
+      return maxExtent - minExtent;
+    }
 
     // Keep the shell out of search/filter rebuilds (zone isolation), and when filters/sort/
     // search change while scrolled past the header, jump to the pinned micro-dock + toolbar
@@ -71,19 +89,7 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
             : 0.0;
         pinnedOffset = headerHeight + paidToPoHeight;
       } else {
-        final textScale = MediaQuery.textScalerOf(
-          context,
-        ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
-        final viewportWidth = scrollController.position.viewportDimension > 0
-            ? MediaQuery.sizeOf(context).width
-            : 0.0;
-        final isExpandedWide =
-            viewportWidth >= AppDimensions.breakpointExpanded;
-        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
-          textScale: textScale,
-          isExpandedWide: isExpandedWide,
-        );
-        pinnedOffset = (maxExtent - minExtent) + paidToPoHeight;
+        pinnedOffset = currentMorphRange() + paidToPoHeight;
       }
 
       if (scrollController.offset > pinnedOffset) {
@@ -91,22 +97,95 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       }
     });
 
-    return PrimaryScrollController(
-      controller: scrollController,
-      child: AppRefreshIndicator(
-        onRefresh: onRefresh,
-        child: CustomScrollView(
-          key: PageStorageKey<String>('rd_monthly_hub_scroll_$sessionKey'),
+    bool onScrollEnd(ScrollEndNotification notification) {
+      if (notification.depth != 0 || isSnapping.value) return false;
+      if (RDHubLayout.isLargeText(context)) return false;
+      if (!scrollController.hasClients) return false;
+
+      final morphRange = currentMorphRange();
+      if (morphRange <= 0) return false;
+
+      final position = scrollController.position;
+      if (position.maxScrollExtent < morphRange) return false;
+
+      final offset = position.pixels;
+      if (offset <= 0.5 || offset >= morphRange - 0.5) return false;
+
+      final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!context.mounted || !scrollController.hasClients) return;
+        if (isSnapping.value) return;
+        if (scrollController.position.isScrollingNotifier.value) return;
+        final liveOffset = scrollController.position.pixels;
+        if (liveOffset <= 0.5 || liveOffset >= morphRange - 0.5) return;
+        final target = liveOffset < morphRange * 0.5 ? 0.0 : morphRange;
+        isSnapping.value = true;
+        try {
+          if (disableAnimations) {
+            scrollController.jumpTo(target);
+          } else {
+            await scrollController.animateTo(
+              target,
+              duration: AppMotion.effectsSlowDuration,
+              curve: AppMotion.effectsSlowCurve,
+            );
+          }
+        } finally {
+          isSnapping.value = false;
+        }
+      });
+      return false;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        viewportWidthRef.value = constraints.maxWidth;
+        final largeText = RDHubLayout.isLargeText(context);
+        final morphRange = largeText ? 0.0 : currentMorphRange();
+        return PrimaryScrollController(
           controller: scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            RDHubHeaderSliver(fallbackHeaderKey: headerKey),
-            SliverToBoxAdapter(child: RDHubPaidToPoStrip(key: paidToPoKey)),
-            const PinnedHeaderSliver(child: RDHubToolbar()),
-            const RDHubList(),
-          ],
-        ),
-      ),
+          child: AppRefreshIndicator(
+            onRefresh: onRefresh,
+            child: NotificationListener<ScrollEndNotification>(
+              onNotification: onScrollEnd,
+              child: CustomScrollView(
+                key: PageStorageKey<String>(
+                  'rd_monthly_hub_scroll_$sessionKey',
+                ),
+                controller: scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  RDHubHeaderSliver(fallbackHeaderKey: headerKey),
+                  SliverToBoxAdapter(
+                    child: RDHubPaidToPoStrip(key: paidToPoKey),
+                  ),
+                  const PinnedHeaderSliver(child: RDHubToolbar()),
+                  const RDHubList(),
+                  // Keep at least `morphRange` of scrollable extent so selecting a
+                  // condensed KPI filter with 1–2 rows never collapses maxScrollExtent
+                  // and yanks the expanded header back open.
+                  if (morphRange > 0)
+                    SliverLayoutBuilder(
+                      builder: (context, sliverConstraints) {
+                        final needed =
+                            sliverConstraints.viewportMainAxisExtent +
+                            morphRange;
+                        final deficit =
+                            (needed - sliverConstraints.precedingScrollExtent)
+                                .clamp(0.0, double.infinity);
+                        return SliverToBoxAdapter(
+                          child: SizedBox(height: deficit),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

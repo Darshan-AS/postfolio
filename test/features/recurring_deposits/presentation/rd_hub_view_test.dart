@@ -1056,9 +1056,9 @@ void main() {
       expect(headerHeight, greaterThan(100));
       expect(controller.position.maxScrollExtent, greaterThan(headerHeight));
 
-      // Scroll partway down the Hub list (keeping RDHubHeader in viewport so we
-      // can also assert its Skeletonizer never flashes during the post-write reload).
-      const targetOffset = 150.0;
+      // Scroll past the header morph range into the Hub list (the pinned RDHubHeader
+      // stays in viewport so we also assert its Skeletonizer never flashes on reload).
+      const targetOffset = 320.0;
       controller.jumpTo(targetOffset);
       await tester.pump();
       expect(controller.offset, targetOffset);
