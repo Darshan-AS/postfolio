@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0+32] - 2026-12-19
+
+Smooth scroll-morphing Monthly Hub KPI micro-dock, 1-tap Call buttons on Monthly Hub rows, interactive M3E scrollbars with scroll preservation, and soft-launched Android Contacts Sync foundation.
+
+### Added
+- **Monthly Hub Scroll-Morphing 2-Row KPI Micro-Dock (`rd_hub_layout.dart`, `rd_hub_header.dart`, `rd_monthly_operations_view.dart`)**:
+  - Continuously morphs all 5 live KPI tiles (**In hand**, **Due**, **Overdue**, **Receivable**, **Settled**) into a pinned 2-row micro-dock on mobile/tablet (and 1-row 5-tile dock on `>= 840dp` desktop, with non-pinned fallback above `1.3x` text scale), including a smooth `In hand` proportional-bar glide with zero overlap, snap-to-rest scroll settling, and zero-lag Collect/Deposit feedback.
+- **1-Tap Call Button on Monthly Hub Rows (`rd_monthly_operation_item.dart`, `rd_monthly_operations_controller.dart`, `rd_monthly_operation_card.dart`, `rd_hub_list.dart`)**:
+  - Surfaced a `48dp` M3E Call button directly in the footer of every Monthly Hub row (unpaid, in-hand, settled, and Paid to PO) whose customer has a usable phone number.
+- **Interactive Scrollbars & Scroll Position Preservation (`app_scroll_behavior.dart`, `app_widget_themes.dart`, `entity_list_body.dart`, `tab_scroll_scope.dart`)**:
+  - Enabled interactive draggable M3E scrollbars (`48dp` minimum thumb, primary drag highlight), preserved scroll offsets across async reloads and Accounts ⇄ Monthly Hub switches, kept the Monthly Hub toolbar pinned on filter/search changes, and smoothed tab scroll-to-top motion.
+- **Soft-Launched Android Device Contacts Sync Foundation (`lib/features/contacts_sync/`, `android/app/src/`)**:
+  - Added flavor-isolated Android `AccountAuthenticator`, `SyncAdapter`, `ContactsSyncManager`, and pure Dart sync layers (kept gated off via `MethodChannelContactsSyncBridge.featureEnabled = false` until the planned Household / Account Maintainer feature ships).
+
+### Notes
+- Zero Supabase database migrations since `v3.5.0+31`.
+
 ## [3.5.0+31] - 2026-12-14
 
 Redesigned live Monthly Hub KPIs with 4-mode In-hand breakdown (Cash, UPI, Bank, Cheque) and inline Paid to PO, plus a physical India Post–style RD Passbook and unified RD Detail balance header.

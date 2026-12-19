@@ -8,6 +8,16 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.6.0',
+    title: 'Morphing Monthly Hub Dock, 1-Tap Call & Scroll Polish',
+    date: 'Dec 2026',
+    highlights: [
+      'Monthly Hub KPIs now morph smoothly into a pinned 2-row micro-dock as you scroll (or a 1-row bar on wide screens) with snap-to-rest motion.',
+      'Added a 1-tap Call button right in the footer of every Monthly Hub row whose customer has a phone number.',
+      'Added interactive draggable scrollbars and preserved your scroll position across reloads, filter changes, and Accounts / Monthly Hub switches.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.5.0',
     title: 'Live Monthly Hub KPIs & Passbook Redesign',
     date: 'Dec 2026',

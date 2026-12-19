@@ -8,6 +8,12 @@
 - [x] **Add Consistent Footer Call Button (`rd_monthly_operation_card.dart`, `rd_hub_list.dart`)**: Added `48dp` M3E Call `IconButton` (matching `CustomerCard`) in the card footer for all rows with a usable customer phone number, wired to `IntentService.launchPhone`, without modifying the `⋮` overflow menu.
 - [x] **Tests & Verification (`rd_hub_view_test.dart`)**: Verified unpaid/in-hand/settled rows, `Paid to PO`, blank-phone omission, overflow-menu exclusion, `360×800 @ 2.0x` layout, `dart format` (`0` diffs), `dart analyze --fatal-infos` (`0` issues), **778/778** fast tests, and `ship-audit`.
 
+## 🚀 Production Release `v3.6.0+32` (Play Store + Firebase Web Hosting — 2026-12-19)
+*Prepared via `release-manager` skill; log: `.agents/session_logs/2026-12-19_session_4.md`. Zero Supabase migrations required since `v3.5.0+31`.*
+- [x] **Version Bump, Changelogs & Local Builds (`pubspec.yaml`, `app_info.dart`, `CHANGELOG.md`, `changelog_entries.dart`)**: Bumped `3.5.0+31` -> `3.6.0+32` covering the scroll-morphing Monthly Hub KPI micro-dock, 1-tap Monthly Hub Call button, interactive M3E scrollbars & scroll preservation, and soft-launched Android Contacts Sync foundation.
+- [ ] **Push `main`, Clear CI Gate & Tag `v3.6.0+32`**: Push release commit to `main`, clear `CI Quality & Database Contract Gate`, and push tag `v3.6.0+32` (`App Release Pipeline`: Google Play, GitHub Release, Firebase Web Hosting).
+- [ ] **Device Smoke Test**: Install and smoke-test the `v3.6.0+32` production build on device.
+
 ## 📇 Android Device Contacts Sync — Isolated Account & Deep-Link Action (2026-12-19)
 *Log: `.agents/session_logs/2026-12-19_session_4.md`. Zero DB migrations; Play Store compliant (`READ_CONTACTS`/`WRITE_CONTACTS`/`WRITE_SYNC_SETTINGS` only, zero `READ_CALL_LOG`).*
 - [x] **Android Native Account & Contacts Sync (`android/app/src/`)**: Added flavor-isolated `PostfolioAccountAuthenticator`, `PostfolioSyncAdapter`, `prod`/`staging` `authenticator.xml` / `sync_adapter.xml` / `contacts.xml` (single action-first `<ContactsDataKind>` row `View portfolio · <status>` / `View customer profile`), `ContactsSyncManager` (background executor, read-only `RawContacts` with `RAW_CONTACT_IS_READ_ONLY = 1`, `SYNC1` hash diffing, chunked `ContentProviderOperation` batches, duplicate cleanup, clean purge on disable/logout), and `MainActivity` MethodChannel + pre-`super` `ACTION_VIEW` custom-MIME deep-link interception.
