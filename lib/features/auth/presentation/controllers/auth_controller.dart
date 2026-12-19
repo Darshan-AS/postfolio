@@ -6,6 +6,7 @@ import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/domain/local_seed_agent.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
+import 'package:postfolio/features/contacts_sync/presentation/controllers/contacts_sync_controller.dart';
 import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -105,6 +106,12 @@ class AuthController extends _$AuthController {
           .resetAllListCriteria();
     } catch (_) {
       // Isolated unit tests may omit SharedPreferences overrides.
+    }
+    if (!ref.mounted) return;
+    try {
+      await ref.read(contactsSyncControllerProvider.notifier).clearOnSignOut();
+    } catch (_) {
+      // Isolated unit tests may omit contacts sync dependencies.
     }
   }
 

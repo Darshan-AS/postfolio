@@ -1,0 +1,71 @@
+package dev.darshanas.postfolio.contacts
+
+import android.accounts.AbstractAccountAuthenticator
+import android.accounts.Account
+import android.accounts.AccountAuthenticatorResponse
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.IBinder
+
+/**
+ * Local-only [AbstractAccountAuthenticator] that owns Postfolio's isolated
+ * Android Contacts account so synced customers never mix with the agent's
+ * personal Google Contacts and can be purged cleanly in one step.
+ */
+class PostfolioAccountAuthenticator(context: Context) :
+    AbstractAccountAuthenticator(context) {
+
+    override fun editProperties(
+        response: AccountAuthenticatorResponse?,
+        accountType: String?,
+    ): Bundle = Bundle()
+
+    override fun addAccount(
+        response: AccountAuthenticatorResponse?,
+        accountType: String?,
+        authTokenType: String?,
+        requiredFeatures: Array<out String>?,
+        options: Bundle?,
+    ): Bundle = Bundle()
+
+    override fun confirmCredentials(
+        response: AccountAuthenticatorResponse?,
+        account: Account?,
+        options: Bundle?,
+    ): Bundle? = null
+
+    override fun getAuthToken(
+        response: AccountAuthenticatorResponse?,
+        account: Account?,
+        authTokenType: String?,
+        options: Bundle?,
+    ): Bundle = Bundle()
+
+    override fun getAuthTokenLabel(authTokenType: String?): String? = null
+
+    override fun updateCredentials(
+        response: AccountAuthenticatorResponse?,
+        account: Account?,
+        authTokenType: String?,
+        options: Bundle?,
+    ): Bundle = Bundle()
+
+    override fun hasFeatures(
+        response: AccountAuthenticatorResponse?,
+        account: Account?,
+        features: Array<out String>?,
+    ): Bundle = Bundle().apply { putBoolean("booleanResult", false) }
+}
+
+class PostfolioAuthenticatorService : Service() {
+    private lateinit var authenticator: PostfolioAccountAuthenticator
+
+    override fun onCreate() {
+        super.onCreate()
+        authenticator = PostfolioAccountAuthenticator(this)
+    }
+
+    override fun onBind(intent: Intent?): IBinder = authenticator.iBinder
+}

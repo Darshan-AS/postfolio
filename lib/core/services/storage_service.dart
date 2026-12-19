@@ -38,7 +38,10 @@ class StorageService {
   static const _lastSeenVersionKey = 'last_seen_app_version';
   static const _lastUpdatePromptedAtKey = 'last_update_prompted_at_ms';
 
-  // User-session data cleared on logout (per-agent list sort/filter state).
+  // User-session data cleared on logout (per-agent list sort/filter state & contacts sync).
+  static const _contactsSyncEnabledKey = 'contacts_sync_enabled';
+  static const _contactsSyncedCountKey = 'contacts_synced_count';
+  static const _contactsLastSyncedAtKey = 'contacts_last_synced_at_ms';
   static const _customerSortFieldKey = 'customer_sort_field';
   static const _customerSortDirectionKey = 'customer_sort_direction';
 
@@ -101,9 +104,38 @@ class StorageService {
   Future<void> setLastUpdatePromptedAt(DateTime timestamp) =>
       _prefs.setInt(_lastUpdatePromptedAtKey, timestamp.millisecondsSinceEpoch);
 
+  bool getContactsSyncEnabled() =>
+      _prefs.getBool(_contactsSyncEnabledKey) ?? false;
+
+  Future<void> setContactsSyncEnabled(bool value) =>
+      _prefs.setBool(_contactsSyncEnabledKey, value);
+
+  int getContactsSyncedCount() => _prefs.getInt(_contactsSyncedCountKey) ?? 0;
+
+  Future<void> setContactsSyncedCount(int count) =>
+      _prefs.setInt(_contactsSyncedCountKey, count);
+
+  DateTime? getContactsLastSyncedAt() {
+    final ms = _prefs.getInt(_contactsLastSyncedAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> setContactsLastSyncedAt(DateTime timestamp) =>
+      _prefs.setInt(_contactsLastSyncedAtKey, timestamp.millisecondsSinceEpoch);
+
+  Future<void> clearContactsSyncState() async {
+    await Future.wait([
+      _prefs.remove(_contactsSyncEnabledKey),
+      _prefs.remove(_contactsSyncedCountKey),
+      _prefs.remove(_contactsLastSyncedAtKey),
+    ]);
+  }
+
   /// Removes only user-session keys on logout while preserving device-level
   /// settings (theme, dynamic color, haptics, PII masking, default start tab).
-  Future<void> clearUserData() => clearListCriteria();
+  Future<void> clearUserData() async {
+    await Future.wait([clearListCriteria(), clearContactsSyncState()]);
+  }
 
   Future<void> clearListCriteria() async {
     await Future.wait([

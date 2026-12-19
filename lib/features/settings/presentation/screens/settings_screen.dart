@@ -7,13 +7,18 @@ import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/constants/app_info.dart';
 import 'package:postfolio/core/enums/start_tab.dart';
 import 'package:postfolio/core/env/env.dart';
+import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
+import 'package:postfolio/core/providers/clock_provider.dart';
+import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
 import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
+import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
@@ -22,6 +27,9 @@ import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
+import 'package:postfolio/features/contacts_sync/domain/contact_sync_models.dart';
+import 'package:postfolio/features/contacts_sync/presentation/controllers/contacts_sync_controller.dart';
 import 'package:postfolio/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:postfolio/features/settings/presentation/widgets/settings_tiles.dart';
 import 'package:postfolio/features/whats_new/data/changelog_entries.dart';
@@ -39,6 +47,13 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final prefs = ref.watch(appPreferencesProvider);
     final isAccessibleTheme = themeMode == AppThemeMode.accessibleSystem;
+    final contactsSync = ref.watch(contactsSyncControllerProvider);
+    final isDemoMode = ref.watch(demoModeProvider);
+    final isActingAs = ref.watch(
+      actingAsControllerProvider.select((s) => s.isActingAs),
+    );
+    final now = ref.watch(clockProvider)();
+    final contactsSyncPaused = isDemoMode || isActingAs;
 
     return Scaffold(
       appBar: AppBar(title: AppBarTitle(t.settings.title)),
@@ -159,6 +174,58 @@ class SettingsScreen extends ConsumerWidget {
                             .read(appPreferencesProvider.notifier)
                             .setHapticsEnabled(value),
                       ),
+                      if (contactsSync.isSupported)
+                        (position) => SettingsSwitchRow(
+                          key: const ValueKey('settings_contacts_sync_switch'),
+                          position: position,
+                          icon: HugeIcons.strokeRoundedUserMultiple,
+                          title: t.settings.contactsSyncTitle,
+                          subtitle: _contactsSyncSubtitle(
+                            contactsSync: contactsSync,
+                            isDemoMode: isDemoMode,
+                            isActingAs: isActingAs,
+                            now: now,
+                          ),
+                          value: contactsSync.enabled,
+                          onChanged:
+                              contactsSync.isSyncing || contactsSyncPaused
+                              ? null
+                              : (value) => _handleContactsSyncToggle(
+                                  context,
+                                  ref,
+                                  value,
+                                ),
+                        ),
+                      if (contactsSync.isSupported &&
+                          contactsSync.enabled &&
+                          !contactsSyncPaused)
+                        (position) => SettingsRow(
+                          key: const ValueKey('settings_contacts_sync_now_row'),
+                          position: position,
+                          icon: HugeIcons.strokeRoundedRefresh,
+                          title: t.settings.contactsSyncNowTitle,
+                          subtitle: t.settings.contactsSyncNowSubtitle,
+                          enabled: !contactsSync.isSyncing,
+                          onTap: contactsSync.isSyncing
+                              ? null
+                              : () async {
+                                  final result = await ref
+                                      .read(
+                                        contactsSyncControllerProvider.notifier,
+                                      )
+                                      .syncNow();
+                                  if (!context.mounted) return;
+                                  switch (result) {
+                                    case Success(:final value):
+                                      AppFeedback.showSuccess(
+                                        context,
+                                        _syncedSuccessMessage(value.synced),
+                                      );
+                                    case Failure(:final error):
+                                      AppFeedback.showError(context, error);
+                                  }
+                                },
+                        ),
                       (position) => SettingsRow(
                         key: const ValueKey('settings_reset_filters_row'),
                         position: position,
@@ -315,6 +382,80 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _syncedSuccessMessage(int count) {
+    if (count <= 0) return t.settings.contactsSyncEnabledEmpty;
+    if (count == 1) return t.settings.contactsSyncEnabledSingleSuccess;
+    return t.settings.contactsSyncEnabledSuccess(count: count.toIndianCount());
+  }
+
+  String _contactsSyncSubtitle({
+    required ContactSyncState contactsSync,
+    required bool isDemoMode,
+    required bool isActingAs,
+    required DateTime now,
+  }) {
+    if (isDemoMode) return t.settings.contactsSyncPausedDemo;
+    if (isActingAs) return t.settings.contactsSyncPausedActingAs;
+    if (contactsSync.isSyncing) return t.settings.contactsSyncSyncingSubtitle;
+    if (contactsSync.permissionPermanentlyDenied) {
+      return t.settings.contactsSyncPermissionSettings;
+    }
+    if (contactsSync.lastError != null) return contactsSync.lastError!;
+    if (contactsSync.enabled && contactsSync.lastSyncedAt != null) {
+      final when = contactsSync.lastSyncedAt!.toRelativeOrAppFormat(now);
+      return contactsSync.syncedCount == 1
+          ? t.settings.contactsSyncSyncedSingleSubtitle(when: when)
+          : t.settings.contactsSyncSyncedSubtitle(
+              count: contactsSync.syncedCount.toIndianCount(),
+              when: when,
+            );
+    }
+    return t.settings.contactsSyncSubtitle;
+  }
+
+  Future<void> _handleContactsSyncToggle(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final notifier = ref.read(contactsSyncControllerProvider.notifier);
+    if (!enable) {
+      final result = await notifier.disable();
+      if (!context.mounted) return;
+      switch (result) {
+        case Success():
+          AppFeedback.showSuccess(
+            context,
+            t.settings.contactsSyncDisabledSuccess,
+          );
+        case Failure(:final error):
+          AppFeedback.showError(context, error);
+      }
+      return;
+    }
+
+    final outcome = await notifier.enable();
+    if (!context.mounted) return;
+    switch (outcome) {
+      case ContactsSyncEnableOutcome.enabled:
+        final count = ref.read(contactsSyncControllerProvider).syncedCount;
+        AppFeedback.showSuccess(context, _syncedSuccessMessage(count));
+      case ContactsSyncEnableOutcome.permissionDenied:
+        AppFeedback.showInfo(context, t.settings.contactsSyncPermissionDenied);
+      case ContactsSyncEnableOutcome.permissionPermanentlyDenied:
+        AppFeedback.showInfo(
+          context,
+          t.settings.contactsSyncPermissionSettings,
+          actionLabel: t.settings.contactsSyncOpenSettings,
+          onAction: () => notifier.openAppSettings().ignore(),
+        );
+      case ContactsSyncEnableOutcome.pausedForDemoOrActingAs:
+        break;
+      case ContactsSyncEnableOutcome.failed:
+        AppFeedback.showError(context, t.settings.contactsSyncFailed);
+    }
   }
 
   Future<void> _showStartTabSheet(

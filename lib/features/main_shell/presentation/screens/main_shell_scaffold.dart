@@ -8,6 +8,7 @@ import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/app_update/presentation/controllers/app_update_controller.dart';
 import 'package:postfolio/features/app_update/presentation/widgets/app_update_banner.dart';
+import 'package:postfolio/features/contacts_sync/presentation/controllers/contacts_sync_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/whats_new/presentation/controllers/whats_new_controller.dart';
@@ -80,6 +81,18 @@ class MainShellScaffold extends HookConsumerWidget {
       }
       return null;
     }, [unseenEntries.isEmpty]);
+
+    // Mount the Contacts Sync controller and consume any cold-start Contact-card deep link.
+    useEffect(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        ref
+            .read(contactsSyncControllerProvider.notifier)
+            .consumeInitialContactAction()
+            .ignore();
+      });
+      return null;
+    }, const []);
 
     // Accounts two or more months behind, from the one-row-per-account summary cache.
     final arrears = ref.watch(

@@ -72,6 +72,7 @@ Currently, GitHub Actions only has the legacy `KEYSTORE_BASE64` (debug keystore)
    - **Government apps:** Select **No** (Postfolio is an independent portfolio tracker for Post Office agents, not an official India Post / Government of India app).
    - **Data safety:**
      - Collects: **Personal info** (Name, Email via Google Sign-In/Supabase Auth), **Financial info / User-entered portfolio records** (stored per-agent in Supabase PostgreSQL with RLS), **App info and performance** (Crash logs via Firebase Crashlytics).
+     - **Device Contacts Sync (Android, opt-in):** Uses `READ_CONTACTS` / `WRITE_CONTACTS` strictly on-device to sync Postfolio customers into an isolated local `Postfolio` account (never reads or uploads personal device contacts to servers, and excludes KYC/financial identifiers).
      - Shares data with third parties: **No** (data is not sold or shared for advertising).
      - Data encrypted in transit: **Yes** (TLS).
      - Account/data deletion: Provide an email or web URL where users can request account and data deletion.

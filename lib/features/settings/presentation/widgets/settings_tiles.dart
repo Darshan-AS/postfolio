@@ -39,6 +39,7 @@ class SettingsRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.showChevron = false,
+    this.enabled = true,
     this.onTap,
   });
 
@@ -48,6 +49,7 @@ class SettingsRow extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final bool showChevron;
+  final bool enabled;
   final VoidCallback? onTap;
 
   @override
@@ -58,61 +60,64 @@ class SettingsRow extends StatelessWidget {
 
     return AppGroupTile(
       position: position,
-      onTap: onTap,
-      child: MetaData(
-        behavior: HitTestBehavior.opaque,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppDimensions.rowMinHeight,
-          ),
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: AppDimensions.paddingLg,
-              end: hasTrailingButton
-                  ? AppDimensions.paddingXs
-                  : AppDimensions.paddingLg,
-              top: AppDimensions.paddingMd,
-              bottom: AppDimensions.paddingMd,
+      onTap: enabled ? onTap : null,
+      child: Opacity(
+        opacity: enabled ? 1.0 : AppDimensions.opacityDisabled,
+        child: MetaData(
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppDimensions.rowMinHeight,
             ),
-            child: Row(
-              children: [
-                AppIcon(
-                  icon,
-                  size: AppDimensions.iconMd,
-                  color: scheme.onSurfaceVariant,
-                ),
-                AppSpacings.gapMd,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTypography.emphasizedOf(context).bodyLarge,
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        AppSpacings.gapXxs,
-                        Text(
-                          subtitle!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (trailing != null) ...[AppSpacings.gapSm, trailing!],
-                if (showChevron && trailing == null) ...[
-                  AppSpacings.gapSm,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: AppDimensions.paddingLg,
+                end: hasTrailingButton
+                    ? AppDimensions.paddingXs
+                    : AppDimensions.paddingLg,
+                top: AppDimensions.paddingMd,
+                bottom: AppDimensions.paddingMd,
+              ),
+              child: Row(
+                children: [
                   AppIcon(
-                    HugeIcons.strokeRoundedArrowRight01,
+                    icon,
                     size: AppDimensions.iconMd,
                     color: scheme.onSurfaceVariant,
                   ),
+                  AppSpacings.gapMd,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: AppTypography.emphasizedOf(context).bodyLarge,
+                        ),
+                        if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          AppSpacings.gapXxs,
+                          Text(
+                            subtitle!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) ...[AppSpacings.gapSm, trailing!],
+                  if (showChevron && trailing == null) ...[
+                    AppSpacings.gapSm,
+                    AppIcon(
+                      HugeIcons.strokeRoundedArrowRight01,
+                      size: AppDimensions.iconMd,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
