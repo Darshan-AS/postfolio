@@ -1,6 +1,7 @@
 import 'package:material_3_expressive/components/loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_3_expressive/components/progress_indicators/m3e_progress_indicators.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The Material 3 Expressive loading indicator: a shape that morphs while it turns.
@@ -67,22 +68,34 @@ class AppLinearProgress extends StatelessWidget {
   final Color? trackColor;
   final String? semanticsLabel;
 
-  @override
-  Widget build(BuildContext context) {
-    final clamped = value?.clamp(0.0, 1.0);
+  Widget _buildIndicator(double? currentValue) {
     if (wavy) {
       return M3EProgressIndicator.linearWavy(
-        value: clamped,
+        value: currentValue,
         color: color,
         trackColor: trackColor,
         semanticsLabel: semanticsLabel,
       );
     }
     return M3EProgressIndicator.linear(
-      value: clamped,
+      value: currentValue,
       color: color,
       trackColor: trackColor,
       semanticsLabel: semanticsLabel,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value?.clamp(0.0, 1.0);
+    if (clamped == null || MediaQuery.disableAnimationsOf(context)) {
+      return _buildIndicator(clamped);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: clamped),
+      duration: AppMotion.effectsSlowDuration,
+      curve: AppMotion.effectsSlowCurve,
+      builder: (context, animatedValue, _) => _buildIndicator(animatedValue),
     );
   }
 }

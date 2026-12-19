@@ -33,6 +33,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/controllers/r
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposits_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
@@ -249,16 +250,16 @@ void main() {
         expect(container.read(rDHubFiltersProvider).inHandMode, isNull);
         expect(find.byType(AppButtonGroup<RDDueWindowFilter>), findsOneWidget);
 
-        // 2x2 cluster tiles: Due, Overdue, Receivable, Settled, and Paid to PO.
-        for (final entry in <(String, RDMonthlyFilter)>[
-          (ops.kpis.due, RDMonthlyFilter.due),
-          (ops.kpis.overdue, RDMonthlyFilter.overdue),
-          (ops.kpis.receivable, RDMonthlyFilter.receivable),
-          (ops.kpis.settled, RDMonthlyFilter.settled),
-          (ops.kpis.paidToPo, RDMonthlyFilter.paidToPo),
+        // 2x2 cluster tiles: Due, Overdue, Receivable, Settled (in RDHubHeader), and Paid to PO (in RDHubPaidToPoStrip).
+        for (final entry in <(String, RDMonthlyFilter, Type)>[
+          (ops.kpis.due, RDMonthlyFilter.due, RDHubHeader),
+          (ops.kpis.overdue, RDMonthlyFilter.overdue, RDHubHeader),
+          (ops.kpis.receivable, RDMonthlyFilter.receivable, RDHubHeader),
+          (ops.kpis.settled, RDMonthlyFilter.settled, RDHubHeader),
+          (ops.kpis.paidToPo, RDMonthlyFilter.paidToPo, RDHubPaidToPoStrip),
         ]) {
           final labelFinder = find.descendant(
-            of: find.byType(RDHubHeader),
+            of: find.byType(entry.$3),
             matching: find.text(entry.$1),
           );
           await tester.tap(labelFinder);
@@ -466,22 +467,23 @@ void main() {
       (tester) async {
         await pumpHub(tester, width: 360, height: 1200);
 
-        Rect tileRect(String label) => tester.getRect(
-          find.ancestor(
-            of: find.descendant(
-              of: find.byType(RDHubHeader),
-              matching: find.text(label),
-            ),
-            matching: find.byType(AppGroupTile),
-          ),
-        );
+        Rect tileRect(String label, {Type scope = RDHubHeader}) =>
+            tester.getRect(
+              find.ancestor(
+                of: find.descendant(
+                  of: find.byType(scope),
+                  matching: find.text(label),
+                ),
+                matching: find.byType(AppGroupTile),
+              ),
+            );
 
         final hero = tileRect(ops.kpis.inHand);
         final due = tileRect(ops.kpis.due);
         final overdue = tileRect(ops.kpis.overdue);
         final receivable = tileRect(ops.kpis.receivable);
         final settled = tileRect(ops.kpis.settled);
-        final paidToPo = tileRect(ops.kpis.paidToPo);
+        final paidToPo = tileRect(ops.kpis.paidToPo, scope: RDHubPaidToPoStrip);
 
         // Phone (360dp): Hero sits above 2x2 cluster, which sits above Paid to PO strip.
         expect(due.top, greaterThan(hero.bottom));
@@ -1093,10 +1095,19 @@ void main() {
       await settle(tester);
       expect(controller.offset, targetOffset);
 
-      // Scroll past RDHubHeader so RDHubToolbar is pinned at top, then change sort:
-      // scroll should jump to headerHeight (pinned toolbar) rather than slamming
-      // RDHubHeader back on-screen at offset 0.
-      final deepOffset = (headerHeight + 120).clamp(
+      final paidToPoHeight = tester
+          .getSize(find.byType(RDHubPaidToPoStrip))
+          .height;
+      final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+        textScale: 1.0,
+        isExpandedWide: false,
+      );
+      final expectedPinnedOffset = (maxExtent - minExtent) + paidToPoHeight;
+
+      // Scroll past RDHubHeader + RDHubPaidToPoStrip so the 2-Row Micro-Dock and
+      // RDHubToolbar are pinned at top, then change sort: scroll should jump to
+      // expectedPinnedOffset rather than slamming expanded KPIs back on-screen at 0.
+      final deepOffset = (expectedPinnedOffset + 120).clamp(
         0.0,
         controller.position.maxScrollExtent,
       );
@@ -1108,7 +1119,7 @@ void main() {
           .read(rDHubFiltersProvider.notifier)
           .setSort(RDHubSortField.customerName, SortDirection.asc);
       await settle(tester);
-      expect(controller.offset, closeTo(headerHeight, 0.5));
+      expect(controller.offset, closeTo(expectedPinnedOffset, 0.5));
     },
   );
 

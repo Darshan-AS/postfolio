@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## ✨ Monthly Hub 2-Row Micro-Dock & Post-Dismiss KPI Pulse (2026-12-19)
+*Log: `.agents/session_logs/2026-12-19_session_1.md`. Zero DB migrations.*
+- [x] **Pure Morphing Dock Geometry (`rd_hub_layout.dart`, `rd_hub_header.dart`, `rd_monthly_operations_view.dart`, `en.i18n.yaml`)**: Implemented `RDHubDockGeometry` + `RDHubHeaderSliver` (`SliverPersistentHeader(pinned: true)`) morphing all 5 live KPIs into a 2-Row Micro-Dock on mobile/tablet and 1-Row 5-Tile Dock on `>= 840dp` desktop (with non-pinned fallback at `> 1.3x` large text), plus scroll-away `RDHubPaidToPoStrip`.
+- [x] **Post-Dismiss KPI Pulse & Smooth Micro-Transitions (`rd_monthly_operations_controller.dart`, `rd_hub_list.dart`, `rd_hub_capsule.dart`, `app_loading_indicator.dart`, `app_motion.dart`)**: Implemented `RDHubKpiPulseState`, `computeRDHubKpiDeltas`, `RDHubKpiPulse`, post-dismiss sheet choreography, `_PulseTileShell` + `_PulseDeltaChip`, animated `RDHubStageCapsule` `_StepChip`, and tweened determinate `AppLinearProgress`.
+- [x] **Unit, Widget & Architecture Tests (`rd_hub_dock_morph_and_pulse_test.dart`, `rd_hub_view_test.dart`)**: Verified geometry invariants (`360dp`/`412dp`/`1280dp`, `1.0x`/`1.3x`, RTL), delta computation, reduced-motion safety, scroll-condensed 5-KPI pinning, pulse auto-clear, and fast tests.
+
 ## 📜 Scroll Preservation & Interactive Scrollbar Polish (`fix/scroll-ux-polish` — 2026-12-18)
 *Log: `.agents/session_logs/2026-12-18_session_1.md`. Zero DB migrations.*
 - [x] **Interactive Draggable Scrollbar (`app_dimensions.dart`, `app_scroll_behavior.dart`, `app_widget_themes.dart`, `app_theme.dart`)**: Enabled `interactive: true` in `AppScrollBehavior` and added `AppWidgetThemes.scrollbarTheme` with dedicated tokens, `48dp` `minThumbLength`, and `primary` drag highlight.

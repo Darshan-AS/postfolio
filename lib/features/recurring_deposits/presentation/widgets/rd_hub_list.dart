@@ -7,7 +7,9 @@ import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
@@ -192,7 +194,23 @@ class _RDHubRow extends ConsumerWidget {
     );
     final actions = ref.read(rDMonthlyOperationsActionsProvider.notifier);
 
+    Future<void> triggerKpiPulse(
+      RDMonthlyKpiSummary beforeKpis, {
+      required bool afterSheetDismiss,
+    }) async {
+      final animate = !MediaQuery.disableAnimationsOf(context);
+      if (afterSheetDismiss && animate) {
+        await Future<void>.delayed(AppMotion.sheetDismissSettleDuration);
+      }
+      if (!context.mounted) return;
+      final afterKpis = ref.read(monthlyOperationsKpiProvider);
+      ref
+          .read(rDHubKpiPulseProvider.notifier)
+          .trigger(before: beforeKpis, after: afterKpis, animate: animate);
+    }
+
     Future<void> undoLatest() async {
+      final beforeKpis = ref.read(monthlyOperationsKpiProvider);
       final result = await actions.undoLatestDeposit(item);
       if (!context.mounted) return;
       AppFeedback.showResult(
@@ -200,34 +218,63 @@ class _RDHubRow extends ConsumerWidget {
         result,
         successMessage: card.undoLatestDepositSuccess,
       );
+      if (result case Success()) {
+        await triggerKpiPulse(beforeKpis, afterSheetDismiss: false);
+      }
+    }
+
+    Future<Result<void, String>> wrapUndo(
+      Future<Result<void, String>> Function() performUndo,
+    ) async {
+      final beforeUndo = ref.read(monthlyOperationsKpiProvider);
+      final undone = await performUndo();
+      if (undone case Success() when context.mounted) {
+        await triggerKpiPulse(beforeUndo, afterSheetDismiss: false);
+      }
+      return undone;
     }
 
     Future<void> onDepositFromPocket() async {
-      await showRDDepositSheet(
+      final beforeKpis = ref.read(monthlyOperationsKpiProvider);
+      final saved = await showRDDepositSheet(
         context,
         rdId: item.deposit.id,
         initialCount: item.fromPocketInstallmentCount,
+        onPerformUndo: wrapUndo,
       );
+      if (saved == true && context.mounted) {
+        await triggerKpiPulse(beforeKpis, afterSheetDismiss: true);
+      }
     }
 
     Future<void> onCollect() async {
+      final beforeKpis = ref.read(monthlyOperationsKpiProvider);
       final outcome = await showRDLogPaymentSheet(
         context,
         rdId: item.deposit.id,
         initialAmount: item.initialPaymentAmount,
         showDepositFromPocketShortcut: item.canDepositFromPocket && !isBusy,
+        onPerformUndo: wrapUndo,
       );
-      if (outcome == RDLogPaymentOutcome.depositFromPocket && context.mounted) {
+      if (!context.mounted) return;
+      if (outcome == RDLogPaymentOutcome.depositFromPocket) {
         await onDepositFromPocket();
+      } else if (outcome == RDLogPaymentOutcome.saved) {
+        await triggerKpiPulse(beforeKpis, afterSheetDismiss: true);
       }
     }
 
     Future<void> onDeposit() async {
-      await showRDDepositSheet(
+      final beforeKpis = ref.read(monthlyOperationsKpiProvider);
+      final saved = await showRDDepositSheet(
         context,
         rdId: item.deposit.id,
         initialCount: item.readyForPoCount,
+        onPerformUndo: wrapUndo,
       );
+      if (saved == true && context.mounted) {
+        await triggerKpiPulse(beforeKpis, afterSheetDismiss: true);
+      }
     }
 
     Future<void> onUndoLatestDeposit() async {
@@ -254,6 +301,7 @@ class _RDHubRow extends ConsumerWidget {
         confirmText: t.common.confirm,
       );
       if (confirmed != true || !context.mounted) return;
+      final beforeKpis = ref.read(monthlyOperationsKpiProvider);
       final result = await actions.absorbRemainingFee(item);
       if (!context.mounted) return;
       AppFeedback.showResult(
@@ -264,6 +312,9 @@ class _RDHubRow extends ConsumerWidget {
           amount: fee,
         ),
       );
+      if (result case Success()) {
+        await triggerKpiPulse(beforeKpis, afterSheetDismiss: false);
+      }
     }
 
     final status = item.displayStatus(now);

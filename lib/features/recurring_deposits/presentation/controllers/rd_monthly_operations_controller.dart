@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -704,5 +707,110 @@ class RDMonthlyOperationsActions extends _$RDMonthlyOperationsActions {
     if (summary != null) return summary.hasUnresolvedObligations(deposit);
     return deposit.initialPaidInstallments < deposit.totalMonths ||
         deposit.openingReceivable > 0;
+  }
+}
+
+// =============================================================================================
+// Post-action KPI pulse feedback (shown on the pinned dock after a sheet closes or Undo runs)
+// =============================================================================================
+
+/// Transient delta badge & pulse trigger displayed on affected Monthly Hub KPI tiles.
+@freezed
+sealed class RDHubKpiPulseState with _$RDHubKpiPulseState {
+  const factory RDHubKpiPulseState({
+    required int sequence,
+    required Map<RDMonthlyFilter, String> deltas,
+  }) = _RDHubKpiPulseState;
+}
+
+/// Pure diff between two [RDMonthlyKpiSummary] snapshots, returning formatted delta labels
+/// (e.g. `+₹2,500`, `-₹2,500`, `+1`) for every live KPI tile that moved.
+Map<RDMonthlyFilter, String> computeRDHubKpiDeltas(
+  RDMonthlyKpiSummary before,
+  RDMonthlyKpiSummary after,
+) {
+  final deltas = <RDMonthlyFilter, String>{};
+
+  void addMoneyDelta(RDMonthlyFilter filter, double oldValue, double newValue) {
+    final diffPaise = Money.toPaise(newValue) - Money.toPaise(oldValue);
+    if (diffPaise == 0) return;
+    final formatted = (diffPaise.abs() / 100.0).toRupeeFormat();
+    deltas[filter] = diffPaise > 0 ? '+$formatted' : '-$formatted';
+  }
+
+  addMoneyDelta(
+    RDMonthlyFilter.inHand,
+    before.inHandAmount,
+    after.inHandAmount,
+  );
+  addMoneyDelta(RDMonthlyFilter.due, before.dueAmount, after.dueAmount);
+  addMoneyDelta(
+    RDMonthlyFilter.overdue,
+    before.overdueAmount,
+    after.overdueAmount,
+  );
+  addMoneyDelta(
+    RDMonthlyFilter.receivable,
+    before.receivableAmount,
+    after.receivableAmount,
+  );
+
+  final settledDiff = after.settledCount - before.settledCount;
+  if (settledDiff != 0) {
+    deltas[RDMonthlyFilter.settled] = settledDiff > 0
+        ? '+$settledDiff'
+        : '$settledDiff';
+  }
+
+  return Map<RDMonthlyFilter, String>.unmodifiable(deltas);
+}
+
+/// Coordinates transient KPI pulse badges on the Monthly Hub dock after Collect, Deposit,
+/// Undo, or Fee Absorption actions settle.
+@riverpod
+class RDHubKpiPulse extends _$RDHubKpiPulse {
+  Timer? _clearTimer;
+  int _sequence = 0;
+
+  @override
+  RDHubKpiPulseState? build() {
+    ref.onDispose(() {
+      _clearTimer?.cancel();
+      _clearTimer = null;
+    });
+    return null;
+  }
+
+  /// Emits a pulse for every live KPI that changed between [before] and [after], then
+  /// auto-clears after [AppMotion.kpiPulseDuration]. When [animate] is false (reduced
+  /// motion), clears immediately so no timer remains active.
+  void trigger({
+    required RDMonthlyKpiSummary before,
+    required RDMonthlyKpiSummary after,
+    bool animate = true,
+  }) {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    if (!animate) {
+      state = null;
+      return;
+    }
+    final deltas = computeRDHubKpiDeltas(before, after);
+    if (deltas.isEmpty) {
+      state = null;
+      return;
+    }
+    _sequence++;
+    state = RDHubKpiPulseState(sequence: _sequence, deltas: deltas);
+    _clearTimer = Timer(AppMotion.kpiPulseDuration, () {
+      _clearTimer = null;
+      if (ref.mounted) state = null;
+    });
+  }
+
+  void clear() {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    state = null;
   }
 }

@@ -1,12 +1,15 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -23,72 +26,38 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hu
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-/// Scroll-away header of the Monthly Hub:
-/// 1. Hero `In hand` (`✓ | ○`) live float card with proportional Cash / UPI / Bank / Cheque bar.
-/// 2. 2×2 M3E grouped live cluster (`Due`, `Overdue`, `Receivable`, `Settled`).
-/// 3. Connected `‹ MMM yyyy › | Paid to PO` monthly counter strip.
+/// Sliver host for the Monthly Hub's 5 live KPIs (`In hand`, `Due`, `Overdue`, `Receivable`,
+/// `Settled`).
 ///
-/// Rebuilds only on KPI / month / status-filter changes — never on a search keystroke.
-/// Stepping `Paid to PO` months only rebuilds `_PaidToPoStrip`, never the 5 Live KPIs.
-class RDHubHeader extends ConsumerWidget {
-  const RDHubHeader({super.key});
+/// * At normal/medium text scales (`<= AppDimensions.largeTextScale`), pins a
+///   [SliverPersistentHeader] that continuously morphs the exact 5 live KPI tiles into a
+///   **2-Row Micro-Dock** on mobile/tablet (slim full-width `In hand` over 1×4 cluster) or
+///   a **1-Row 5-Tile Dock** on wide desktop (`>= AppDimensions.breakpointExpanded`).
+/// * Above `AppDimensions.largeTextScale` (`2.0x` accessibility text), gracefully falls back
+///   to a non-pinned vertical [SliverToBoxAdapter] so large text never clips or crowds the list.
+class RDHubHeaderSliver extends StatelessWidget {
+  final Key? fallbackHeaderKey;
 
-  static const int _expandedHeroFlex = 5;
-  static const int _expandedClusterFlex = 7;
+  const RDHubHeaderSliver({super.key, this.fallbackHeaderKey});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isLoading = ref.watch(
-      monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
-    );
-    final largeText = RDHubLayout.isLargeText(context);
+  Widget build(BuildContext context) {
+    if (RDHubLayout.isLargeText(context)) {
+      return SliverToBoxAdapter(child: RDHubHeader(key: fallbackHeaderKey));
+    }
+    final textScale = MediaQuery.textScalerOf(
+      context,
+    ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
 
-    return LayoutBuilder(
+    return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final sideBySide =
-            !largeText &&
-            constraints.maxWidth >= AppDimensions.breakpointExpanded;
-        return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.pageMargin,
-          ),
-          child: Skeletonizer(
-            enabled: isLoading,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSpacings.gapSm,
-                if (sideBySide)
-                  const IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: _expandedHeroFlex,
-                          child: _HeroInHandCard(),
-                        ),
-                        AppSpacings.gapSm,
-                        Expanded(
-                          flex: _expandedClusterFlex,
-                          child: _LiveCluster(),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HeroInHandCard(),
-                      AppSpacings.gapSm,
-                      _LiveCluster(),
-                    ],
-                  ),
-                AppSpacings.gapSm,
-                const _PaidToPoStrip(),
-                AppSpacings.gapSm,
-              ],
-            ),
+        final isExpandedWide =
+            constraints.crossAxisExtent >= AppDimensions.breakpointExpanded;
+        return SliverPersistentHeader(
+          pinned: true,
+          delegate: _RDHubHeaderSliverDelegate(
+            textScale: textScale,
+            isExpandedWide: isExpandedWide,
           ),
         );
       },
@@ -96,10 +65,203 @@ class RDHubHeader extends ConsumerWidget {
   }
 }
 
+class _RDHubHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
+  final double textScale;
+  final bool isExpandedWide;
+  final double _maxExtent;
+  final double _minExtent;
+
+  _RDHubHeaderSliverDelegate({
+    required this.textScale,
+    required this.isExpandedWide,
+  }) : _maxExtent = RDHubDockGeometry.extents(
+         textScale: textScale,
+         isExpandedWide: isExpandedWide,
+       ).maxExtent,
+       _minExtent = RDHubDockGeometry.extents(
+         textScale: textScale,
+         isExpandedWide: isExpandedWide,
+       ).minExtent;
+
+  @override
+  double get maxExtent => _maxExtent;
+
+  @override
+  double get minExtent => _minExtent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final range = _maxExtent - _minExtent;
+    final progress = range > 0 ? (shrinkOffset / range).clamp(0.0, 1.0) : 0.0;
+    return RDHubHeader(
+      progress: progress,
+      textScale: textScale,
+      isExpandedWide: isExpandedWide,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _RDHubHeaderSliverDelegate oldDelegate) =>
+      oldDelegate.textScale != textScale ||
+      oldDelegate.isExpandedWide != isExpandedWide;
+}
+
+/// Live operational KPI header of the Monthly Hub:
+/// 1. Hero `In hand` (`✓ | ○`) live float card with proportional Cash / UPI / Bank / Cheque bar.
+/// 2. 2×2 M3E grouped live cluster (`Due`, `Overdue`, `Receivable`, `Settled`).
+///
+/// When [progress] is provided (by [RDHubHeaderSliver]), interpolates all 5 live tiles
+/// continuously from expanded (`0.0`) to condensed (`1.0`). When [progress] is `null`
+/// (large-text fallback or direct standalone render), renders the static vertical layout.
+///
+/// Rebuilds only on KPI / status-filter / pulse changes — never on a search keystroke or
+/// `Paid to PO` month step.
+class RDHubHeader extends ConsumerWidget {
+  final double? progress;
+  final double textScale;
+  final bool? isExpandedWide;
+
+  const RDHubHeader({
+    super.key,
+    this.progress,
+    this.textScale = 1.0,
+    this.isExpandedWide,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isLoading = ref.watch(
+      monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
+    );
+    final largeText = RDHubLayout.isLargeText(context);
+
+    if (progress == null || largeText) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.pageMargin,
+        ),
+        child: Skeletonizer(
+          enabled: isLoading,
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSpacings.gapSm,
+              _HeroInHandCard(),
+              AppSpacings.gapSm,
+              _LiveCluster(),
+              AppSpacings.gapXs,
+            ],
+          ),
+        ),
+      );
+    }
+
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return ColoredBox(
+      color: scheme.page,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide =
+              isExpandedWide ??
+              constraints.maxWidth >= AppDimensions.breakpointExpanded;
+          final geometry = RDHubDockGeometry.compute(
+            width: constraints.maxWidth,
+            textScale: textScale,
+            progress: progress!,
+            isRtl: isRtl,
+            isExpandedWide: wide,
+          );
+          return Skeletonizer(
+            enabled: isLoading,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: geometry.currentHeight,
+              child: Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned.fromRect(
+                    rect: geometry.inHand.rect,
+                    child: _HeroInHandCard(
+                      geometry: geometry,
+                      slot: geometry.inHand,
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: geometry.due.rect,
+                    child: _LiveClusterTileHost(
+                      filter: RDMonthlyFilter.due,
+                      geometry: geometry,
+                      slot: geometry.due,
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: geometry.overdue.rect,
+                    child: _LiveClusterTileHost(
+                      filter: RDMonthlyFilter.overdue,
+                      geometry: geometry,
+                      slot: geometry.overdue,
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: geometry.receivable.rect,
+                    child: _LiveClusterTileHost(
+                      filter: RDMonthlyFilter.receivable,
+                      geometry: geometry,
+                      slot: geometry.receivable,
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: geometry.settled.rect,
+                    child: _LiveClusterTileHost(
+                      filter: RDMonthlyFilter.settled,
+                      geometry: geometry,
+                      slot: geometry.settled,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Scroll-away historical `‹ MMM yyyy › | Paid to PO` monthly counter strip rendered directly
+/// below [RDHubHeaderSliver]. Stepping months only rebuilds this strip, never the 5 Live KPIs.
+class RDHubPaidToPoStrip extends ConsumerWidget {
+  const RDHubPaidToPoStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isLoading = ref.watch(
+      monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.pageMargin,
+        AppDimensions.paddingXs,
+        AppDimensions.pageMargin,
+        AppDimensions.paddingSm,
+      ),
+      child: Skeletonizer(enabled: isLoading, child: const _PaidToPoStrip()),
+    );
+  }
+}
+
 /// Live global Hero `In hand` card (`✓ | ○`): single tap target with a 4-color proportional
 /// bar and display-only Cash / UPI / Bank / Cheque legend.
 class _HeroInHandCard extends ConsumerWidget {
-  const _HeroInHandCard();
+  final RDHubDockGeometry? geometry;
+  final RDHubDockTileSlot? slot;
+
+  const _HeroInHandCard({this.geometry, this.slot});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,6 +274,13 @@ class _HeroInHandCard extends ConsumerWidget {
     final kpis = ref.watch(monthlyOperationsKpiProvider);
     final statusFilter = ref.watch(
       rDHubFiltersProvider.select((s) => s.status),
+    );
+    final pulse = ref.watch(
+      rDHubKpiPulseProvider.select(
+        (p) => p == null
+            ? null
+            : (sequence: p.sequence, delta: p.deltas[RDMonthlyFilter.inHand]),
+      ),
     );
     final isSelected = statusFilter == RDMonthlyFilter.inHand;
     final hasInHand = kpis.inHandCount > 0;
@@ -169,6 +338,243 @@ class _HeroInHandCard extends ConsumerWidget {
           .setStatus(isSelected ? RDMonthlyFilter.all : RDMonthlyFilter.inHand);
     }
 
+    final isCondensed = geometry?.isCondensed ?? false;
+    final isWideCondensed = isCondensed && (geometry?.isExpandedWide ?? false);
+    final tMorph = geometry?.progress ?? 0.0;
+    final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
+
+    final Widget proportionalBar = ClipRRect(
+      borderRadius: BorderRadius.circular(AppShapes.extraSmall),
+      child: SizedBox(
+        height: AppDimensions.progressBarThin,
+        child: Row(
+          children: [
+            for (var i = 0; i < buckets.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppShapes.groupGap),
+              Expanded(
+                flex: Money.toPaise(buckets[i].amount),
+                child: ColoredBox(color: buckets[i].color),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    final Widget deltaChip = pulse?.delta == null
+        ? const SizedBox.shrink()
+        : _PulseDeltaChip(
+            label: pulse!.delta!,
+            background: fg,
+            foreground: isSelected ? baseFg : baseBg,
+          );
+
+    final Widget body;
+    if (isCondensed && !isWideCondensed) {
+      // 2-Row Micro-Dock Row 1: full-width slim bar with label + count + mini bar + figure.
+      body = Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingMd,
+          vertical: AppDimensions.paddingXs,
+        ),
+        child: Row(
+          children: [
+            Text(
+              strings.inHand,
+              style:
+                  (isSelected
+                          ? emphasized.labelMedium
+                          : theme.textTheme.labelMedium)
+                      ?.copyWith(color: fg),
+              maxLines: 1,
+            ),
+            AppSpacings.gapXs,
+            Text(
+              '${kpis.inHandCount}',
+              style: theme.textTheme.labelSmall?.copyWith(color: fg),
+              maxLines: 1,
+            ),
+            if (isSelected) ...[
+              AppSpacings.gapXxs,
+              AppIcon(
+                HugeIcons.strokeRoundedTick02,
+                size: AppDimensions.iconXs,
+                color: fg,
+                emphasized: true,
+              ),
+            ],
+            if (buckets.isNotEmpty && pulse?.delta == null) ...[
+              AppSpacings.gapSm,
+              Expanded(child: proportionalBar),
+              AppSpacings.gapSm,
+            ] else
+              const Spacer(),
+            Flexible(
+              flex: pulse?.delta != null ? 2 : 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedFigure(
+                      value: kpis.inHandAmount,
+                      format: _formatRupees,
+                      style: emphasized.titleSmall?.copyWith(color: fg),
+                    ),
+                    if (pulse?.delta != null) ...[AppSpacings.gapXs, deltaChip],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (isWideCondensed) {
+      // Desktop 1-Row 5-Tile Dock slot 1.
+      body = Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingMd,
+          vertical: AppDimensions.paddingXs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    strings.inHand,
+                    style:
+                        (isSelected
+                                ? emphasized.labelSmall
+                                : theme.textTheme.labelSmall)
+                            ?.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (pulse?.delta != null) ...[AppSpacings.gapXs, deltaChip],
+              ],
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: AnimatedFigure(
+                value: kpis.inHandAmount,
+                format: _formatRupees,
+                style: emphasized.titleSmall?.copyWith(color: fg),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final padH = lerpDouble(
+        AppDimensions.paddingLg,
+        AppDimensions.paddingMd,
+        tMorph,
+      )!;
+      final padV = lerpDouble(
+        AppDimensions.paddingLg,
+        AppDimensions.paddingXs,
+        tMorph,
+      )!;
+      final expandedContent = Padding(
+        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _TileHeaderRow(
+                  label: strings.inHand,
+                  count: kpis.inHandCount,
+                  foreground: fg,
+                  isSelected: isSelected,
+                ),
+                AppSpacings.gapXs,
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AnimatedFigure(
+                          value: kpis.inHandAmount,
+                          format: _formatRupees,
+                          style: emphasized.headlineSmall?.copyWith(color: fg),
+                        ),
+                      ),
+                    ),
+                    if (pulse?.delta != null) ...[AppSpacings.gapSm, deltaChip],
+                  ],
+                ),
+              ],
+            ),
+            AppSpacings.gapSm,
+            Opacity(
+              opacity: detailsOpacity,
+              child: buckets.isEmpty
+                  ? Text(
+                      strings.nothingToDeposit,
+                      style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        proportionalBar,
+                        AppSpacings.gapSm,
+                        Wrap(
+                          spacing: AppDimensions.paddingMd,
+                          runSpacing: AppDimensions.paddingXs,
+                          children: [
+                            for (final bucket in buckets)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: AppDimensions.badgeSizeSm,
+                                    height: AppDimensions.badgeSizeSm,
+                                    child: Material(
+                                      color: bucket.color,
+                                      shape: AppShapes.pill,
+                                    ),
+                                  ),
+                                  AppSpacings.gapXs,
+                                  Flexible(
+                                    child: Text(
+                                      bucket.label,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(color: fg),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      );
+      body = geometry != null && tMorph > 0
+          ? _SafeMorphViewport(child: expandedContent)
+          : expandedContent;
+    }
+
     return Semantics(
       container: true,
       button: true,
@@ -187,109 +593,17 @@ class _HeroInHandCard extends ConsumerWidget {
             ),
       hint: strings.filterHint(label: strings.inHand),
       child: ExcludeSemantics(
-        child: AppGroupTile(
-          borderRadius: BorderRadius.circular(AppShapes.extraLarge),
-          selected: isSelected,
-          color: baseBg,
-          selectedColor: baseFg,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppDimensions.paddingLg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _TileHeaderRow(
-                      label: strings.inHand,
-                      count: kpis.inHandCount,
-                      foreground: fg,
-                      isSelected: isSelected,
-                    ),
-                    AppSpacings.gapXs,
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AnimatedFigure(
-                        value: kpis.inHandAmount,
-                        format: _formatRupees,
-                        style: emphasized.headlineSmall?.copyWith(color: fg),
-                      ),
-                    ),
-                  ],
-                ),
-                AppSpacings.gapSm,
-                if (buckets.isEmpty)
-                  Text(
-                    strings.nothingToDeposit,
-                    style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  )
-                else
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          AppShapes.extraSmall,
-                        ),
-                        child: SizedBox(
-                          height: AppDimensions.progressBarThin,
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < buckets.length; i++) ...[
-                                if (i > 0)
-                                  const SizedBox(width: AppShapes.groupGap),
-                                Expanded(
-                                  flex: Money.toPaise(buckets[i].amount),
-                                  child: ColoredBox(color: buckets[i].color),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      AppSpacings.gapSm,
-                      Wrap(
-                        spacing: AppDimensions.paddingMd,
-                        runSpacing: AppDimensions.paddingXs,
-                        children: [
-                          for (final bucket in buckets)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: AppDimensions.badgeSizeSm,
-                                  height: AppDimensions.badgeSizeSm,
-                                  child: Material(
-                                    color: bucket.color,
-                                    shape: AppShapes.pill,
-                                  ),
-                                ),
-                                AppSpacings.gapXs,
-                                Flexible(
-                                  child: Text(
-                                    bucket.label,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(color: fg),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+        child: _PulseTileShell(
+          sequence: pulse?.delta != null ? pulse!.sequence : null,
+          child: AppGroupTile(
+            borderRadius:
+                slot?.borderRadius ??
+                BorderRadius.circular(AppShapes.extraLarge),
+            selected: isSelected,
+            color: baseBg,
+            selectedColor: baseFg,
+            onTap: onTap,
+            child: body,
           ),
         ),
       ),
@@ -297,25 +611,41 @@ class _HeroInHandCard extends ConsumerWidget {
   }
 }
 
-/// 2×2 M3E grouped live cluster (`Due`, `Overdue`, `Receivable`, `Settled`).
-/// Stacks to a 1-column grouped list at `AppDimensions.isLargeText`.
-class _LiveCluster extends ConsumerWidget {
-  const _LiveCluster();
+/// Hosts one of the 4 live cluster tiles (`Due`, `Overdue`, `Receivable`, `Settled`) with
+/// isolated Riverpod subscriptions. Used both inside the morphing [Stack] and the large-text
+/// vertical fallback so colors, captions, semantics, and KPI pulse logic live in one place.
+class _LiveClusterTileHost extends ConsumerWidget {
+  final RDMonthlyFilter filter;
+  final RDHubDockGeometry? geometry;
+  final RDHubDockTileSlot? slot;
+  final BorderRadiusGeometry? fallbackBorderRadius;
+
+  const _LiveClusterTileHost({
+    required this.filter,
+    this.geometry,
+    this.slot,
+    this.fallbackBorderRadius,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final financial = AppFinancialColors.of(context);
     final strings = t.recurringDeposits.monthlyOperations.kpis;
-    final largeText = RDHubLayout.isLargeText(context);
 
     final kpis = ref.watch(monthlyOperationsKpiProvider);
     final statusFilter = ref.watch(
       rDHubFiltersProvider.select((s) => s.status),
     );
+    final pulse = ref.watch(
+      rDHubKpiPulseProvider.select(
+        (p) =>
+            p == null ? null : (sequence: p.sequence, delta: p.deltas[filter]),
+      ),
+    );
     final filters = ref.read(rDHubFiltersProvider.notifier);
 
-    void toggle(RDMonthlyFilter filter) {
+    void onTap() {
       AppHaptics.selection(context);
       filters.setStatus(statusFilter == filter ? RDMonthlyFilter.all : filter);
     }
@@ -328,80 +658,133 @@ class _LiveCluster extends ConsumerWidget {
         ? (background: background, foreground: foreground)
         : (background: scheme.raised, foreground: scheme.onSurfaceVariant);
 
-    final dueTile = _ClusterMetricTile(
-      label: strings.due,
-      amount: kpis.dueAmount.toRupeeFormat(),
-      figureValue: kpis.dueAmount,
-      count: kpis.dueCount,
-      caption: kpis.dueCount > 0 ? strings.thisMonth : strings.allCaughtUp,
-      colors: activeOrMuted(
-        kpis.dueCount > 0,
-        background: scheme.primaryContainer,
-        foreground: scheme.onPrimaryContainer,
-      ),
-      borderRadius: largeText
+    final isSelected = statusFilter == filter;
+    final isCondensed = geometry?.isCondensed ?? false;
+    final useShortReceivable =
+        isCondensed && !(geometry?.isExpandedWide ?? false);
+    final borderRadius =
+        slot?.borderRadius ??
+        fallbackBorderRadius ??
+        AppShapes.groupRadius(AppGroupPosition.single);
+
+    return _PulseTileShell(
+      sequence: pulse?.delta != null ? pulse!.sequence : null,
+      child: switch (filter) {
+        RDMonthlyFilter.due => _ClusterMetricTile(
+          label: strings.due,
+          amount: kpis.dueAmount.toRupeeFormat(),
+          figureValue: kpis.dueAmount,
+          count: kpis.dueCount,
+          caption: kpis.dueCount > 0 ? strings.thisMonth : strings.allCaughtUp,
+          colors: activeOrMuted(
+            kpis.dueCount > 0,
+            background: scheme.primaryContainer,
+            foreground: scheme.onPrimaryContainer,
+          ),
+          borderRadius: borderRadius,
+          isSelected: isSelected,
+          onTap: onTap,
+          hint: strings.filterHint(label: strings.due),
+          geometry: geometry,
+          deltaLabel: pulse?.delta,
+        ),
+        RDMonthlyFilter.overdue => _ClusterMetricTile(
+          label: strings.overdue,
+          amount: kpis.overdueAmount.toRupeeFormat(),
+          figureValue: kpis.overdueAmount,
+          count: kpis.overdueCount,
+          caption: kpis.overdueCount > 0
+              ? strings.pastDueMonths(n: kpis.overdueMonths)
+              : strings.allCaughtUp,
+          colors: activeOrMuted(
+            kpis.overdueCount > 0,
+            background: financial.overdue.container,
+            foreground: financial.overdue.onContainer,
+          ),
+          borderRadius: borderRadius,
+          isSelected: isSelected,
+          onTap: onTap,
+          hint: strings.filterHint(label: strings.overdue),
+          geometry: geometry,
+          deltaLabel: pulse?.delta,
+        ),
+        RDMonthlyFilter.receivable => _ClusterMetricTile(
+          label: useShortReceivable
+              ? strings.receivableShort
+              : strings.receivable,
+          semanticsLabel: strings.receivable,
+          amount: kpis.receivableAmount.toRupeeFormat(),
+          figureValue: kpis.receivableAmount,
+          count: kpis.receivableCount,
+          caption: kpis.receivableCount > 0
+              ? strings.fromPocket
+              : strings.allCaughtUp,
+          colors: activeOrMuted(
+            kpis.receivableCount > 0,
+            background: financial.receivable.container,
+            foreground: financial.receivable.onContainer,
+          ),
+          borderRadius: borderRadius,
+          isSelected: isSelected,
+          onTap: onTap,
+          hint: strings.filterHint(label: strings.receivable),
+          geometry: geometry,
+          deltaLabel: pulse?.delta,
+        ),
+        RDMonthlyFilter.settled => _SettledClusterTile(
+          settledCount: kpis.settledCount,
+          totalCount: kpis.totalCollectingCount,
+          colors: activeOrMuted(
+            kpis.settledCount > 0,
+            background: financial.settled.container,
+            foreground: financial.settled.onContainer,
+          ),
+          borderRadius: borderRadius,
+          isSelected: isSelected,
+          onTap: onTap,
+          geometry: geometry,
+          deltaLabel: pulse?.delta,
+        ),
+        RDMonthlyFilter.all ||
+        RDMonthlyFilter.inHand ||
+        RDMonthlyFilter.paidToPo => const SizedBox.shrink(),
+      },
+    );
+  }
+}
+
+/// 2×2 M3E grouped live cluster (`Due`, `Overdue`, `Receivable`, `Settled`).
+/// Used in the large-text (`> 1.3x`) vertical fallback layout.
+class _LiveCluster extends StatelessWidget {
+  const _LiveCluster();
+
+  @override
+  Widget build(BuildContext context) {
+    final largeText = RDHubLayout.isLargeText(context);
+
+    final dueTile = _LiveClusterTileHost(
+      filter: RDMonthlyFilter.due,
+      fallbackBorderRadius: largeText
           ? AppShapes.groupRadius(AppGroupPosition.first)
           : AppShapes.gridCell(topStart: true),
-      isSelected: statusFilter == RDMonthlyFilter.due,
-      onTap: () => toggle(RDMonthlyFilter.due),
-      hint: strings.filterHint(label: strings.due),
     );
-
-    final overdueTile = _ClusterMetricTile(
-      label: strings.overdue,
-      amount: kpis.overdueAmount.toRupeeFormat(),
-      figureValue: kpis.overdueAmount,
-      count: kpis.overdueCount,
-      caption: kpis.overdueCount > 0
-          ? strings.pastDueMonths(n: kpis.overdueMonths)
-          : strings.allCaughtUp,
-      colors: activeOrMuted(
-        kpis.overdueCount > 0,
-        background: financial.overdue.container,
-        foreground: financial.overdue.onContainer,
-      ),
-      borderRadius: largeText
+    final overdueTile = _LiveClusterTileHost(
+      filter: RDMonthlyFilter.overdue,
+      fallbackBorderRadius: largeText
           ? AppShapes.groupRadius(AppGroupPosition.middle)
           : AppShapes.gridCell(topEnd: true),
-      isSelected: statusFilter == RDMonthlyFilter.overdue,
-      onTap: () => toggle(RDMonthlyFilter.overdue),
-      hint: strings.filterHint(label: strings.overdue),
     );
-
-    final receivableTile = _ClusterMetricTile(
-      label: strings.receivable,
-      amount: kpis.receivableAmount.toRupeeFormat(),
-      figureValue: kpis.receivableAmount,
-      count: kpis.receivableCount,
-      caption: kpis.receivableCount > 0
-          ? strings.fromPocket
-          : strings.allCaughtUp,
-      colors: activeOrMuted(
-        kpis.receivableCount > 0,
-        background: financial.receivable.container,
-        foreground: financial.receivable.onContainer,
-      ),
-      borderRadius: largeText
+    final receivableTile = _LiveClusterTileHost(
+      filter: RDMonthlyFilter.receivable,
+      fallbackBorderRadius: largeText
           ? AppShapes.groupRadius(AppGroupPosition.middle)
           : AppShapes.gridCell(bottomStart: true),
-      isSelected: statusFilter == RDMonthlyFilter.receivable,
-      onTap: () => toggle(RDMonthlyFilter.receivable),
-      hint: strings.filterHint(label: strings.receivable),
     );
-
-    final settledTile = _SettledClusterTile(
-      settledCount: kpis.settledCount,
-      totalCount: kpis.totalCollectingCount,
-      colors: activeOrMuted(
-        kpis.settledCount > 0,
-        background: financial.settled.container,
-        foreground: financial.settled.onContainer,
-      ),
-      borderRadius: largeText
+    final settledTile = _LiveClusterTileHost(
+      filter: RDMonthlyFilter.settled,
+      fallbackBorderRadius: largeText
           ? AppShapes.groupRadius(AppGroupPosition.last)
           : AppShapes.gridCell(bottomEnd: true),
-      isSelected: statusFilter == RDMonthlyFilter.settled,
-      onTap: () => toggle(RDMonthlyFilter.settled),
     );
 
     if (largeText) {
@@ -452,6 +835,7 @@ class _LiveCluster extends ConsumerWidget {
 /// One money tile inside the 2×2 live cluster (`Due`, `Overdue`, `Receivable`).
 class _ClusterMetricTile extends StatelessWidget {
   final String label;
+  final String? semanticsLabel;
   final String amount;
   final double figureValue;
   final int count;
@@ -461,9 +845,12 @@ class _ClusterMetricTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final String hint;
+  final RDHubDockGeometry? geometry;
+  final String? deltaLabel;
 
   const _ClusterMetricTile({
     required this.label,
+    this.semanticsLabel,
     required this.amount,
     required this.figureValue,
     required this.count,
@@ -473,6 +860,8 @@ class _ClusterMetricTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.hint,
+    this.geometry,
+    this.deltaLabel,
   });
 
   @override
@@ -481,13 +870,145 @@ class _ClusterMetricTile extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
     final strings = t.recurringDeposits.monthlyOperations.kpis;
     final fg = isSelected ? colors.background : colors.foreground;
+    final isCondensed = geometry?.isCondensed ?? false;
+    final tMorph = geometry?.progress ?? 0.0;
+    final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
+
+    final Widget body;
+    if (isCondensed) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingSm,
+          vertical: AppDimensions.paddingXs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style:
+                        (isSelected
+                                ? emphasized.labelSmall
+                                : theme.textTheme.labelSmall)
+                            ?.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isSelected)
+                  AppIcon(
+                    HugeIcons.strokeRoundedTick02,
+                    size: AppDimensions.iconXs,
+                    color: fg,
+                    emphasized: true,
+                  ),
+              ],
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedFigure(
+                    value: figureValue,
+                    format: _formatRupees,
+                    style: emphasized.labelLarge?.copyWith(color: fg),
+                  ),
+                  if (deltaLabel != null) ...[
+                    AppSpacings.gapXxs,
+                    _PulseDeltaChip(
+                      label: deltaLabel!,
+                      background: fg,
+                      foreground: isSelected
+                          ? colors.foreground
+                          : colors.background,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final padH = lerpDouble(
+        AppDimensions.paddingLg,
+        AppDimensions.paddingSm,
+        tMorph,
+      )!;
+      final padV = lerpDouble(
+        AppDimensions.paddingMd,
+        AppDimensions.paddingXs,
+        tMorph,
+      )!;
+      final expandedContent = Padding(
+        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TileHeaderRow(
+              label: label,
+              count: count,
+              foreground: fg,
+              isSelected: isSelected,
+            ),
+            AppSpacings.gapXs,
+            Row(
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AnimatedFigure(
+                      value: figureValue,
+                      format: _formatRupees,
+                      style: emphasized.titleLarge?.copyWith(color: fg),
+                    ),
+                  ),
+                ),
+                if (deltaLabel != null) ...[
+                  AppSpacings.gapXs,
+                  _PulseDeltaChip(
+                    label: deltaLabel!,
+                    background: fg,
+                    foreground: isSelected
+                        ? colors.foreground
+                        : colors.background,
+                  ),
+                ],
+              ],
+            ),
+            AppSpacings.gapXxs,
+            Opacity(
+              opacity: detailsOpacity,
+              child: Text(
+                caption,
+                style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+      body = geometry != null && tMorph > 0
+          ? _SafeMorphViewport(child: expandedContent)
+          : expandedContent;
+    }
 
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
       label: strings.tileSemantics(
-        label: label,
+        label: semanticsLabel ?? label,
         amount: amount,
         caption: caption,
       ),
@@ -499,41 +1020,7 @@ class _ClusterMetricTile extends StatelessWidget {
           color: colors.background,
           selectedColor: colors.foreground,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.paddingLg,
-              vertical: AppDimensions.paddingMd,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TileHeaderRow(
-                  label: label,
-                  count: count,
-                  foreground: fg,
-                  isSelected: isSelected,
-                ),
-                AppSpacings.gapXs,
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AnimatedFigure(
-                    value: figureValue,
-                    format: _formatRupees,
-                    style: emphasized.titleLarge?.copyWith(color: fg),
-                  ),
-                ),
-                AppSpacings.gapXxs,
-                Text(
-                  caption,
-                  style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
+          child: body,
         ),
       ),
     );
@@ -548,6 +1035,8 @@ class _SettledClusterTile extends StatelessWidget {
   final BorderRadiusGeometry borderRadius;
   final bool isSelected;
   final VoidCallback onTap;
+  final RDHubDockGeometry? geometry;
+  final String? deltaLabel;
 
   const _SettledClusterTile({
     required this.settledCount,
@@ -556,6 +1045,8 @@ class _SettledClusterTile extends StatelessWidget {
     required this.borderRadius,
     required this.isSelected,
     required this.onTap,
+    this.geometry,
+    this.deltaLabel,
   });
 
   @override
@@ -573,7 +1064,150 @@ class _SettledClusterTile extends StatelessWidget {
       settled: settledCount,
       total: totalCount,
     );
+    final compactRatioText = strings.settledCompact(
+      settled: settledCount,
+      total: totalCount,
+    );
     final percentText = strings.settledPercent(percent: percent);
+    final isCondensed = geometry?.isCondensed ?? false;
+    final tMorph = geometry?.progress ?? 0.0;
+    final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
+
+    final Widget body;
+    if (isCondensed) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingSm,
+          vertical: AppDimensions.paddingXs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    strings.settled,
+                    style:
+                        (isSelected
+                                ? emphasized.labelSmall
+                                : theme.textTheme.labelSmall)
+                            ?.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isSelected)
+                  AppIcon(
+                    HugeIcons.strokeRoundedTick02,
+                    size: AppDimensions.iconXs,
+                    color: fg,
+                    emphasized: true,
+                  ),
+              ],
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    compactRatioText,
+                    style: emphasized.labelLarge?.copyWith(color: fg),
+                    maxLines: 1,
+                  ),
+                  if (deltaLabel != null) ...[
+                    AppSpacings.gapXxs,
+                    _PulseDeltaChip(
+                      label: deltaLabel!,
+                      background: fg,
+                      foreground: isSelected
+                          ? colors.foreground
+                          : colors.background,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final padH = lerpDouble(
+        AppDimensions.paddingLg,
+        AppDimensions.paddingSm,
+        tMorph,
+      )!;
+      final padV = lerpDouble(
+        AppDimensions.paddingMd,
+        AppDimensions.paddingXs,
+        tMorph,
+      )!;
+      final expandedContent = Padding(
+        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TileHeaderRow(
+              label: strings.settled,
+              foreground: fg,
+              isSelected: isSelected,
+            ),
+            AppSpacings.gapXs,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      ratioText,
+                      style: emphasized.titleLarge?.copyWith(color: fg),
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+                AppSpacings.gapXs,
+                if (deltaLabel != null)
+                  _PulseDeltaChip(
+                    label: deltaLabel!,
+                    background: fg,
+                    foreground: isSelected
+                        ? colors.foreground
+                        : colors.background,
+                  )
+                else
+                  Text(
+                    percentText,
+                    style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                    maxLines: 1,
+                  ),
+              ],
+            ),
+            AppSpacings.gapSm,
+            Opacity(
+              opacity: detailsOpacity,
+              child: AppLinearProgress(
+                value: ratio,
+                wavy: false,
+                color: fg,
+                trackColor: fg.withValues(alpha: AppDimensions.opacityHairline),
+              ),
+            ),
+          ],
+        ),
+      );
+      body = geometry != null && tMorph > 0
+          ? _SafeMorphViewport(child: expandedContent)
+          : expandedContent;
+    }
 
     return Semantics(
       container: true,
@@ -592,57 +1226,101 @@ class _SettledClusterTile extends StatelessWidget {
           color: colors.background,
           selectedColor: colors.foreground,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.paddingLg,
-              vertical: AppDimensions.paddingMd,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TileHeaderRow(
-                  label: strings.settled,
-                  foreground: fg,
-                  isSelected: isSelected,
-                ),
-                AppSpacings.gapXs,
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          ratioText,
-                          style: emphasized.titleLarge?.copyWith(color: fg),
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                    AppSpacings.gapXs,
-                    Text(
-                      percentText,
-                      style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                      maxLines: 1,
-                    ),
-                  ],
-                ),
-                AppSpacings.gapSm,
-                AppLinearProgress(
-                  value: ratio,
-                  wavy: false,
-                  color: fg,
-                  trackColor: fg.withValues(
-                    alpha: AppDimensions.opacityHairline,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+/// Clips intermediate mid-morph frames cleanly so fading expanded details never throw a
+/// `RenderFlex` overflow while the tile height interpolates toward the micro-dock.
+class _SafeMorphViewport extends StatelessWidget {
+  final Widget child;
+
+  const _SafeMorphViewport({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: OverflowBox(
+        alignment: AlignmentDirectional.topStart,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Plays a 1-beat M3E scale pulse (`1.0 → 1.035 → 1.0`) whenever [sequence] changes,
+/// coming cleanly to rest so `pumpAndSettle` always terminates.
+class _PulseTileShell extends StatelessWidget {
+  final int? sequence;
+  final Widget child;
+
+  const _PulseTileShell({required this.sequence, required this.child});
+
+  static const double _peakScale = 1.035;
+  static const double _riseFraction = 0.35;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sequence == null || MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<int>(sequence!),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: AppMotion.spatialFastDuration,
+      builder: (context, t, child) {
+        final double scale;
+        if (t < _riseFraction) {
+          final rise = AppMotion.effectsFastCurve.transform(
+            (t / _riseFraction).clamp(0.0, 1.0),
+          );
+          scale = lerpDouble(1.0, _peakScale, rise)!;
+        } else {
+          final fall = AppMotion.effectsCurve.transform(
+            ((t - _riseFraction) / (1.0 - _riseFraction)).clamp(0.0, 1.0),
+          );
+          scale = lerpDouble(_peakScale, 1.0, fall)!;
+        }
+        return Transform.scale(scale: scale, child: child);
+      },
+      child: child,
+    );
+  }
+}
+
+/// High-contrast transient delta chip (`+₹2,500`, `-₹2,500`, `+1`) rendered on a pulsed KPI.
+class _PulseDeltaChip extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _PulseDeltaChip({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      shape: AppShapes.pill,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingXs,
+          vertical: AppDimensions.paddingXxs,
+        ),
+        child: Text(
+          label,
+          style: AppTypography.emphasizedOf(
+            context,
+          ).labelSmall?.copyWith(color: foreground),
+          maxLines: 1,
         ),
       ),
     );
