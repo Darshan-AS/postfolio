@@ -97,16 +97,8 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
             AppSpacings.gapMd,
             Flexible(
               child: switch (agentsAsync) {
-                AsyncLoading() => const _AgentListSkeleton(),
-                AsyncError() => SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: ErrorStateView(
-                    message: t.admin.loadAgentsError,
-                    onRetry: () => ref.invalidate(adminAgentsListProvider),
-                  ),
-                ),
-                AsyncData(:final value) => switch (value) {
+                AsyncData(:final value) ||
+                AsyncLoading(:final value?) => switch (value) {
                   Failure(:final error) => SingleChildScrollView(
                     child: ErrorStateView(
                       message: error.trim().isNotEmpty
@@ -125,6 +117,15 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
                     onClearSearch: () => searchQuery.value = '',
                   ),
                 },
+                AsyncError() => SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: ErrorStateView(
+                    message: t.admin.loadAgentsError,
+                    onRetry: () => ref.invalidate(adminAgentsListProvider),
+                  ),
+                ),
+                AsyncLoading() => const _AgentListSkeleton(),
               },
             ),
           ],

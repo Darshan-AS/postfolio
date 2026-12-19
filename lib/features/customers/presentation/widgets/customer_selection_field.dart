@@ -185,7 +185,8 @@ class _CustomerSelectionSheet extends HookConsumerWidget {
             ),
             Expanded(
               child: switch (state) {
-                AsyncData(:final value) => _buildDataState(
+                AsyncData(:final value) ||
+                AsyncLoading(:final value?) => _buildDataState(
                   context,
                   value,
                   searchQuery.value.trim().toLowerCase(),
@@ -195,7 +196,7 @@ class _CustomerSelectionSheet extends HookConsumerWidget {
                   ref,
                   error.toString(),
                 ),
-                _ => _buildLoadingState(),
+                AsyncLoading() => _buildLoadingState(),
               },
             ),
           ],

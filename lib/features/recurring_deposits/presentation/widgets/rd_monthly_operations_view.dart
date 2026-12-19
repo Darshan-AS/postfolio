@@ -1,6 +1,7 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
@@ -41,19 +42,38 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       ref.invalidate(monthlyOperationItemsProvider);
     }
 
+    final sessionKey = ref.watch(activeSessionKeyProvider);
     final scrollController = useTabScrollController(2);
+    final headerKey = useMemoized(GlobalKey.new);
+
+    // Keep the shell out of search/filter rebuilds (zone isolation), and when filters/sort/
+    // search change while scrolled past RDHubHeader, jump to the pinned toolbar rather than
+    // 0 so RDHubHeader never slams back on-screen over the soft keyboard.
+    ref.listen(rDHubFiltersProvider, (previous, next) {
+      if (previous == null || previous == next) return;
+      if (!scrollController.hasClients) return;
+      final headerBox =
+          headerKey.currentContext?.findRenderObject() as RenderBox?;
+      final headerHeight = (headerBox != null && headerBox.hasSize)
+          ? headerBox.size.height
+          : 0.0;
+      if (scrollController.offset > headerHeight) {
+        scrollController.jumpTo(headerHeight);
+      }
+    });
 
     return PrimaryScrollController(
       controller: scrollController,
       child: AppRefreshIndicator(
         onRefresh: onRefresh,
         child: CustomScrollView(
+          key: PageStorageKey<String>('rd_monthly_hub_scroll_$sessionKey'),
           controller: scrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: const [
-            SliverToBoxAdapter(child: RDHubHeader()),
-            PinnedHeaderSliver(child: RDHubToolbar()),
-            RDHubList(),
+          slivers: [
+            SliverToBoxAdapter(child: RDHubHeader(key: headerKey)),
+            const PinnedHeaderSliver(child: RDHubToolbar()),
+            const RDHubList(),
           ],
         ),
       ),

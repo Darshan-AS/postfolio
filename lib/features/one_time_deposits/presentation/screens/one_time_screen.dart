@@ -35,6 +35,7 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
     final scrollController = useTabScrollController(
       1,
       onScrollToTop: fab.expand,
+      resetOn: criteria,
     );
 
     int statusModifications = 0;

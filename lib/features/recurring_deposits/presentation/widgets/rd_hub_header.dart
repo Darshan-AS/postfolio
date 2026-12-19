@@ -39,7 +39,7 @@ class RDHubHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(
-      monthlyOperationItemsProvider.select((a) => a.isLoading),
+      monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
     );
     final largeText = RDHubLayout.isLargeText(context);
 

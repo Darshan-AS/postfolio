@@ -12,6 +12,7 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
+import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
@@ -27,7 +28,9 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_installment_disp
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposits_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
@@ -36,7 +39,8 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_pa
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_status_pill.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:skeletonizer/skeletonizer.dart' show SkeletonizerConfig;
+import 'package:skeletonizer/skeletonizer.dart'
+    show Skeletonizer, SkeletonizerConfig;
 
 /// The Monthly Hub's controls and states: uniform KPI filters, sort sheet,
 /// fixed Serial # order, `#` avatars with hero tags, top-right money column,
@@ -1034,6 +1038,165 @@ void main() {
         ),
       );
       expect(find.textContaining(ops.card.fromPocketCaption), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Monthly Hub preserves scroll position after collecting a payment and jumps to pinned toolbar on sort/search change',
+    (tester) async {
+      final container = await pumpHub(tester, height: 600);
+
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final controller = scrollView.controller!;
+      final headerHeight = tester.getSize(find.byType(RDHubHeader)).height;
+      expect(headerHeight, greaterThan(100));
+      expect(controller.position.maxScrollExtent, greaterThan(headerHeight));
+
+      // Scroll partway down the Hub list (keeping RDHubHeader in viewport so we
+      // can also assert its Skeletonizer never flashes during the post-write reload).
+      const targetOffset = 150.0;
+      controller.jumpTo(targetOffset);
+      await tester.pump();
+      expect(controller.offset, targetOffset);
+
+      // Perform a real customer payment write (the same path the Collect sheet runs),
+      // driving the summary stream -> monthlyOperationItemsProvider -> filteredMonthlyOperationsProvider.
+      final items = await container.read(
+        filteredMonthlyOperationsProvider.future,
+      );
+      final target = items.firstWhere((i) => i.isCustomerPending);
+      final result = await container
+          .read(rDLedgerControllerProvider.notifier)
+          .recordPayment((
+            rdId: target.deposit.id,
+            transactionId: null,
+            amount: target.deposit.installmentAmount,
+            paidDate: FakeDataSource.defaultReferenceDate,
+            paymentMode: RDPaymentMode.cash,
+          ));
+      expect(result, isA<Success<void, String>>());
+
+      await tester.pump();
+      expect(controller.offset, targetOffset);
+
+      // Header must not flash Skeletonizer during the post-write reload.
+      final headerSkeleton = tester.widget<Skeletonizer>(
+        find.descendant(
+          of: find.byType(RDHubHeader),
+          matching: find.byWidgetPredicate((w) => w is Skeletonizer),
+        ),
+      );
+      expect(headerSkeleton.enabled, isFalse);
+
+      await settle(tester);
+      expect(controller.offset, targetOffset);
+
+      // Scroll past RDHubHeader so RDHubToolbar is pinned at top, then change sort:
+      // scroll should jump to headerHeight (pinned toolbar) rather than slamming
+      // RDHubHeader back on-screen at offset 0.
+      final deepOffset = (headerHeight + 120).clamp(
+        0.0,
+        controller.position.maxScrollExtent,
+      );
+      controller.jumpTo(deepOffset);
+      await tester.pump();
+      expect(controller.offset, deepOffset);
+
+      container
+          .read(rDHubFiltersProvider.notifier)
+          .setSort(RDHubSortField.customerName, SortDirection.asc);
+      await settle(tester);
+      expect(controller.offset, closeTo(headerHeight, 0.5));
+    },
+  );
+
+  testWidgets(
+    'RecurringDepositsScreen restores both Accounts and Monthly Hub scroll positions across view switches',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 600) * 2.0;
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final ledger = FakeRDLedgerRepository(
+        transactions: source.rdTransactions,
+        poDeposits: source.rdPoDeposits,
+        absorptions: source.rdFeeAbsorptions,
+      );
+      final deposits = FakeRecurringDepositRepository(
+        deposits: source.recurringDeposits,
+      );
+      addTearDown(ledger.dispose);
+      addTearDown(deposits.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(
+            () => FakeDataSource.defaultReferenceDate,
+          ),
+          customerRepositoryProvider.overrideWithValue(
+            FakeCustomerRepository(customers: source.customers),
+          ),
+          recurringDepositRepositoryProvider.overrideWithValue(deposits),
+          rdLedgerRepositoryProvider.overrideWithValue(ledger),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const RecurringDepositsScreen(),
+          ),
+        ),
+      );
+      await settle(tester);
+
+      // 1. Scroll Accounts list down.
+      final accountsList = tester.widget<ListView>(find.byType(ListView));
+      final accountsController = accountsList.controller!;
+      expect(accountsController.position.maxScrollExtent, greaterThan(200));
+      accountsController.jumpTo(200);
+      await tester.pump();
+      expect(accountsController.offset, 200);
+
+      // 2. Switch to Monthly Hub and scroll it down.
+      container
+          .read(rDViewModeControllerProvider.notifier)
+          .setMode(RDViewMode.monthlyHub);
+      await settle(tester);
+      final hubScrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final hubController = hubScrollView.controller!;
+      expect(hubController.position.maxScrollExtent, greaterThan(250));
+      hubController.jumpTo(250);
+      await tester.pump();
+      expect(hubController.offset, 250);
+
+      // 3. Switch back to Accounts: offset 200 is restored.
+      container
+          .read(rDViewModeControllerProvider.notifier)
+          .setMode(RDViewMode.accounts);
+      await settle(tester);
+      final restoredAccounts = tester.widget<ListView>(find.byType(ListView));
+      expect(restoredAccounts.controller!.offset, 200);
+
+      // 4. Switch back to Monthly Hub: offset 250 is restored.
+      container
+          .read(rDViewModeControllerProvider.notifier)
+          .setMode(RDViewMode.monthlyHub);
+      await settle(tester);
+      final restoredHub = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      expect(restoredHub.controller!.offset, 250);
     },
   );
 }

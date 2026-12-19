@@ -36,8 +36,9 @@ class AsyncEntityBuilder<T> extends StatelessWidget {
 
     return switch (state) {
       AsyncData(:final value) => _buildDataState(context, value),
+      AsyncLoading(:final value?) => _buildDataState(context, value),
       AsyncError(:final error) => _buildErrorState(context, error.toString()),
-      _ => _buildLoadingState(context),
+      AsyncLoading() => _buildLoadingState(context),
     };
   }
 
@@ -111,8 +112,9 @@ class AsyncSingleEntityBuilder<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (state) {
       AsyncData(:final value) => builder(value),
+      AsyncLoading(:final value?) => builder(value),
       AsyncError(:final error) => _buildErrorState(context, error.toString()),
-      _ => _buildLoadingState(context),
+      AsyncLoading() => _buildLoadingState(context),
     };
   }
 

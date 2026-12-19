@@ -41,13 +41,30 @@ class TabScrollScope extends InheritedWidget {
 /// Returns a [ScrollController] that smoothly scrolls to top whenever
 /// [branchIndex] is reselected in [MainShellScaffold] and optionally triggers
 /// [onScrollToTop] (e.g. to re-expand an `AppExtendedFab`).
+///
+/// When [resetOn] changes after mount (for example, when search, filter, or sort
+/// criteria change), the controller jumps back to `0` so the user lands at the top
+/// of the new result set while data mutations that leave [resetOn] unchanged keep
+/// the current scroll offset intact.
 ScrollController useTabScrollController(
   int branchIndex, {
   VoidCallback? onScrollToTop,
+  Object? resetOn,
 }) {
   final context = useContext();
   final controller = useScrollController();
   final notifier = TabScrollScope.maybeOf(context);
+  final previousResetOn = useRef(resetOn);
+
+  useEffect(() {
+    if (previousResetOn.value == resetOn) return null;
+    previousResetOn.value = resetOn;
+    if (controller.hasClients && controller.offset > 0) {
+      controller.jumpTo(0);
+    }
+    onScrollToTop?.call();
+    return null;
+  }, [resetOn, controller]);
 
   useEffect(() {
     if (notifier == null) return null;

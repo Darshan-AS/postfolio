@@ -42,27 +42,32 @@ class RDHubList extends ConsumerWidget {
       AppDimensions.paddingXl + MediaQuery.viewPaddingOf(context).bottom,
     );
 
+    Widget loaded(List<RDMonthlyOperationItem> value) => value.isEmpty
+        ? const _EmptySliver()
+        : SliverPadding(
+            padding: padding,
+            sliver: SliverList.separated(
+              itemCount: value.length,
+              separatorBuilder: (context, index) =>
+                  const SizedBox(height: AppShapes.groupGap),
+              itemBuilder: (context, index) {
+                final item = value[index];
+                return _RDHubRow(
+                  key: ValueKey(item.deposit.id),
+                  item: item,
+                  now: now,
+                  position: AppGroupPosition.at(index, value.length),
+                );
+              },
+            ),
+          );
+
     return switch (ref.watch(filteredMonthlyOperationsProvider)) {
-      AsyncData(:final value) =>
-        value.isEmpty
-            ? const _EmptySliver()
-            : SliverPadding(
-                padding: padding,
-                sliver: SliverList.separated(
-                  itemCount: value.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppShapes.groupGap),
-                  itemBuilder: (context, index) {
-                    final item = value[index];
-                    return _RDHubRow(
-                      key: ValueKey(item.installment.id),
-                      item: item,
-                      now: now,
-                      position: AppGroupPosition.at(index, value.length),
-                    );
-                  },
-                ),
-              ),
+      AsyncData(:final value) => loaded(value),
+      // Keep the previous rows mounted while reloading (e.g. after Collect/Deposit or
+      // search/filter updates) so the CustomScrollView never shrinks to 5 skeletons and
+      // clamps the user's scroll position back to the top.
+      AsyncLoading(:final value?) => loaded(value),
       AsyncError(:final error) => _ErrorSliver(error: error),
       AsyncLoading() => _LoadingSliver(padding: padding),
     };

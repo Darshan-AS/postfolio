@@ -328,4 +328,31 @@ class AppWidgetThemes {
         checkColor: WidgetStatePropertyAll(colorScheme.onPrimary),
         side: BorderSide(color: colorScheme.onSurfaceVariant, width: 2),
       );
+
+  static ScrollbarThemeData scrollbarTheme(ColorScheme colorScheme) =>
+      ScrollbarThemeData(
+        interactive: true,
+        minThumbLength: AppDimensions.minTapTarget,
+        radius: const Radius.circular(AppDimensions.scrollbarRadius),
+        thickness: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.dragged) ||
+              states.contains(WidgetState.hovered)) {
+            return AppDimensions.scrollbarThicknessActive;
+          }
+          return AppDimensions.scrollbarThickness;
+        }),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.dragged)) {
+            return colorScheme.primary;
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return colorScheme.onSurfaceVariant.withValues(
+              alpha: AppDimensions.opacityMuted,
+            );
+          }
+          return colorScheme.onSurfaceVariant.withValues(
+            alpha: AppDimensions.opacityHairline,
+          );
+        }),
+      );
 }
