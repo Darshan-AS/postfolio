@@ -78,8 +78,9 @@ ScrollController useTabScrollController(
           unawaited(
             controller.animateTo(
               0,
-              duration: AppMotion.spatialFastDuration,
-              curve: AppMotion.spatialFastCurve,
+              // Critically damped M3E curve so scroll-to-top never overshoots past 0.0.
+              duration: AppMotion.effectsSlowDuration,
+              curve: AppMotion.effectsSlowCurve,
             ),
           );
         }
