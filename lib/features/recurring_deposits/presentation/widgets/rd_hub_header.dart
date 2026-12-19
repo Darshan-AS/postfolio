@@ -342,17 +342,26 @@ class _HeroInHandCard extends ConsumerWidget {
       borderRadius: BorderRadius.circular(AppShapes.extraSmall),
       child: SizedBox(
         height: AppDimensions.progressBarThin,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < buckets.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppShapes.groupGap),
-              Expanded(
-                flex: Money.toPaise(buckets[i].amount),
-                child: ColoredBox(color: buckets[i].color),
-              ),
-            ],
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Hide the bar cleanly if an ultra-narrow viewport leaves less than 12dp
+            // so inter-segment groupGap spacers never overflow a tight RenderFlex.
+            if (constraints.maxWidth < AppDimensions.paddingMd) {
+              return const SizedBox.shrink();
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < buckets.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppShapes.groupGap),
+                  Expanded(
+                    flex: Money.toPaise(buckets[i].amount),
+                    child: ColoredBox(color: buckets[i].color),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -528,16 +537,7 @@ class _HeroInHandCard extends ConsumerWidget {
         AppDimensions.iconXs,
         tMorph,
       )!;
-      final labelMetrics = theme.textTheme.labelLarge;
-      final ambientScale = MediaQuery.textScalerOf(
-        context,
-      ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
-      final expandedFigureTop =
-          (labelMetrics?.fontSize ?? AppDimensions.iconSm) *
-              (labelMetrics?.height ?? 1.4) *
-              ambientScale +
-          AppDimensions.paddingXs;
-      final textDirection = Directionality.of(context);
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
 
       body = Padding(
         padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
@@ -545,136 +545,80 @@ class _HeroInHandCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final labelMaxW =
-                      box.maxWidth * lerpDouble(1.0, 0.44, tMorph)!;
-                  final figureMaxW =
-                      box.maxWidth * lerpDouble(1.0, 0.54, tMorph)!;
-                  return Stack(
-                    children: [
-                      Align(
-                        alignment: AlignmentDirectional.lerp(
-                          AlignmentDirectional.topStart,
-                          AlignmentDirectional.centerStart,
-                          tMorph,
-                        )!,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: labelMaxW),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  strings.inHand,
-                                  style: labelStyle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              AppSpacings.gapXs,
-                              if (detailsFactor > 0)
-                                ClipRect(
-                                  child: Align(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    widthFactor: detailsFactor,
-                                    heightFactor: 1.0,
-                                    child: Opacity(
-                                      opacity: detailsOpacity,
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              end: AppDimensions.paddingXxs,
-                                            ),
-                                        child: AppIcon(
-                                          HugeIcons.strokeRoundedUser,
-                                          size: AppDimensions.iconXs,
-                                          color: fg,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              Text(
-                                '${kpis.inHandCount}',
-                                style: countStyle,
-                                maxLines: 1,
-                              ),
-                              if (isSelected) ...[
-                                AppSpacings.gapXs,
-                                AppIcon(
-                                  HugeIcons.strokeRoundedTick02,
-                                  size: tickSize,
-                                  color: fg,
-                                  emphasized: true,
-                                ),
-                              ],
-                            ],
+              child: CustomMultiChildLayout(
+                delegate: _HeroInHandMorphDelegate(
+                  tMorph: tMorph,
+                  isRtl: isRtl,
+                  hasBar: buckets.isNotEmpty,
+                ),
+                children: [
+                  LayoutId(
+                    id: _HeroSlot.label,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            strings.inHand,
+                            style: labelStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                      Positioned.directional(
-                        textDirection: textDirection,
-                        top: lerpDouble(expandedFigureTop, 0.0, tMorph),
-                        bottom: 0,
-                        start: 0,
-                        end: 0,
-                        child: Align(
-                          alignment: AlignmentDirectional.lerp(
-                            AlignmentDirectional.topStart,
-                            AlignmentDirectional.centerEnd,
-                            tMorph,
-                          )!,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: figureMaxW),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.lerp(
-                                AlignmentDirectional.centerStart,
-                                AlignmentDirectional.centerEnd,
-                                tMorph,
-                              )!,
-                              child: AnimatedFigure(
-                                value: kpis.inHandAmount,
-                                format: _formatRupees,
-                                style: figureStyle,
-                              ),
-                            ),
-                          ),
+                        AppSpacings.gapXs,
+                        AppIcon(
+                          HugeIcons.strokeRoundedUser,
+                          size: AppDimensions.iconXs,
+                          color: fg,
                         ),
+                        AppSpacings.gapXxs,
+                        Text(
+                          '${kpis.inHandCount}',
+                          style: countStyle,
+                          maxLines: 1,
+                        ),
+                        if (isSelected) ...[
+                          AppSpacings.gapXs,
+                          AppIcon(
+                            HugeIcons.strokeRoundedTick02,
+                            size: tickSize,
+                            color: fg,
+                            emphasized: true,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (buckets.isNotEmpty)
+                    LayoutId(id: _HeroSlot.bar, child: proportionalBar),
+                  LayoutId(
+                    id: _HeroSlot.figure,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AnimatedFigure(
+                        value: kpis.inHandAmount,
+                        format: _formatRupees,
+                        style: figureStyle,
                       ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (buckets.isNotEmpty) ...[
-              SizedBox(
-                height: lerpDouble(
-                  AppDimensions.paddingSm,
-                  AppDimensions.paddingXxs,
-                  tMorph,
-                )!,
-              ),
-              proportionalBar,
-              if (detailsFactor > 0)
-                _CollapsingDetail(
-                  factor: detailsFactor,
-                  opacity: detailsOpacity,
-                  topPadding: AppDimensions.paddingSm,
-                  child: legendStrip,
-                ),
-            ] else if (detailsFactor > 0)
+            if (detailsFactor > 0)
               _CollapsingDetail(
                 factor: detailsFactor,
                 opacity: detailsOpacity,
                 topPadding: AppDimensions.paddingSm,
-                child: Text(
-                  strings.nothingToDeposit,
-                  style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: buckets.isEmpty
+                    ? Text(
+                        strings.nothingToDeposit,
+                        style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : legendStrip,
               ),
           ],
         ),
@@ -1335,6 +1279,111 @@ class _CollapsingDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _HeroSlot { label, bar, figure }
+
+/// Continuously positions the mobile `In hand` label, rupee figure, and 4-mode proportional
+/// bar without diagonal crossovers:
+/// * `In hand 👤 N` stays at the leading edge (`topStart → centerStart`).
+/// * The rupee figure glides right beside `In hand 👤 N` (`labelW + 8dp`).
+/// * The proportional bar keeps its trailing edge pinned while its leading edge pulls
+///   clear of the figure (`easeOutCubic`) as it rises (`easeInOutCubic`), filling 100% of
+///   the remaining trailing space.
+class _HeroInHandMorphDelegate extends MultiChildLayoutDelegate {
+  final double tMorph;
+  final bool isRtl;
+  final bool hasBar;
+
+  _HeroInHandMorphDelegate({
+    required this.tMorph,
+    required this.isRtl,
+    required this.hasBar,
+  });
+
+  @override
+  void performLayout(Size size) {
+    final labelMaxW = (size.width * lerpDouble(1.0, 0.42, tMorph)!).clamp(
+      0.0,
+      size.width,
+    );
+    final figureMaxW = (size.width * lerpDouble(1.0, 0.38, tMorph)!).clamp(
+      0.0,
+      size.width,
+    );
+
+    final labelSize = layoutChild(
+      _HeroSlot.label,
+      BoxConstraints(maxWidth: labelMaxW, maxHeight: size.height),
+    );
+    final expandedFigureTop = labelSize.height + AppDimensions.paddingXs;
+    final figureMaxH =
+        (size.height - lerpDouble(expandedFigureTop, 0.0, tMorph)!).clamp(
+          0.0,
+          size.height,
+        );
+    final figureSize = layoutChild(
+      _HeroSlot.figure,
+      BoxConstraints(maxWidth: figureMaxW, maxHeight: figureMaxH),
+    );
+
+    final labelTop = lerpDouble(
+      0.0,
+      (size.height - labelSize.height) / 2,
+      tMorph,
+    )!;
+    final labelX = isRtl ? size.width - labelSize.width : 0.0;
+    positionChild(_HeroSlot.label, Offset(labelX, labelTop));
+
+    const labelToFigureGap = AppDimensions.paddingSm;
+    final figureStart = lerpDouble(
+      0.0,
+      labelSize.width + labelToFigureGap,
+      tMorph,
+    )!;
+    final figureTop = lerpDouble(
+      expandedFigureTop,
+      (size.height - figureSize.height) / 2,
+      tMorph,
+    )!;
+    final figureX = isRtl
+        ? (size.width - figureStart - figureSize.width).clamp(0.0, size.width)
+        : figureStart;
+    positionChild(_HeroSlot.figure, Offset(figureX, figureTop));
+
+    if (hasBar && hasChild(_HeroSlot.bar)) {
+      const barH = AppDimensions.progressBarThin;
+      const figureToBarGap = AppDimensions.paddingMd;
+      final condensedBarStart =
+          labelSize.width +
+          labelToFigureGap +
+          figureSize.width +
+          figureToBarGap;
+      final barStart = lerpDouble(
+        0.0,
+        condensedBarStart,
+        Curves.easeOutCubic.transform(tMorph),
+      )!;
+      final barWidth = (size.width - barStart).clamp(0.0, size.width);
+      final barTop = lerpDouble(
+        size.height - barH,
+        (size.height - barH) / 2,
+        Curves.easeInOutCubic.transform(tMorph),
+      )!.clamp(0.0, size.height);
+      final barX = isRtl ? 0.0 : barStart;
+      layoutChild(
+        _HeroSlot.bar,
+        BoxConstraints.tightFor(width: barWidth, height: barH),
+      );
+      positionChild(_HeroSlot.bar, Offset(barX, barTop));
+    }
+  }
+
+  @override
+  bool shouldRelayout(covariant _HeroInHandMorphDelegate oldDelegate) =>
+      oldDelegate.tMorph != tMorph ||
+      oldDelegate.isRtl != isRtl ||
+      oldDelegate.hasBar != hasBar;
 }
 
 /// Connected monthly PO counter strip: left = `‹ MMM yyyy ›` stepper (tap month to return

@@ -389,6 +389,32 @@ void main() {
             );
           }
 
+          // Inline condensed bar sits to the right of `In hand 👤 N` and the rupee amount
+          // without overlapping either (zero diagonal crossover).
+          final inHandTileFinder = find.ancestor(
+            of: find.descendant(
+              of: find.byType(RDHubHeader),
+              matching: find.text(ops.kpis.inHand),
+            ),
+            matching: find.byType(AppGroupTile),
+          );
+          final inHandLabelRect = tester.getRect(
+            find.descendant(
+              of: inHandTileFinder,
+              matching: find.text(ops.kpis.inHand),
+            ),
+          );
+          final figureRect = tester.getRect(
+            find.descendant(
+              of: inHandTileFinder,
+              matching: find.textContaining('₹'),
+            ),
+          );
+          final firstBarRect = tester.getRect(barSegments.first);
+          expect(figureRect.left, greaterThan(inHandLabelRect.right));
+          expect(firstBarRect.left, greaterThan(figureRect.right));
+          expect(firstBarRect.width, greaterThan(0));
+
           expect(inHand.top, greaterThanOrEqualTo(0));
           expect(due.top, greaterThan(inHand.bottom));
           expect(due.top, overdue.top);

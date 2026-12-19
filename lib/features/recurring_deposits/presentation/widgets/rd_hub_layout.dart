@@ -80,7 +80,7 @@ class RDHubDockGeometry {
     required this.settled,
   });
 
-  static const double _baseHeroHeight = 132.0;
+  static const double _baseHeroHeight = 124.0;
   static const double _baseClusterCellHeight = 104.0;
   static const double _baseCondensedRow1Height = 48.0;
   static const double _baseCondensedRow2Height = 52.0;
