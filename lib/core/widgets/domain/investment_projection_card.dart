@@ -209,9 +209,7 @@ class _ProjectionTotalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final inline =
-        MediaQuery.sizeOf(context).width >= AppDimensions.breakpointTablet &&
-        !AppDimensions.isLargeText(context);
+    final isLargeText = AppDimensions.isLargeText(context);
 
     final labelText = Text(
       label,
@@ -241,19 +239,26 @@ class _ProjectionTotalTile extends StatelessWidget {
           horizontal: InvestmentProjectionCard._rowInset,
           vertical: AppDimensions.paddingMd,
         ),
-        child: inline
-            ? Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(child: labelText),
-                  AppSpacings.gapSm,
-                  Flexible(child: amount),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [labelText, AppSpacings.gapXs, amount],
-              ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inline =
+                constraints.maxWidth >= AppDimensions.breakpointTablet &&
+                !isLargeText;
+            return inline
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(child: labelText),
+                      AppSpacings.gapSm,
+                      Flexible(child: amount),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [labelText, AppSpacings.gapXs, amount],
+                  );
+          },
+        ),
       ),
     );
   }

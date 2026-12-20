@@ -166,11 +166,16 @@ class MainShellScaffold extends HookConsumerWidget {
                     child: Stack(
                       children: [
                         ShellLayoutScope(hasRail: true, child: navigationShell),
-                        const Positioned(
+                        Positioned(
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          child: SafeArea(top: false, child: AppUpdateBanner()),
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              bottom: MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                            child: const AppUpdateBanner(),
+                          ),
                         ),
                       ],
                     ),
