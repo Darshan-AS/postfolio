@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:postfolio/core/enums/agency_type.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/identity_validators.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';

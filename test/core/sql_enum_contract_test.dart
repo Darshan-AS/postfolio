@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postfolio/core/enums/agency_type.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/rd_extension_mode.dart';

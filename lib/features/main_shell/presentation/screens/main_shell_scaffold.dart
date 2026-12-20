@@ -184,7 +184,11 @@ class MainShellScaffold extends HookConsumerWidget {
           return Scaffold(
             body: Stack(
               children: [
-                navigationShell,
+                ShellLayoutScope(
+                  hasRail: false,
+                  trailingAction: const AgentAvatarButton(),
+                  child: navigationShell,
+                ),
                 const Positioned(
                   left: 0,
                   right: 0,

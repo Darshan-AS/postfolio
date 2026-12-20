@@ -76,19 +76,12 @@ void main() {
       'lib/core/utils',
       'lib/core/widgets',
     ];
-    // Pre-existing narrow wiring exceptions outside the lifecycle/domain layer.
-    const allowedLegacyFiles = {
-      'lib/core/services/storage_service.dart',
-      'lib/core/widgets/layout/shell_app_bar.dart',
-    };
-
     final offenders = <String>[];
     var checkedFiles = 0;
 
     for (final root in pureCoreRoots) {
       for (final file in handWrittenDartFiles(root)) {
         final path = file.path.replaceAll(r'\', '/');
-        if (allowedLegacyFiles.contains(path)) continue;
         checkedFiles++;
 
         final lines = file.readAsLinesSync();

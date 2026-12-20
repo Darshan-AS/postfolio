@@ -19,6 +19,7 @@ import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
+import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_status_theme.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -262,7 +263,10 @@ void main() {
             child: MaterialApp(
               theme: AppTheme.lightTheme,
               home: const Scaffold(
-                appBar: ShellAppBar(title: 'Recurring Deposits'),
+                appBar: ShellAppBar(
+                  title: 'Recurring Deposits',
+                  trailing: AgentAvatarButton(),
+                ),
                 body: DemoBanner(),
               ),
             ),
@@ -326,6 +330,7 @@ void main() {
             child: MaterialApp(
               home: ShellLayoutScope(
                 hasRail: true,
+                trailingAction: AgentAvatarButton(),
                 child: Scaffold(
                   appBar: ShellAppBar(title: 'Dashboard'),
                   body: SizedBox.shrink(),

@@ -19,9 +19,8 @@ String? _authenticatedUserId(AuthState state) => switch (state) {
 
 /// Delay before retrying a transient `is_admin` RPC failure (e.g. PostgREST `PGRST303`
 /// "JWT issued at future" on a freshly minted sign-in token). Overridden in unit tests.
-final isAdminRetryDelayProvider = Provider<Duration>(
-  (ref) => const Duration(milliseconds: 1200),
-);
+@riverpod
+Duration isAdminRetryDelay(Ref ref) => const Duration(milliseconds: 1200);
 
 @Riverpod(keepAlive: true)
 Future<bool> isAdmin(Ref ref) async {

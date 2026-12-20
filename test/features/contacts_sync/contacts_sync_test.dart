@@ -9,7 +9,7 @@ import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
-import 'package:postfolio/core/models/savings_account.dart';
+import 'package:postfolio/features/customers/domain/savings_account.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
