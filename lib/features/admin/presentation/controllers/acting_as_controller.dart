@@ -88,10 +88,8 @@ class ActingAsController extends _$ActingAsController {
     if (_isDemoMode()) return;
 
     final authState = _readAuthState();
-    if (authState != null && authState is! AuthStateAuthenticated) return;
-    if (authState case AuthStateAuthenticated(
-      :final user,
-    ) when user.id == target.id) {
+    if (authState is! AuthStateAuthenticated) return;
+    if (authState.user.id == target.id) {
       await stopActingAs();
       return;
     }

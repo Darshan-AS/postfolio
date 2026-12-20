@@ -3,7 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/core/utils/result.dart';
-import 'package:postfolio/core/utils/supabase_error_mapper.dart';
+import 'package:postfolio/core/utils/supabase_repository_support.dart';
 import 'package:postfolio/core/env/env.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -43,8 +43,8 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<AuthUser, String>> signInWithGoogle() async {
-    try {
+  Future<Result<AuthUser, String>> signInWithGoogle() {
+    return guardSupabaseResult(() async {
       if (kIsWeb) {
         // Dynamically redirect to the current web origin's /login route
         // This supports local dev (http://localhost:3000), staging, and
@@ -99,27 +99,16 @@ class SupabaseAuthRepository implements AuthRepository {
         return Failure(t.errors.authNullUser);
       }
 
-      return Success(
-        AuthUser(
-          id: user.id,
-          email: user.email,
-          displayName: user.userMetadata?['full_name'] as String?,
-          photoUrl: user.userMetadata?['avatar_url'] as String?,
-        ),
-      );
-    } catch (e) {
-      return Failure(
-        SupabaseErrorMapper.describe(e, fallback: t.errors.googleSignInFailed),
-      );
-    }
+      return Success(_mapUser(user));
+    }, fallback: t.errors.googleSignInFailed);
   }
 
   @override
   Future<Result<AuthUser, String>> signInWithPassword({
     required String email,
     required String password,
-  }) async {
-    try {
+  }) {
+    return guardSupabaseResult(() async {
       final response = await _supabaseClient.auth.signInWithPassword(
         email: email,
         password: password,
@@ -129,25 +118,16 @@ class SupabaseAuthRepository implements AuthRepository {
         return Failure(t.errors.authNullUser);
       }
       return Success(_mapUser(user));
-    } catch (e) {
-      return Failure(
-        SupabaseErrorMapper.describe(e, fallback: t.errors.signInFailed),
-      );
-    }
+    }, fallback: t.errors.signInFailed);
   }
 
   @override
-  Future<Result<void, String>> signOut() async {
-    try {
+  Future<Result<void, String>> signOut() {
+    return guardSupabaseCall(() async {
       if (!kIsWeb) {
         await _googleSignIn.signOut();
       }
       await _supabaseClient.auth.signOut();
-      return const Success(null);
-    } catch (e) {
-      return Failure(
-        SupabaseErrorMapper.describe(e, fallback: t.errors.signOutFailed),
-      );
-    }
+    }, fallback: t.errors.signOutFailed);
   }
 }

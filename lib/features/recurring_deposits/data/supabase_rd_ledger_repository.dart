@@ -1,16 +1,18 @@
 import 'dart:async';
 
 import 'package:postfolio/core/constants/supabase_constants.dart';
+import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/utils/row_decoder.dart';
-import 'package:postfolio/core/utils/supabase_error_mapper.dart';
 import 'package:postfolio/core/utils/supabase_paginated_query.dart';
+import 'package:postfolio/core/utils/supabase_repository_support.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_fee_absorption_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_change.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_summary.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
+import 'package:postfolio/i18n/strings.g.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Supabase implementation: three fact tables + one cache table, all under RLS.
@@ -18,12 +20,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Per-account fact streams are realtime subscriptions filtered server-side, so a payment on
 /// one RD never triggers a refetch for another. Every fact write goes through one database
 /// function ([applyChange]).
-class SupabaseRDLedgerRepository implements RDLedgerRepository {
-  SupabaseRDLedgerRepository(this._client, {String? effectiveAgentId})
-    : _effectiveAgentId = effectiveAgentId;
+class SupabaseRDLedgerRepository
+    with SupabaseRepositorySupport
+    implements RDLedgerRepository {
+  SupabaseRDLedgerRepository(this.supabaseClient, {this.effectiveAgentId});
 
-  final SupabaseClient _client;
-  final String? _effectiveAgentId;
+  @override
+  final SupabaseClient supabaseClient;
+  @override
+  final String? effectiveAgentId;
 
   /// Summaries this client has just stored. [watchSummaries] expects Realtime to deliver
   /// them and loads the list itself if it does not.
@@ -35,21 +40,6 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
   static const _feeAbsorptions = SupabaseTables.rdFeeAbsorptions;
   static const _summaries = SupabaseTables.rdLedgerSummary;
 
-  String get _agentId {
-    final override = _effectiveAgentId;
-    if (override != null && override.isNotEmpty) return override;
-    final user = _client.auth.currentUser;
-    if (user == null) throw StateError('Agent not authenticated');
-    return user.id;
-  }
-
-  bool get _isActingAsOther {
-    final override = _effectiveAgentId;
-    if (override == null || override.isEmpty) return false;
-    final currentUserId = _client.auth.currentUser?.id;
-    return currentUserId == null || override != currentUserId;
-  }
-
   void dispose() {
     if (!_localSummaryWrites.isClosed) {
       unawaited(_localSummaryWrites.close());
@@ -60,28 +50,28 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
 
   @override
   Stream<Result<List<RDTransaction>, String>> watchTransactions(String rdId) =>
-      _client
+      supabaseClient
           .from(_transactions)
           .stream(primaryKey: ['id'])
           .eq('rd_id', rdId)
-          .map((rows) => _mapRows(rows, RDTransaction.fromJson));
+          .mapToResult((rows) => _mapRows(rows, RDTransaction.fromJson));
 
   @override
   Stream<Result<List<RDPoDeposit>, String>> watchPoDeposits(String rdId) =>
-      _client
+      supabaseClient
           .from(_poDeposits)
           .stream(primaryKey: ['id'])
           .eq('rd_id', rdId)
-          .map((rows) => _mapRows(rows, RDPoDeposit.fromJson));
+          .mapToResult((rows) => _mapRows(rows, RDPoDeposit.fromJson));
 
   @override
   Stream<Result<List<RDFeeAbsorption>, String>> watchFeeAbsorptions(
     String rdId,
-  ) => _client
+  ) => supabaseClient
       .from(_feeAbsorptions)
       .stream(primaryKey: ['rd_id', 'installment_no'])
       .eq('rd_id', rdId)
-      .map((rows) => _mapRows(rows, RDFeeAbsorption.fromJson));
+      .mapToResult((rows) => _mapRows(rows, RDFeeAbsorption.fromJson));
 
   /// Largest `rd_id IN (...)` list sent in one request (keeps the URL well under limits).
   static const _rdIdChunkSize = 100;
@@ -114,7 +104,7 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
         for (final chunk in wave)
           SupabasePaginatedQuery.fetchAllPages<T>(
             fetchPage: (from, to) {
-              var query = _client
+              var query = supabaseClient
                   .from(table)
                   .select(columns)
                   .eq('agent_id', agentId)
@@ -138,32 +128,32 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
   @override
   Future<Result<Map<String, RDRawFactsBundle>, String>> fetchRawFactsForRds(
     List<String> rdIds,
-  ) async {
+  ) {
     if (rdIds.isEmpty) {
-      return const Success(<String, RDRawFactsBundle>{});
+      return Future.value(const Success(<String, RDRawFactsBundle>{}));
     }
-    try {
-      final agentId = _agentId;
+    return guardSupabaseCall(() async {
+      final currentAgentId = agentId;
       final ids = rdIds.toSet().toList(growable: false);
 
       final (transactions, poDeposits, absorptions) = await (
         _fetchByRdIds<RDTransaction>(
           table: _transactions,
-          agentId: agentId,
+          agentId: currentAgentId,
           rdIds: ids,
           orderBy: const ['paid_date', 'id'],
           fromJson: RDTransaction.fromJson,
         ),
         _fetchByRdIds<RDPoDeposit>(
           table: _poDeposits,
-          agentId: agentId,
+          agentId: currentAgentId,
           rdIds: ids,
           orderBy: const ['deposited_on', 'id'],
           fromJson: RDPoDeposit.fromJson,
         ),
         _fetchByRdIds<RDFeeAbsorption>(
           table: _feeAbsorptions,
-          agentId: agentId,
+          agentId: currentAgentId,
           rdIds: ids,
           orderBy: const ['rd_id', 'installment_no'],
           fromJson: RDFeeAbsorption.fromJson,
@@ -183,39 +173,35 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
         (absByRd[abs.rdId] ??= <RDFeeAbsorption>[]).add(abs);
       }
 
-      return Success({
+      return {
         for (final id in ids)
           id: (
             transactions: txsByRd[id] ?? const <RDTransaction>[],
             poDeposits: posByRd[id] ?? const <RDPoDeposit>[],
             absorptions: absByRd[id] ?? const <RDFeeAbsorption>[],
           ),
-      });
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+      };
+    });
   }
 
   @override
   Stream<Result<List<RDLedgerSummary>, String>> watchSummaries() {
-    final agentId = (_effectiveAgentId != null && _effectiveAgentId.isNotEmpty)
-        ? _effectiveAgentId
-        : _client.auth.currentUser?.id;
-    if (agentId == null) {
+    final currentAgentId = agentIdOrNull;
+    if (currentAgentId == null) {
       return Stream.value(const Success(<RDLedgerSummary>[]));
     }
     // One row per account, kept current from Realtime rows: a payment on one account must
     // not reload every account's summary.
     return SupabasePaginatedQuery.watchKeyedTable<RDLedgerSummary>(
-      client: _client,
+      client: supabaseClient,
       channelPrefix: 'rd-summaries',
       table: _summaries,
       filterColumn: 'agent_id',
-      filterValue: agentId,
-      fetchPage: (from, to) => _client
+      filterValue: currentAgentId,
+      fetchPage: (from, to) => supabaseClient
           .from(_summaries)
           .select()
-          .eq('agent_id', agentId)
+          .eq('agent_id', currentAgentId)
           .order('rd_id', ascending: true)
           .range(from, to),
       fromJson: RDLedgerSummary.fromJson,
@@ -231,23 +217,20 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
   @override
   Future<Result<List<RDPoDeposit>, String>> fetchPoDepositsByBatch(
     String batchId,
-  ) async {
-    try {
-      final agentId = _agentId;
-      final events = await SupabasePaginatedQuery.fetchAllPages<RDPoDeposit>(
-        fetchPage: (from, to) => _client
+  ) {
+    return guardSupabaseCall(() {
+      final currentAgentId = agentId;
+      return SupabasePaginatedQuery.fetchAllPages<RDPoDeposit>(
+        fetchPage: (from, to) => supabaseClient
             .from(_poDeposits)
             .select()
             .eq('batch_id', batchId)
-            .eq('agent_id', agentId)
+            .eq('agent_id', currentAgentId)
             .order('id', ascending: true)
             .range(from, to),
         fromJson: RDPoDeposit.fromJson,
       );
-      return Success(events);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 
   // --- Writes -----------------------------------------------------------------------------
@@ -258,9 +241,10 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
   ) {
     if (summaries.isEmpty) return Future.value(const Success(null));
     return _guard(() async {
-      final agentId = _agentId;
-      await _client.from(_summaries).upsert([
-        for (final s in summaries) _summaryRow(s)..['agent_id'] = agentId,
+      final currentAgentId = agentId;
+      await supabaseClient.from(_summaries).upsert([
+        for (final s in summaries)
+          _summaryRow(s)..['agent_id'] = currentAgentId,
       ], onConflict: 'rd_id');
       if (!_localSummaryWrites.isClosed) _localSummaryWrites.add(summaries);
     });
@@ -280,7 +264,7 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
       return Future.value(const Success(null));
     }
     return _guard(() async {
-      await _client.rpc<dynamic>(
+      await supabaseClient.rpc<dynamic>(
         SupabaseRpcs.applyRdLedgerChange,
         params: {
           'p_upsert_transactions': [
@@ -305,7 +289,7 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
               {'rd_id': d.rdId, 'installment_no': d.installmentNo},
           ],
           'p_summaries': [for (final s in summaries) _summaryRow(s)],
-          if (_isActingAsOther) 'p_agent_id': _agentId,
+          if (isActingAsOther) 'p_agent_id': agentId,
         },
       );
       if (summaries.isNotEmpty && !_localSummaryWrites.isClosed) {
@@ -321,7 +305,7 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
       ..remove('created_at')
       ..remove('updated_at');
     // DATE column: strip any time component the generic converter may have produced.
-    json['paid_date'] = tx.paidDate.toIso8601String().split('T').first;
+    json['paid_date'] = tx.paidDate.toDateOnlyString();
     return json;
   }
 
@@ -331,25 +315,8 @@ class SupabaseRDLedgerRepository implements RDLedgerRepository {
   static Result<List<T>, String> _mapRows<T>(
     List<Map<String, dynamic>> rows,
     T Function(Map<String, dynamic>) fromJson,
-  ) {
-    try {
-      return Success(List<T>.unmodifiable(decodeRows(rows, fromJson)));
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
-  }
+  ) => Success(List<T>.unmodifiable(decodeRows(rows, fromJson)));
 
-  static Future<Result<void, String>> _guard(Future<void> Function() op) async {
-    try {
-      await op();
-      return const Success(null);
-    } catch (e) {
-      return Failure(
-        SupabaseErrorMapper.describe(
-          e,
-          fallback: 'The ledger could not be updated. Please try again.',
-        ),
-      );
-    }
-  }
+  static Future<Result<void, String>> _guard(Future<void> Function() op) =>
+      guardSupabaseCall(op, fallback: t.errors.ledgerUpdateFailed);
 }

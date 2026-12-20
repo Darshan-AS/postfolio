@@ -476,6 +476,33 @@ void main() {
         );
       },
     );
+
+    test(
+      'startActingAs fails closed when unauthenticated or when authControllerProvider throws',
+      () async {
+        // 1. Unauthenticated user cannot enter acting-as mode.
+        final unauth = await buildHarness(initialUser: null, isAdmin: true);
+        await unauth.container
+            .read(actingAsControllerProvider.notifier)
+            .startActingAs(agentB);
+        expect(
+          unauth.container.read(actingAsControllerProvider),
+          const ActingAsState.none(),
+        );
+        expect(unauth.adminRepo.loggedEvents, isEmpty);
+
+        // 2. Uninitialized/throwing authControllerProvider fails closed (never fail-open).
+        final isolated = ProviderContainer();
+        addTearDown(isolated.dispose);
+        await isolated
+            .read(actingAsControllerProvider.notifier)
+            .startActingAs(agentB);
+        expect(
+          isolated.read(actingAsControllerProvider),
+          const ActingAsState.none(),
+        );
+      },
+    );
   });
 
   group('Supabase repositories: p_agent_id propagation, dispose & provider rebuilds', () {
