@@ -1,14 +1,12 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
-import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
-import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
-import 'package:postfolio/core/widgets/common/animated_figure.dart';
+import 'package:postfolio/core/widgets/domain/valuation_card_parts.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The live projection under a deposit form: a tonal hero card whose figures follow the
@@ -58,7 +56,7 @@ class InvestmentProjectionCard extends StatelessWidget {
     }
 
     Widget amountRow(String label, double value, {String prefix = ''}) =>
-        _AnimatedStatRow(
+        ValuationAnimatedStatRow(
           label: label,
           value: value,
           labelColor: onCard,
@@ -121,7 +119,7 @@ class InvestmentProjectionCard extends StatelessWidget {
                 ),
               ),
               // The total.
-              _ProjectionTotalTile(label: total.label, value: total.value),
+              ValuationHeadlineTile(label: total.label, value: total.value),
               // When it is paid.
               Padding(
                 padding: const EdgeInsets.all(_rowInset),
@@ -135,7 +133,7 @@ class InvestmentProjectionCard extends StatelessWidget {
                       ),
                       AppSpacings.gapSm,
                     ],
-                    _ProjectionKeyValueRow(
+                    ValuationKeyValueRow(
                       label: t.projection.maturityDate,
                       labelColor: onCard,
                       valueChild: Text(
@@ -148,7 +146,7 @@ class InvestmentProjectionCard extends StatelessWidget {
                         WealthAccumulation() => [
                           AppSpacings.gapSm,
                           fadeIn(
-                            _ProjectionKeyValueRow(
+                            ValuationKeyValueRow(
                               label: t.projection.doublesIn,
                               labelColor: onCard,
                               valueChild: Text(note, style: valueStyle),
@@ -192,161 +190,5 @@ class InvestmentProjectionCard extends StatelessWidget {
                 duration: AppMotion.spatialFastDuration,
                 curve: AppMotion.spatialFastCurve,
               );
-  }
-}
-
-/// The projection's headline figure on a lighter tile inside the card.
-///
-/// On a phone the amount takes its own line under the label, so it keeps its full size
-/// whatever its length. A wide window has room for both on one line.
-class _ProjectionTotalTile extends StatelessWidget {
-  final String label;
-  final double value;
-
-  const _ProjectionTotalTile({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isLargeText = AppDimensions.isLargeText(context);
-
-    final labelText = Text(
-      label,
-      style: theme.textTheme.labelLarge?.copyWith(
-        color: scheme.onSurfaceVariant,
-      ),
-    );
-    // Amounts never wrap: shrink the figure when the tile is narrower than it.
-    final amount = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: AlignmentDirectional.centerEnd,
-      child: AnimatedFigure(
-        value: value,
-        format: (v) => v.toRupeeFormat(),
-        style: AppTypography.emphasizedOf(
-          context,
-        ).headlineMedium?.copyWith(color: scheme.onSurface),
-      ),
-    );
-
-    return Material(
-      color: scheme.raised,
-      // Concentric with the card: its radius less the gap between the two edges.
-      shape: AppShapes.rounded(AppShapes.largeIncreased),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: InvestmentProjectionCard._rowInset,
-          vertical: AppDimensions.paddingMd,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final inline =
-                constraints.maxWidth >= AppDimensions.breakpointTablet &&
-                !isLargeText;
-            return inline
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(child: labelText),
-                      AppSpacings.gapSm,
-                      Flexible(child: amount),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [labelText, AppSpacings.gapXs, amount],
-                  );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimatedStatRow extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color labelColor;
-  final TextStyle? valueStyle;
-  final String prefix;
-
-  const _AnimatedStatRow({
-    required this.label,
-    required this.value,
-    required this.labelColor,
-    this.valueStyle,
-    this.prefix = '',
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _ProjectionKeyValueRow(
-      label: label,
-      labelColor: labelColor,
-      valueChild: AnimatedFigure(
-        value: value,
-        format: (v) => '$prefix${v.toRupeeFormat()}',
-        style: valueStyle,
-      ),
-    );
-  }
-}
-
-class _ProjectionKeyValueRow extends StatelessWidget {
-  final String label;
-  final Color labelColor;
-  final Widget valueChild;
-
-  const _ProjectionKeyValueRow({
-    required this.label,
-    required this.labelColor,
-    required this.valueChild,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final labelText = Text(
-      label,
-      style: Theme.of(
-        context,
-      ).textTheme.bodyMedium?.copyWith(color: labelColor),
-    );
-
-    if (AppDimensions.isLargeText(context)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          labelText,
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: valueChild,
-          ),
-        ],
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxValueWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth * 0.55
-            : double.infinity;
-        return Row(
-          children: [
-            Expanded(child: labelText),
-            AppSpacings.gapSm,
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxValueWidth),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: valueChild,
-              ),
-            ),
-          ],
-        );
-      },
-    );
   }
 }

@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
@@ -82,8 +84,18 @@ Future<bool?> showCloseRecurringDepositSheet(
       paidInstallments: paidInstallments,
     ),
     initialDate: today,
-    advisoryForDate: (closedAt) =>
-        DepositLifecyclePolicy.prematureAdvisory(deposit, asOf: closedAt),
+    watchClosureValuation: (closedAt, reason, sheetRef) {
+      final projectionAsync = sheetRef.watch(
+        rdLedgerProjectionProvider(deposit.id),
+      );
+      if (projectionAsync.isLoading && !projectionAsync.hasValue) return null;
+      return deposit.estimateClosure(
+        closedAt: closedAt,
+        reason: reason,
+        depositedInstallments:
+            projectionAsync.value?.summary.depositedThroughNo,
+      );
+    },
     watchRdClosureCheck: (sheetRef) => sheetRef
         .watch(rdLedgerProjectionProvider(deposit.id))
         .whenData(RDClosureCheck.evaluate),
@@ -215,6 +227,8 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
     final isLoadingFinancials =
         projectionAsync.isLoading && !projectionAsync.hasValue;
     final projection = projectionAsync.value;
+    final depositedCount = projection?.summary.depositedThroughNo ?? 0;
+    final depositedCorpus = deposit.installmentAmount * depositedCount;
     final rdCheck = projection != null
         ? RDClosureCheck.evaluate(projection)
         : null;
@@ -304,14 +318,41 @@ class _DiscontinueRDSheet extends HookConsumerWidget {
                           ),
                           AppSpacings.gapMd,
                           Expanded(
-                            child: Text(
-                              t.lifecycle.discontinueInfo(
-                                maturityDate: deposit.maturityDate
-                                    .toAppFormat(),
-                              ),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSecondaryContainer,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  t.lifecycle.discontinueInfo(
+                                    maturityDate: deposit.maturityDate
+                                        .toAppFormat(),
+                                  ),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                                ),
+                                if (depositedCount > 0) ...[
+                                  AppSpacings.gapXs,
+                                  Text(
+                                    depositedCount == 1
+                                        ? t.lifecycle
+                                              .discontinueCorpusSummarySingle(
+                                                amount: depositedCorpus
+                                                    .toRupeeFormat(),
+                                              )
+                                        : t.lifecycle.discontinueCorpusSummary(
+                                            count: depositedCount,
+                                            amount: depositedCorpus
+                                                .toRupeeFormat(),
+                                          ),
+                                    style: AppTypography.emphasizedOf(context)
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: scheme.onSecondaryContainer,
+                                        ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],

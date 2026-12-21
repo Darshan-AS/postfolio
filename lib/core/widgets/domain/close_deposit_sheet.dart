@@ -2,13 +2,14 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/models/closure_valuation.dart';
 import 'package:postfolio/core/models/deposit_closure_warning.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -16,6 +17,7 @@ import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
+import 'package:postfolio/core/widgets/domain/closure_payout_card.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
@@ -33,7 +35,12 @@ Future<bool?> showCloseDepositSheet(
   String? subtitle,
   required ClosureReason initialReason,
   required DateTime initialDate,
-  PrematureClosureAdvisory? Function(DateTime closedAt)? advisoryForDate,
+  ClosureValuation? Function(
+    DateTime closedAt,
+    ClosureReason reason,
+    WidgetRef ref,
+  )?
+  watchClosureValuation,
   AsyncValue<DepositClosureFinancialWarning?> Function(WidgetRef ref)?
   watchRdClosureCheck,
   Future<void> Function(BuildContext context, double receivableAmount)?
@@ -52,7 +59,7 @@ Future<bool?> showCloseDepositSheet(
       subtitle: subtitle,
       initialReason: initialReason,
       initialDate: initialDate,
-      advisoryForDate: advisoryForDate,
+      watchClosureValuation: watchClosureValuation,
       watchRdClosureCheck: watchRdClosureCheck,
       onSettleReceivable: onSettleReceivable,
       onConfirmClose: onConfirmClose,
@@ -66,7 +73,7 @@ class _CloseDepositSheet extends HookConsumerWidget {
     required this.initialDate,
     required this.onConfirmClose,
     this.subtitle,
-    this.advisoryForDate,
+    this.watchClosureValuation,
     this.watchRdClosureCheck,
     this.onSettleReceivable,
   });
@@ -74,7 +81,12 @@ class _CloseDepositSheet extends HookConsumerWidget {
   final String? subtitle;
   final ClosureReason initialReason;
   final DateTime initialDate;
-  final PrematureClosureAdvisory? Function(DateTime closedAt)? advisoryForDate;
+  final ClosureValuation? Function(
+    DateTime closedAt,
+    ClosureReason reason,
+    WidgetRef ref,
+  )?
+  watchClosureValuation;
   final AsyncValue<DepositClosureFinancialWarning?> Function(WidgetRef ref)?
   watchRdClosureCheck;
   final Future<void> Function(BuildContext context, double receivableAmount)?
@@ -107,9 +119,12 @@ class _CloseDepositSheet extends HookConsumerWidget {
         !rdCheckAsync.hasValue;
     final rdCheck = rdCheckAsync?.value;
     final hasWarnings = rdCheck?.hasWarnings ?? false;
-    final advisory = selectedReason.value == ClosureReason.premature
-        ? advisoryForDate?.call(closedDate.value)
-        : null;
+    final closureValuation = watchClosureValuation?.call(
+      closedDate.value,
+      selectedReason.value,
+      ref,
+    );
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Future<void> pickDate() async {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -207,16 +222,41 @@ class _CloseDepositSheet extends HookConsumerWidget {
                       ],
                     ],
                   ),
-                  if (advisory != null) ...[
-                    AppSpacings.gapMd,
-                    _AdvisoryBanner(message: advisory.message),
-                  ],
                   AppSpacings.gapLg,
                   AppDateField(
                     controller: dateController,
                     labelText: t.lifecycle.closedDateLabel,
                     onTap: pickDate,
                     enabled: !isSaving.value,
+                  ),
+                  Builder(
+                    builder: (context) {
+                      final child = closureValuation == null
+                          ? const SizedBox.shrink(
+                              key: ValueKey('no-closure-valuation'),
+                            )
+                          : Padding(
+                              key: ValueKey(closureValuation.runtimeType),
+                              padding: const EdgeInsets.only(
+                                top: AppDimensions.paddingLg,
+                              ),
+                              child: ClosurePayoutCard(
+                                valuation: closureValuation,
+                              ),
+                            );
+                      if (disableAnimations) return child;
+                      return AnimatedSize(
+                        duration: AppMotion.spatialFastDuration,
+                        curve: AppMotion.spatialFastCurve,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.effectsDuration,
+                          switchInCurve: AppMotion.effectsCurve,
+                          switchOutCurve: AppMotion.effectsCurve,
+                          child: child,
+                        ),
+                      );
+                    },
                   ),
                   AppSpacings.gapLg,
                   AppTextField(
@@ -339,45 +379,6 @@ class _ClosureReasonOptionTile extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AdvisoryBanner extends StatelessWidget {
-  const _AdvisoryBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.secondaryContainer,
-        shape: AppShapes.rounded(AppShapes.groupOuter),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.paddingMd),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppIcon(
-              HugeIcons.strokeRoundedInformationCircle,
-              size: AppDimensions.iconMd,
-              color: scheme.onSecondaryContainer,
-            ),
-            AppSpacings.gapMd,
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
