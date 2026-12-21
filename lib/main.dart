@@ -82,26 +82,28 @@ class PostfolioApp extends HookConsumerWidget {
       ref.read(appUpdateControllerProvider.notifier).checkForUpdate().ignore();
     }
 
-    ThemeData lightTheme = AppTheme.lightTheme;
-    ThemeData darkTheme = AppTheme.darkTheme;
-    ThemeMode materialThemeMode = ThemeMode.system;
-
-    switch (themeMode) {
-      case AppThemeMode.light:
-        materialThemeMode = ThemeMode.light;
-        break;
-      case AppThemeMode.dark:
-        materialThemeMode = ThemeMode.dark;
-        break;
-      case AppThemeMode.accessibleSystem:
-        materialThemeMode = ThemeMode.system;
-        lightTheme = AppTheme.accessibleLightTheme;
-        darkTheme = AppTheme.accessibleDarkTheme;
-        break;
-      case AppThemeMode.system:
-        materialThemeMode = ThemeMode.system;
-        break;
-    }
+    final (materialThemeMode, lightTheme, darkTheme) = switch (themeMode) {
+      AppThemeMode.light => (
+        ThemeMode.light,
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+      ),
+      AppThemeMode.dark => (
+        ThemeMode.dark,
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+      ),
+      AppThemeMode.accessibleSystem => (
+        ThemeMode.system,
+        AppTheme.accessibleLightTheme,
+        AppTheme.accessibleDarkTheme,
+      ),
+      AppThemeMode.system => (
+        ThemeMode.system,
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+      ),
+    };
 
     return AppResumeListener(
       now: clock,
@@ -117,10 +119,8 @@ class PostfolioApp extends HookConsumerWidget {
 
             // If the user explicitly wants the accessible theme or disables wallpaper colors,
             // ignore Monet so strict high-contrast / brand colors stay intact.
-            if (themeMode == AppThemeMode.accessibleSystem) {
-              effectiveLightTheme = AppTheme.accessibleLightTheme;
-              effectiveDarkTheme = AppTheme.accessibleDarkTheme;
-            } else if (prefs.useDynamicColor) {
+            if (themeMode != AppThemeMode.accessibleSystem &&
+                prefs.useDynamicColor) {
               if (lightDynamic != null) {
                 effectiveLightTheme = AppTheme.buildTheme(
                   lightDynamic.harmonized(),

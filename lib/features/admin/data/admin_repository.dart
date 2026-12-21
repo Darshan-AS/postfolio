@@ -3,7 +3,7 @@ import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/supabase_provider.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/utils/row_decoder.dart';
-import 'package:postfolio/core/utils/supabase_error_mapper.dart';
+import 'package:postfolio/core/utils/supabase_repository_support.dart';
 import 'package:postfolio/features/admin/domain/acting_as_state.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -28,53 +28,43 @@ class SupabaseAdminRepository implements AdminRepository {
   final SupabaseClient _client;
 
   @override
-  Future<Result<bool, String>> isCurrentUserAdmin() async {
-    try {
+  Future<Result<bool, String>> isCurrentUserAdmin() {
+    return guardSupabaseCall(() async {
       final Object? result = await _client.rpc<dynamic>(SupabaseRpcs.isAdmin);
-      return Success(result == true);
-    } catch (e, st) {
-      return Failure(SupabaseErrorMapper.describe(e, stackTrace: st));
-    }
+      return result == true;
+    });
   }
 
   @override
-  Future<Result<List<AgentProfile>, String>> listAgents() async {
-    try {
+  Future<Result<List<AgentProfile>, String>> listAgents() {
+    return guardSupabaseCall(() async {
       final Object? raw = await _client.rpc<dynamic>(
         SupabaseRpcs.listAgentsForAdmin,
       );
-      if (raw is! List) {
-        return Failure(
-          SupabaseErrorMapper.describe(
-            const FormatException(
-              'Unexpected response from list_agents_for_admin',
-            ),
-          ),
+      if (raw case final List<Object?> items) {
+        final rows = <Map<String, dynamic>>[
+          for (final item in items)
+            if (item is Map)
+              Map<String, dynamic>.from(item)
+            else
+              throw const FormatException('Invalid agent profile row'),
+        ];
+        return List<AgentProfile>.unmodifiable(
+          decodeRows(rows, AgentProfile.fromJson),
         );
       }
-      final rows = <Map<String, dynamic>>[
-        for (final item in raw)
-          if (item is Map)
-            Map<String, dynamic>.from(item)
-          else
-            throw const FormatException('Invalid agent profile row'),
-      ];
-      return Success(
-        List<AgentProfile>.unmodifiable(
-          decodeRows(rows, AgentProfile.fromJson),
-        ),
+      throw const FormatException(
+        'Unexpected response from list_agents_for_admin',
       );
-    } catch (e, st) {
-      return Failure(SupabaseErrorMapper.describe(e, stackTrace: st));
-    }
+    });
   }
 
   @override
   Future<Result<void, String>> logActingAsEvent({
     required String targetAgentId,
     required ActingAsAuditAction action,
-  }) async {
-    try {
+  }) {
+    return guardSupabaseCall(() async {
       await _client.rpc<dynamic>(
         SupabaseRpcs.logAdminActingAsEvent,
         params: {
@@ -82,10 +72,7 @@ class SupabaseAdminRepository implements AdminRepository {
           'p_action': action.wireValue,
         },
       );
-      return const Success(null);
-    } catch (e, st) {
-      return Failure(SupabaseErrorMapper.describe(e, stackTrace: st));
-    }
+    });
   }
 }
 
