@@ -140,6 +140,15 @@ class ClosurePayoutCard extends StatelessWidget {
               color: scheme.onSecondaryContainer,
             ),
           ),
+          if (l.ruleKind == ClosureRuleKind.rdBeforeThreeYears) ...[
+            AppSpacings.gapXs,
+            Text(
+              strings.rdLockInDiscontinueHint,
+              style: emphasized.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
+          ],
         ],
       ),
     };

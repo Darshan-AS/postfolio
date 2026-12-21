@@ -124,6 +124,7 @@ class _CloseDepositSheet extends HookConsumerWidget {
       selectedReason.value,
       ref,
     );
+    final isBlockedByLockIn = closureValuation is LockedInClosureValuation;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Future<void> pickDate() async {
@@ -206,7 +207,8 @@ class _CloseDepositSheet extends HookConsumerWidget {
                           in ClosureReason.values.indexed) ...[
                         if (i > 0) const SizedBox(height: AppShapes.groupGap),
                         _ClosureReasonOptionTile(
-                          label: reason.displayName,
+                          label: _reasonTitle(reason),
+                          subtitle: _reasonSubtitle(reason),
                           isSelected: selectedReason.value == reason,
                           position: AppGroupPosition.at(
                             i,
@@ -309,7 +311,8 @@ class _CloseDepositSheet extends HookConsumerWidget {
               size: AppButtonSize.medium,
               expand: true,
               isLoading: isSaving.value,
-              onPressed: (isSaving.value || isLoadingFinancials)
+              onPressed:
+                  (isSaving.value || isLoadingFinancials || isBlockedByLockIn)
                   ? null
                   : submit,
             ),
@@ -320,25 +323,43 @@ class _CloseDepositSheet extends HookConsumerWidget {
   }
 }
 
+String _reasonTitle(ClosureReason reason) => switch (reason) {
+  ClosureReason.matured => t.lifecycle.closureReasons.matured,
+  ClosureReason.premature => t.lifecycle.closureReasons.premature,
+  ClosureReason.handedOff => t.lifecycle.closureReasons.handedOff,
+};
+
+String _reasonSubtitle(ClosureReason reason) => switch (reason) {
+  ClosureReason.matured => t.lifecycle.closureReasonSubtitles.matured,
+  ClosureReason.premature => t.lifecycle.closureReasonSubtitles.premature,
+  ClosureReason.handedOff => t.lifecycle.closureReasonSubtitles.handedOff,
+};
+
 class _ClosureReasonOptionTile extends StatelessWidget {
   const _ClosureReasonOptionTile({
     required this.label,
+    required this.subtitle,
     required this.isSelected,
     required this.position,
     required this.onTap,
   });
 
   final String label;
+  final String subtitle;
   final bool isSelected;
   final AppGroupPosition position;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final emphasized = AppTypography.emphasizedOf(context);
     final bg = isSelected ? scheme.secondaryContainer : scheme.inset;
     final fg = isSelected ? scheme.onSecondaryContainer : scheme.onSurface;
+    final subFg = isSelected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -357,23 +378,40 @@ class _ClosureReasonOptionTile extends StatelessWidget {
               vertical: AppDimensions.paddingMd,
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppIcon(
-                  isSelected
-                      ? HugeIcons.strokeRoundedCheckmarkCircle02
-                      : HugeIcons.strokeRoundedCircle,
-                  size: AppDimensions.iconMd,
-                  color: isSelected ? fg : scheme.onSurfaceVariant,
+                Padding(
+                  padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
+                  child: AppIcon(
+                    isSelected
+                        ? HugeIcons.strokeRoundedCheckmarkCircle02
+                        : HugeIcons.strokeRoundedCircle,
+                    size: AppDimensions.iconMd,
+                    color: isSelected ? fg : scheme.onSurfaceVariant,
+                  ),
                 ),
                 AppSpacings.gapMd,
                 Expanded(
-                  child: Text(
-                    label,
-                    style:
-                        (isSelected
-                                ? emphasized.bodyLarge
-                                : Theme.of(context).textTheme.bodyLarge)
-                            ?.copyWith(color: fg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style:
+                            (isSelected
+                                    ? emphasized.bodyLarge
+                                    : theme.textTheme.bodyLarge)
+                                ?.copyWith(color: fg),
+                      ),
+                      AppSpacings.gapXxs,
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: subFg,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

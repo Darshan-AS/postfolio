@@ -943,6 +943,10 @@ lifecycle:
     matured: "Matured & Withdrawn"
     premature: "Premature Closure"
     handedOff: "No Longer Servicing"
+  closureReasonSubtitles:
+    matured: "Term completed; customer received maturity payout"
+    premature: "Closed early at the Post Office counter"
+    handedOff: "Customer moved to another agent or self-pays; stop tracking"
   rdWarnings:
     title: "Unsettled balance on this RD"
     receivableLine: "Customer owes you ${amount} (receivable)."
@@ -966,6 +970,7 @@ lifecycle:
     holdToMaturityGainSingle: "+${amount} more if held 1 mo"
     fullMaturityValue: "Full Maturity Value"
     lockInEndsOn: "Premature closure eligible from ${date}"
+    rdLockInDiscontinueHint: "Customer stopped paying? Use Discontinue RD to pause until maturity."
     estimateDisclaimer: "Estimate only · Final payout is calculated at the Post Office counter."
     rules:
       maturedFull: "Full tenure completed at original scheme rate."

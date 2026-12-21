@@ -183,7 +183,7 @@ void main() {
 
   group('Close Account Sheet (OTD & RD)', () {
     testWidgets(
-      'OTD Close Sheet pre-selects Premature before maturity, shows 5Y TD 4-year lock-in card, and saves metadata at 360x800 @ 2.0x',
+      'OTD Close Sheet blocks Premature during 5Y TD 4-year lock-in, allows No Longer Servicing, and saves metadata at 360x800 @ 2.0x',
       (tester) async {
         // Started 2 months ago -> premature + within post-Nov 2023 5Y TD 4-year lock-in
         final otd = makeOtd(
@@ -212,17 +212,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        // Lock-in valuation card is visible because Premature Closure is pre-selected
+        // Lock-in valuation card is visible and primary Close button is disabled
+        // while Premature Closure is selected inside statutory lock-in.
         expect(
           find.text(t.lifecycle.valuation.rules.tdFiveYearBeforeFourYears),
           findsOneWidget,
         );
-        expect(find.text(ClosureReason.matured.displayName), findsOneWidget);
-        expect(find.text(ClosureReason.premature.displayName), findsOneWidget);
-        expect(find.text(ClosureReason.handedOff.displayName), findsOneWidget);
+        expect(
+          find.text(t.lifecycle.valuation.rdLockInDiscontinueHint),
+          findsNothing,
+        );
+        expect(find.text(t.lifecycle.closureReasons.matured), findsOneWidget);
+        expect(find.text(t.lifecycle.closureReasons.premature), findsOneWidget);
+        expect(find.text(t.lifecycle.closureReasons.handedOff), findsOneWidget);
+        expect(
+          find.text(t.lifecycle.closureReasonSubtitles.handedOff),
+          findsOneWidget,
+        );
+        final lockedCloseBtn = find.widgetWithText(
+          AppButton,
+          t.common.closeDeposit,
+        );
+        expect(tester.widget<AppButton>(lockedCloseBtn).onPressed, isNull);
 
-        // Switch to Handed Off -> lock-in valuation card disappears
-        final handedOffFinder = find.text(ClosureReason.handedOff.displayName);
+        // Switch to No Longer Servicing -> lock-in card disappears & Close unlocks
+        final handedOffFinder = find.text(t.lifecycle.closureReasons.handedOff);
         await tester.ensureVisible(handedOffFinder);
         await tester.tap(handedOffFinder);
         await tester.pumpAndSettle();
@@ -230,27 +244,15 @@ void main() {
           find.text(t.lifecycle.valuation.rules.tdFiveYearBeforeFourYears),
           findsNothing,
         );
-
-        // Switch back to Premature and enter closure notes
-        final prematureFinder = find.text(ClosureReason.premature.displayName);
-        await tester.ensureVisible(prematureFinder);
-        await tester.tap(prematureFinder);
-        await tester.pumpAndSettle();
-        expect(
-          find.text(t.lifecycle.valuation.rules.tdFiveYearBeforeFourYears),
-          findsOneWidget,
-        );
+        expect(tester.widget<AppButton>(lockedCloseBtn).onPressed, isNotNull);
 
         final notesField = find.byType(TextFormField).last;
         await tester.ensureVisible(notesField);
-        await tester.enterText(
-          notesField,
-          'Withdrawn early at head post office',
-        );
+        await tester.enterText(notesField, 'Customer shifted to another agent');
         await tester.pumpAndSettle();
 
         // Confirm close
-        await tester.tap(find.text(t.common.closeDeposit).last);
+        await tester.tap(lockedCloseBtn);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
@@ -260,8 +262,8 @@ void main() {
                 .value;
         expect(updated.status, OneTimeDepositStatus.closed);
         expect(updated.closedAt, today);
-        expect(updated.closureReason, ClosureReason.premature);
-        expect(updated.closureNotes, 'Withdrawn early at head post office');
+        expect(updated.closureReason, ClosureReason.handedOff);
+        expect(updated.closureNotes, 'Customer shifted to another agent');
       },
     );
 
@@ -353,9 +355,13 @@ void main() {
       'RD Close Sheet allows Close anyway with unsettled receivable without mutating ledger',
       (tester) async {
         final rd = makeRd(
-          startDate: DateTime(2024, 1, 10),
+          startDate: DateTime(
+            2023,
+            1,
+            10,
+          ), // > 3Y so premature closure is eligible
           openingReceivable: 1500,
-          initialPaidInstallments: 12,
+          initialPaidInstallments: 36,
         );
 
         final harness = await pumpHarness(
@@ -396,6 +402,59 @@ void main() {
     );
 
     testWidgets(
+      'RD Close Sheet blocks Premature inside 3-year lock-in with Discontinue hint and unlocks for No Longer Servicing',
+      (tester) async {
+        final rd = makeRd(
+          startDate: DateTime(2024, 1, 10), // 2y 3m < 3Y lock-in
+          openingReceivable: 1500,
+          initialPaidInstallments: 12,
+        );
+
+        await pumpHarness(
+          tester,
+          rds: [rd],
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      showCloseRecurringDepositSheet(context, ref, rd),
+                  child: const Text('Open Locked RD Close'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Locked RD Close'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(t.lifecycle.valuation.rules.rdBeforeThreeYears),
+          findsOneWidget,
+        );
+        expect(
+          find.text(t.lifecycle.valuation.rdLockInDiscontinueHint),
+          findsOneWidget,
+        );
+        final closeAnywayBtn = find.widgetWithText(
+          AppButton,
+          t.lifecycle.closeAnyway,
+        );
+        expect(tester.widget<AppButton>(closeAnywayBtn).onPressed, isNull);
+
+        // Switching to No Longer Servicing clears lock-in and unlocks CTA.
+        await tester.tap(find.text(t.lifecycle.closureReasons.handedOff));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(t.lifecycle.valuation.rdLockInDiscontinueHint),
+          findsNothing,
+        );
+        expect(tester.widget<AppButton>(closeAnywayBtn).onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
       'RD Close Sheet disables Close while RD ledger projection is AsyncLoading and reveals warning once loaded',
       (tester) async {
         usePhone(tester);
@@ -403,9 +462,13 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final rd = makeRd(
           id: 'rd-loading',
-          startDate: DateTime(2024, 1, 10),
+          startDate: DateTime(
+            2023,
+            1,
+            10,
+          ), // > 3Y so Close anyway enables once loaded
           openingReceivable: 1800,
-          initialPaidInstallments: 12,
+          initialPaidInstallments: 36,
         );
         final txController = StreamController<List<RDTransaction>>.broadcast();
         addTearDown(txController.close);
@@ -470,7 +533,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text(t.lifecycle.valuation.fullMaturityValue),
+          find.text(t.lifecycle.valuation.estimatedPayoutTitle),
           findsNothing,
         );
         expect(find.text(t.lifecycle.rdWarnings.title), findsNothing);
@@ -490,7 +553,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.text(t.lifecycle.valuation.fullMaturityValue),
+          find.text(t.lifecycle.valuation.estimatedPayoutTitle),
           findsOneWidget,
         );
         expect(find.text(t.lifecycle.rdWarnings.title), findsOneWidget);
@@ -995,15 +1058,15 @@ void main() {
         );
 
         // Switching to Matured updates the live card to maturity payout.
-        await tester.tap(find.text(ClosureReason.matured.displayName));
+        await tester.tap(find.text(t.lifecycle.closureReasons.matured));
         await tester.pumpAndSettle();
         expect(
           find.text(t.lifecycle.valuation.estimatedMaturityPayoutTitle),
           findsOneWidget,
         );
 
-        // Switching to Handed Off hides the payout card.
-        await tester.tap(find.text(ClosureReason.handedOff.displayName));
+        // Switching to No Longer Servicing hides the payout card.
+        await tester.tap(find.text(t.lifecycle.closureReasons.handedOff));
         await tester.pumpAndSettle();
         expect(
           find.text(t.lifecycle.valuation.estimatedMaturityPayoutTitle),
