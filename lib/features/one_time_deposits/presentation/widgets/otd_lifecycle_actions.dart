@@ -63,8 +63,8 @@ Future<bool?> showCloseOneTimeDepositSheet(
       asOf: today,
     ),
     initialDate: today,
-    advisoryForDate: (closedAt) =>
-        DepositLifecyclePolicy.prematureAdvisory(deposit, asOf: closedAt),
+    watchClosureValuation: (closedAt, reason, _) =>
+        deposit.estimateClosure(closedAt: closedAt, reason: reason),
     onConfirmClose: ({required closedAt, required reason, String? notes}) {
       return ref
           .read(oneTimeDepositsControllerProvider.notifier)

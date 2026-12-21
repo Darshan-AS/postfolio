@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
+import 'package:postfolio/core/models/closure_valuation.dart';
+import 'package:postfolio/core/services/closure_valuation_calculator.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
 import 'package:postfolio/core/models/deposit_extension.dart';
@@ -92,28 +94,10 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
   }
 
   @override
-  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) {
-    final asOfDay = asOf.toDateOnly();
-    final maturityDay = maturityDate.toDateOnly();
-    if (!asOfDay.isBefore(maturityDay)) return null;
-    final start = startDate.toLocalDate();
-    return switch (schemeType) {
-      OneTimeSchemeType.timeDeposit =>
-        asOfDay.isBefore(start.addMonths(6).toDateTime())
-            ? PrematureClosureAdvisory.tdBeforeSixMonths
-            : null,
-      OneTimeSchemeType.monthlyIncomeScheme =>
-        asOfDay.isBefore(start.addYears(1).toDateTime())
-            ? PrematureClosureAdvisory.misBeforeOneYear
-            : null,
-      OneTimeSchemeType.kisanVikasPatra =>
-        asOfDay.isBefore(start.addMonths(30).toDateTime())
-            ? PrematureClosureAdvisory.kvpBeforeThirtyMonths
-            : null,
-      OneTimeSchemeType.nationalSavingsCertificate =>
-        PrematureClosureAdvisory.nscNotPermittedVoluntarily,
-    };
-  }
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) =>
+      DepositLifecyclePolicy.prematureAdvisoryFromValuation(
+        estimateClosure(closedAt: asOf, reason: ClosureReason.premature),
+      );
 
   @override
   bool get canExtend =>
@@ -158,6 +142,25 @@ sealed class OneTimeDeposit with _$OneTimeDeposit implements BaseDeposit {
         termMonths: termMonths,
         extensions: [...extensions, draft],
       );
+
+  @override
+  ClosureValuation? estimateClosure({
+    required DateTime closedAt,
+    required ClosureReason reason,
+    int? depositedInstallments,
+    PostalRateService postalRateService = const PostalRateService(),
+  }) => ClosureValuationCalculator.estimateOneTimeDeposit(
+    schemeType: schemeType,
+    principalAmount: principalAmount,
+    startDate: startDate,
+    termYears: termYears,
+    termMonths: termMonths,
+    interestRate: interestRate,
+    extensions: extensions,
+    closedAt: closedAt,
+    reason: reason,
+    postalRateService: postalRateService,
+  );
 
   /// Optional term sub-label for list avatars (e.g., `5Y` for TD, `null` otherwise).
   String? get schemeTermLabel => schemeType == OneTimeSchemeType.timeDeposit

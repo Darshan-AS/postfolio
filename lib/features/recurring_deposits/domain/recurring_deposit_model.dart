@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
+import 'package:postfolio/core/models/closure_valuation.dart';
+import 'package:postfolio/core/services/closure_valuation_calculator.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
@@ -110,15 +112,10 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
   }
 
   @override
-  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) {
-    final asOfDay = asOf.toDateOnly();
-    final maturityDay = maturityDate.toDateOnly();
-    if (!asOfDay.isBefore(maturityDay)) return null;
-    final lockInEnd = startDate.toLocalDate().addYears(3).toDateTime();
-    return asOfDay.isBefore(lockInEnd)
-        ? PrematureClosureAdvisory.rdBeforeThreeYears
-        : null;
-  }
+  PrematureClosureAdvisory? prematureAdvisoryAt(DateTime asOf) =>
+      DepositLifecyclePolicy.prematureAdvisoryFromValuation(
+        estimateClosure(closedAt: asOf, reason: ClosureReason.premature),
+      );
 
   @override
   bool get canExtend => isActive && extensions.isEmpty;
@@ -150,6 +147,25 @@ sealed class RecurringDeposit with _$RecurringDeposit implements BaseDeposit {
         termMonths: termMonths,
         extensions: [...extensions, draft],
       );
+
+  @override
+  ClosureValuation? estimateClosure({
+    required DateTime closedAt,
+    required ClosureReason reason,
+    int? depositedInstallments,
+    PostalRateService postalRateService = const PostalRateService(),
+  }) => ClosureValuationCalculator.estimateRD(
+    monthlyInstallment: installmentAmount,
+    startDate: startDate,
+    termYears: termYears,
+    termMonths: termMonths,
+    interestRate: interestRate,
+    extensions: extensions,
+    closedAt: closedAt,
+    reason: reason,
+    depositedInstallments: depositedInstallments,
+    postalRateService: postalRateService,
+  );
 
   /// Leading label for list avatars (`#<serialNo>` when present, otherwise `RD`).
   String get avatarLabel {
