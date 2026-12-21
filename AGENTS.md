@@ -19,6 +19,7 @@ Detailed technical conventions are modularized. Read these files when working on
 - **Architecture**: [`.agents/rules/architecture.md`](.agents/rules/architecture.md) (Riverpod, Firebase, Routing)
 - **UI & Presentation**: [`.agents/rules/ui.md`](.agents/rules/ui.md) (Theming, widgets, formatting)
 - **Logic & Purity**: [`.agents/rules/logic.md`](.agents/rules/logic.md) (Immutability, Records, Patterns)
+- **Hot Reload & MCP Tooling**: [`.agents/rules/flutter-hot-reload.md`](.agents/rules/flutter-hot-reload.md) (generated from `.rulesync/rules/flutter-hot-reload.md`; edit `.rulesync/` and run `rulesync generate` rather than editing generated rules/MCP configs directly. Requires `dart` matching `.fvmrc` on `PATH` for `dart mcp-server`.)
 
 ## 3. Agent Workflow Rules
 - **Maintain Markdown State**: You MUST actively update `.md` files in `.agents/` (progress, tasks, session logs) as part of your workflow. Create a new session log for every session (`YYYY-MM-DD_session_N.md`).

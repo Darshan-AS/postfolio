@@ -1,0 +1,85 @@
+{
+  "lockfileVersion": 1,
+  "sources": {
+    "flutter/agent-plugins": {
+      "requestedRef": "main",
+      "resolvedRef": "4525385100af3536abbe04230bcf2fea265ae56d",
+      "resolvedAt": "2026-12-19T15:50:08.062Z",
+      "skills": {
+        "dart-add-unit-test": {
+          "integrity": "sha256-c6ecc0c8aac99f5dd8f57369b6b3440c4a36724eee4e8f367cd45209eacf22c2"
+        },
+        "dart-collect-coverage": {
+          "integrity": "sha256-6262627137da3ff2234848d91626d8e16e69bf47593310ab9bc7d7ba73cd5643"
+        },
+        "dart-fix-runtime-errors": {
+          "integrity": "sha256-adee03688ff8b29d91bc6abbadc9be9e77a1b2cf5d5290a5ea8a93fa8f64d7ca"
+        },
+        "dart-resolve-package-conflicts": {
+          "integrity": "sha256-7baaeec51b9f1ff8bde9f26226253189423638aa4461548bd797d9df8f19384c"
+        },
+        "dart-run-static-analysis": {
+          "integrity": "sha256-e9497569b72175a476a34eab36bf48cc107a691302d087ddad1293bc9b077084"
+        },
+        "dart-use-path-package": {
+          "integrity": "sha256-fcdf9ec2cf9f3453ac0ffdb6c36c20fae971b68169dde5392289864f4e884d20"
+        },
+        "dart-use-pattern-matching": {
+          "integrity": "sha256-72ffa93f939799b5c6203eed82f6e1267a70fefa9f54689cef319a3d6c283df9"
+        },
+        "dart-write-documentation": {
+          "integrity": "sha256-bf31d2138aedaf540c6fd6294ff18860affe3387365b18a139530ed07b3f0ecb"
+        },
+        "flutter-add-integration-test": {
+          "integrity": "sha256-834e85d2269d04f8a18eb2b4c37ccb73393176f3853e5fd980e1d4a3ec01de0b"
+        },
+        "flutter-add-widget-preview": {
+          "integrity": "sha256-409a282fab69e708b115140282ad3a849db4af996d24c16ec25cdce7cf60a723"
+        },
+        "flutter-add-widget-test": {
+          "integrity": "sha256-09e215c8badd5bc56ab1367d15831752de327cb26b99bdb8b3a20d2edf5a87de"
+        },
+        "flutter-build-responsive-layout": {
+          "integrity": "sha256-403fe8360aed3ca1538786224d1f43049e7660cac8621ec09704afad3f6e632d"
+        },
+        "flutter-fix-layout-issues": {
+          "integrity": "sha256-7ba9b0afa9035be6113a2f7ebc8f7d7fe637c0351545e4df06ab49632573e39d"
+        }
+      },
+      "skillSelection": [
+        "dart-add-unit-test",
+        "dart-collect-coverage",
+        "dart-fix-runtime-errors",
+        "dart-resolve-package-conflicts",
+        "dart-run-static-analysis",
+        "dart-use-path-package",
+        "dart-use-pattern-matching",
+        "dart-write-documentation",
+        "flutter-add-integration-test",
+        "flutter-add-widget-preview",
+        "flutter-add-widget-test",
+        "flutter-build-responsive-layout",
+        "flutter-fix-layout-issues"
+      ],
+      "skillsPath": "skills"
+    },
+    "supabase/agent-skills": {
+      "requestedRef": "main",
+      "resolvedRef": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "resolvedAt": "2026-12-20T14:39:10.354Z",
+      "skills": {
+        "supabase-postgres-best-practices": {
+          "integrity": "sha256-382ac24032a5e7a18215bef0aef6d65fe88054ad467474bae329956422dcf80f"
+        },
+        "supabase": {
+          "integrity": "sha256-2ff2203dcbebd61cd74641877c912b28d6681337812f938818022a5f488d098d"
+        }
+      },
+      "skillSelection": [
+        "supabase",
+        "supabase-postgres-best-practices"
+      ],
+      "skillsPath": "skills"
+    }
+  }
+}
