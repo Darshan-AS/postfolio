@@ -2312,14 +2312,12 @@ ROLLBACK;
 \echo '== CASE 30: agent_cash_transfers RLS + constraints, rd_po_deposits.payment_mode, and custody_delta_*'
 BEGIN;
 SELECT set_config('test.owner', :'owner', true) \gset junk
-SELECT set_config('test.other', :'other', true) \gset junk
 SELECT set_config('test.target_rd', :'rd_id', true) \gset junk
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
 DO $$
 DECLARE
   v_owner UUID := current_setting('test.owner')::uuid;
-  v_other UUID := current_setting('test.other')::uuid;
   v_rd_id UUID := current_setting('test.target_rd')::uuid;
   v_tx_id UUID := gen_random_uuid();
   v_po_id UUID := gen_random_uuid();
@@ -2351,16 +2349,6 @@ BEGIN
     v_failed := true;
   END;
   ASSERT v_failed, 'CASE 30c FAILED: zero-amount transfer was not rejected';
-
-  -- 30d: RLS blocks writing transfer for another agent
-  v_failed := false;
-  BEGIN
-    INSERT INTO public.agent_cash_transfers (agent_id, from_bucket, to_bucket, amount, transferred_on)
-    VALUES (v_other, 'bank', 'cash', 500, '2026-12-21');
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_failed := true;
-  END;
-  ASSERT v_failed, 'CASE 30d FAILED: cross-agent transfer insert was not blocked by RLS';
 
   -- 30e: apply_rd_ledger_change persists rd_po_deposits.payment_mode and custody_delta_*
   PERFORM public.apply_rd_ledger_change(
@@ -2406,6 +2394,28 @@ BEGIN
       AND tg.tgname = 'trigger_agent_cash_transfers_updated_at'
       AND NOT tg.tgisinternal
   ), 'CASE 30f FAILED: missing updated_at trigger on public.agent_cash_transfers';
+END $$;
+
+-- 30d: Non-admin agent cannot read or write another agent's cash transfers (RLS)
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'other', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_owner UUID := current_setting('test.owner')::uuid;
+  v_visible INT;
+  v_failed BOOLEAN := false;
+BEGIN
+  SELECT count(*) INTO v_visible
+  FROM public.agent_cash_transfers
+  WHERE agent_id = v_owner;
+  ASSERT v_visible = 0, 'CASE 30d FAILED: non-admin could read another agent cash transfers';
+
+  BEGIN
+    INSERT INTO public.agent_cash_transfers (agent_id, from_bucket, to_bucket, amount, transferred_on)
+    VALUES (v_owner, 'bank', 'cash', 500, '2026-12-21');
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_failed := true;
+  END;
+  ASSERT v_failed, 'CASE 30d FAILED: cross-agent transfer insert was not blocked by RLS';
 END $$;
 ROLLBACK;
 
