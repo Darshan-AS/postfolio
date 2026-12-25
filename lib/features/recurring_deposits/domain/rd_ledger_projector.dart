@@ -2,6 +2,7 @@ import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_custody_bucket.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
@@ -74,6 +75,7 @@ final class RDLedgerProjector {
     // customerFee: what the customer owes — fixed on the day they finish paying the month,
     //              or at the PO counter's fee if the agent deposited it first.
     final depositedOn = List<DateTime?>.filled(n + 1, null);
+    final depositedMode = List<RDPaymentMode?>.filled(n + 1, null);
     final batchOf = List<String?>.filled(n + 1, null);
     final poFeeP = List<int>.filled(n + 1, 0);
     final absorbedP = List<int>.filled(n + 1, 0);
@@ -96,6 +98,7 @@ final class RDLedgerProjector {
         }
         depositedThrough++;
         depositedOn[depositedThrough] = evDay;
+        depositedMode[depositedThrough] = ev.paymentMode;
         batchOf[depositedThrough] = ev.batchId;
         covered.add(depositedThrough);
       }
@@ -165,6 +168,9 @@ final class RDLedgerProjector {
     var cashInHandDigital = 0;
     var cashInHandBank = 0;
     var cashInHandCheque = 0;
+    var custodyDeltaCash = 0;
+    var custodyDeltaBank = 0;
+    var custodyDeltaCheque = 0;
     var pointer = baselineCount + 1;
     final allocations = <String, List<RDAllocationSlice>>{};
 
@@ -178,6 +184,17 @@ final class RDLedgerProjector {
           cashInHandBank += amount;
         case RDPaymentMode.cheque:
           cashInHandCheque += amount;
+      }
+    }
+
+    void addCustodyDelta(RDCustodyBucket bucket, int delta) {
+      switch (bucket) {
+        case RDCustodyBucket.cash:
+          custodyDeltaCash += delta;
+        case RDCustodyBucket.bank:
+          custodyDeltaBank += delta;
+        case RDCustodyBucket.cheque:
+          custodyDeltaCheque += delta;
       }
     }
 
@@ -227,8 +244,21 @@ final class RDLedgerProjector {
             amount: Money.toRupees(applied),
           ),
         );
-        if (depositedOn[pointer] == null) {
+        final depositedDay = depositedOn[pointer];
+        if (depositedDay == null) {
           addInHand(tx.paymentMode, applied);
+        } else {
+          final poMode = depositedMode[pointer];
+          // Only payments collected on or before the PO visit passed through custody
+          // (later repayments of fronted months go back to the agent's own pocket).
+          if (poMode != null && !day.isAfter(depositedDay)) {
+            final custBucket = tx.paymentMode.custodyBucket;
+            final poBucket = poMode.custodyBucket;
+            if (custBucket != poBucket) {
+              addCustodyDelta(custBucket, applied);
+              addCustodyDelta(poBucket, -applied);
+            }
+          }
         }
         if (paidP[pointer] >= due) {
           settledAt[pointer] = true;
@@ -365,6 +395,9 @@ final class RDLedgerProjector {
       cashInHandDigital: Money.toRupees(cashInHandDigital),
       cashInHandBank: Money.toRupees(cashInHandBank),
       cashInHandCheque: Money.toRupees(cashInHandCheque),
+      custodyDeltaCash: Money.toRupees(custodyDeltaCash),
+      custodyDeltaBank: Money.toRupees(custodyDeltaBank),
+      custodyDeltaCheque: Money.toRupees(custodyDeltaCheque),
       absorbedTotal: Money.toRupees(absorbedTotal),
       delayCostTotal: Money.toRupees(delayCost),
       arrearsCount: arrears,
@@ -444,6 +477,7 @@ final class RDLedgerProjector {
     required DateTime depositedOn,
     double? feeOverride,
     String? batchId,
+    RDPaymentMode paymentMode = RDPaymentMode.cash,
   }) {
     // The id is the deposit's identity. A request to record one the ledger already holds
     // (a retry after a lost response) is answered with what is stored; it is not planned
@@ -485,6 +519,7 @@ final class RDLedgerProjector {
         feePaid: quote.fee,
         amount: quote.amount,
         batchId: batchId,
+        paymentMode: paymentMode,
       ),
     );
   }

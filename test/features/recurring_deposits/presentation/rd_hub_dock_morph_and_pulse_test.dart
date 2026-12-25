@@ -369,52 +369,9 @@ void main() {
           final recv = pinnedRect(ops.kpis.receivable);
           final settled = pinnedRect(ops.kpis.settled);
 
-          // Proportional bar segments inside In hand must stretch to full progressBarThin height
-          // (not 0dp from a default CrossAxisAlignment.center Row).
-          final barSegments = find.descendant(
-            of: find.ancestor(
-              of: find.descendant(
-                of: find.byType(RDHubHeader),
-                matching: find.text(ops.kpis.inHand),
-              ),
-              matching: find.byType(AppGroupTile),
-            ),
-            matching: find.byType(ColoredBox),
-          );
-          expect(barSegments, findsWidgets);
-          for (final element in barSegments.evaluate()) {
-            expect(
-              (element.renderObject! as RenderBox).size.height,
-              AppDimensions.progressBarThin,
-            );
-          }
-
-          // Inline condensed bar sits to the right of `In hand 👤 N` and the rupee amount
-          // without overlapping either (zero diagonal crossover).
-          final inHandTileFinder = find.ancestor(
-            of: find.descendant(
-              of: find.byType(RDHubHeader),
-              matching: find.text(ops.kpis.inHand),
-            ),
-            matching: find.byType(AppGroupTile),
-          );
-          final inHandLabelRect = tester.getRect(
-            find.descendant(
-              of: inHandTileFinder,
-              matching: find.text(ops.kpis.inHand),
-            ),
-          );
-          final figureRect = tester.getRect(
-            find.descendant(
-              of: inHandTileFinder,
-              matching: find.textContaining('₹'),
-            ),
-          );
-          final firstBarRect = tester.getRect(barSegments.first);
-          expect(figureRect.left, greaterThan(inHandLabelRect.right));
-          expect(firstBarRect.left, greaterThan(figureRect.right));
-          expect(firstBarRect.width, greaterThan(0));
-
+          // Custody strip collapses away on scroll, leaving the 5 pure account filters
+          // pinned cleanly in the 2-Row Micro-Dock.
+          expect(find.text(ops.kpis.moveAction), findsNothing);
           expect(inHand.top, greaterThanOrEqualTo(0));
           expect(due.top, greaterThan(inHand.bottom));
           expect(due.top, overdue.top);

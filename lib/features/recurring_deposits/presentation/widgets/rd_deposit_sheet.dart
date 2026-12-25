@@ -12,12 +12,14 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
@@ -292,6 +294,24 @@ class _DepositBody extends HookWidget {
         _CountStepper(draft: draft),
         const SizedBox(height: AppShapes.groupGap),
         _DepositDateTile(draft: draft),
+        AppSpacings.gapLg,
+        RDSheetSectionLabel(t.recurringDeposits.custody.depositPaidVia),
+        AppSpacings.gapSm,
+        AppButtonGroup<RDPaymentMode>(
+          selected: draft.paymentMode,
+          onChanged: (mode) {
+            AppHaptics.selection(context);
+            draft.setPaymentMode(mode);
+          },
+          segments: [
+            for (final mode in RDPaymentMode.values)
+              AppSegment(
+                value: mode,
+                label: mode.displayName,
+                tooltip: mode.displayName,
+              ),
+          ],
+        ),
         AppSpacings.gapLg,
         TextFormField(
           key: const ValueKey('deposit_counter_fee_override_field'),

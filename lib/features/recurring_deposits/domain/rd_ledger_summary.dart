@@ -74,6 +74,11 @@ sealed class RDLedgerSummary with _$RDLedgerSummary {
     @Default(0.0) double cashInHandDigital,
     @Default(0.0) double cashInHandBank,
     @Default(0.0) double cashInHandCheque,
+
+    /// Signed per-RD custody cross-funding offsets across cash/bank/cheque (always sum to 0).
+    @Default(0.0) double custodyDeltaCash,
+    @Default(0.0) double custodyDeltaBank,
+    @Default(0.0) double custodyDeltaCheque,
     @Default(0.0) double absorbedTotal,
 
     /// Extra PO fee the agent bears for depositing later than the customer paid.

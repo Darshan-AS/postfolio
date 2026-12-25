@@ -2309,4 +2309,104 @@ BEGIN
 END $$;
 ROLLBACK;
 
-\echo '== ALL 29 SQL CONTRACT ASSERTIONS PASSED =='
+\echo '== CASE 30: agent_cash_transfers RLS + constraints, rd_po_deposits.payment_mode, and custody_delta_*'
+BEGIN;
+SELECT set_config('test.owner', :'owner', true) \gset junk
+SELECT set_config('test.other', :'other', true) \gset junk
+SELECT set_config('test.target_rd', :'rd_id', true) \gset junk
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true) \gset junk
+DO $$
+DECLARE
+  v_owner UUID := current_setting('test.owner')::uuid;
+  v_other UUID := current_setting('test.other')::uuid;
+  v_rd_id UUID := current_setting('test.target_rd')::uuid;
+  v_tx_id UUID := gen_random_uuid();
+  v_po_id UUID := gen_random_uuid();
+  v_mode TEXT;
+  v_dc NUMERIC;
+  v_db NUMERIC;
+  v_dq NUMERIC;
+  v_failed BOOLEAN := false;
+BEGIN
+  -- 30a: Valid bank -> cash transfer succeeds for owner
+  INSERT INTO public.agent_cash_transfers (id, agent_id, from_bucket, to_bucket, amount, transferred_on, notes)
+  VALUES (v_tx_id, v_owner, 'bank', 'cash', 5000, '2026-12-21', 'ATM');
+
+  -- 30b: Distinct-bucket CHECK rejects cash -> cash
+  BEGIN
+    INSERT INTO public.agent_cash_transfers (agent_id, from_bucket, to_bucket, amount, transferred_on)
+    VALUES (v_owner, 'cash', 'cash', 1000, '2026-12-21');
+  EXCEPTION WHEN check_violation THEN
+    v_failed := true;
+  END;
+  ASSERT v_failed, 'CASE 30b FAILED: same-bucket transfer was not rejected';
+
+  -- 30c: Positive amount CHECK rejects 0
+  v_failed := false;
+  BEGIN
+    INSERT INTO public.agent_cash_transfers (agent_id, from_bucket, to_bucket, amount, transferred_on)
+    VALUES (v_owner, 'bank', 'cash', 0, '2026-12-21');
+  EXCEPTION WHEN check_violation THEN
+    v_failed := true;
+  END;
+  ASSERT v_failed, 'CASE 30c FAILED: zero-amount transfer was not rejected';
+
+  -- 30d: RLS blocks writing transfer for another agent
+  v_failed := false;
+  BEGIN
+    INSERT INTO public.agent_cash_transfers (agent_id, from_bucket, to_bucket, amount, transferred_on)
+    VALUES (v_other, 'bank', 'cash', 500, '2026-12-21');
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_failed := true;
+  END;
+  ASSERT v_failed, 'CASE 30d FAILED: cross-agent transfer insert was not blocked by RLS';
+
+  -- 30e: apply_rd_ledger_change persists rd_po_deposits.payment_mode and custody_delta_*
+  PERFORM public.apply_rd_ledger_change(
+    p_insert_po_deposits := jsonb_build_array(
+      jsonb_build_object(
+        'id', v_po_id,
+        'rd_id', v_rd_id,
+        'deposited_on', '2026-12-21',
+        'installment_count', 1,
+        'fee_paid', 0,
+        'amount', 1000,
+        'payment_mode', 'cash'
+      )
+    ),
+    p_summaries := jsonb_build_array(
+      jsonb_build_object(
+        'rd_id', v_rd_id,
+        'facts_version', 3,
+        'projected_on', '2026-12-21',
+        'paid_through_no', 1,
+        'deposited_through_no', 1,
+        'custody_delta_cash', -1000,
+        'custody_delta_bank', 1000,
+        'custody_delta_cheque', 0
+      )
+    )
+  );
+  SELECT payment_mode INTO v_mode FROM public.rd_po_deposits WHERE id = v_po_id;
+  SELECT custody_delta_cash, custody_delta_bank, custody_delta_cheque
+    INTO v_dc, v_db, v_dq
+  FROM public.rd_ledger_summary WHERE rd_id = v_rd_id;
+  ASSERT v_mode = 'cash' AND v_dc = -1000 AND v_db = 1000 AND v_dq = 0,
+    format('CASE 30e FAILED: mode=%s dc=%s db=%s dq=%s', v_mode, v_dc, v_db, v_dq);
+
+  -- 30f: trigger_agent_cash_transfers_updated_at is attached to public.agent_cash_transfers
+  ASSERT EXISTS (
+    SELECT 1
+    FROM pg_trigger tg
+    JOIN pg_class c ON c.oid = tg.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'agent_cash_transfers'
+      AND tg.tgname = 'trigger_agent_cash_transfers_updated_at'
+      AND NOT tg.tgisinternal
+  ), 'CASE 30f FAILED: missing updated_at trigger on public.agent_cash_transfers';
+END $$;
+ROLLBACK;
+
+\echo '== ALL 30 SQL CONTRACT ASSERTIONS PASSED =='

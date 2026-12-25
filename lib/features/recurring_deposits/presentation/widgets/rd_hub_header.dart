@@ -19,8 +19,9 @@ import 'package:postfolio/core/widgets/common/animated_figure.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
-import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_custody_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_cash_transfer_sheet.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -257,13 +258,21 @@ class RDHubPaidToPoStrip extends ConsumerWidget {
   }
 }
 
-/// Live global Hero `In hand` card (`✓ | ○`): single tap target with a 4-color proportional
-/// bar and display-only Cash / UPI / Bank / Cheque legend.
+/// Connected 2-row Hero group of the Monthly Hub:
+/// * **Top tile (`In hand`)**: pure account filter matching `Due`/`Overdue`/`Receivable`/`Settled`.
+///   Displays total undeposited funds + account count; tapping toggles `RDMonthlyFilter.inHand`.
+/// * **Connected bottom strip (Physical Custody — NOT a filter)**: displays `Cash bag`, `In bank`
+///   (plus `Cheques` when non-zero), and a clear `Move ›` pill; tapping anywhere on the strip
+///   opens the bidirectional `Transfer funds` sheet.
+/// * On scroll, the Custody strip collapses smoothly away, leaving the 5 pure account filters
+///   pinned cleanly in the 2-row micro-dock (while `ShellAppBar` keeps Transfer 1 tap away).
 class _HeroInHandCard extends ConsumerWidget {
   final RDHubDockGeometry? geometry;
   final RDHubDockTileSlot? slot;
 
   const _HeroInHandCard({this.geometry, this.slot});
+
+  static const double _custodyHitOpacityThreshold = 0.2;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -274,6 +283,7 @@ class _HeroInHandCard extends ConsumerWidget {
     final strings = t.recurringDeposits.monthlyOperations.kpis;
 
     final kpis = ref.watch(monthlyOperationsKpiProvider);
+    final custody = ref.watch(rdCustodySummaryProvider);
     final statusFilter = ref.watch(
       rDHubFiltersProvider.select((s) => s.status),
     );
@@ -290,362 +300,163 @@ class _HeroInHandCard extends ConsumerWidget {
         ? strings.accountsCount(n: kpis.inHandCount)
         : strings.nothingToDeposit;
     final amountText = kpis.inHandAmount.toRupeeFormat();
+    final cashBagFormatted = custody.cashBag.toRupeeFormat();
+    final inBankFormatted = custody.inBank.toRupeeFormat();
+    final hasCheques = Money.toPaise(custody.cheques) != 0;
 
-    Color colorFor(RDPaymentMode mode) => switch (mode) {
-      RDPaymentMode.cash =>
-        isSelected ? financial.inHand.container : financial.inHand.accent,
-      RDPaymentMode.upi =>
-        isSelected ? scheme.primaryContainer : scheme.primary,
-      RDPaymentMode.bankTransfer =>
-        isSelected ? financial.partial.container : financial.partial.accent,
-      RDPaymentMode.cheque =>
-        isSelected ? scheme.tertiaryContainer : scheme.tertiary,
-    };
-
-    String labelFor(RDPaymentMode mode, double amount) {
-      final formatted = amount.toRupeeFormat();
-      return switch (mode) {
-        RDPaymentMode.cash => strings.cashLabel(amount: formatted),
-        RDPaymentMode.upi => strings.upiLabel(amount: formatted),
-        RDPaymentMode.bankTransfer => strings.bankLabel(amount: formatted),
-        RDPaymentMode.cheque => strings.chequeLabel(amount: formatted),
-      };
-    }
-
-    final buckets = <({String label, double amount, Color color})>[
-      for (final mode in RDPaymentMode.values)
-        if (Money.toPaise(kpis.inHandAmountFor(mode)) > 0)
-          (
-            label: labelFor(mode, kpis.inHandAmountFor(mode)),
-            amount: kpis.inHandAmountFor(mode),
-            color: colorFor(mode),
-          ),
+    final breakdownParts = <String>[
+      strings.cashBagLabel(amount: cashBagFormatted),
+      strings.inBankLabel(amount: inBankFormatted),
+      if (hasCheques)
+        strings.chequesLabel(amount: custody.cheques.toRupeeFormat()),
     ];
+    final breakdownDetail = breakdownParts.join(t.format.bulletSeparator);
 
-    final breakdownDetail = buckets.isEmpty
-        ? null
-        : buckets.map((b) => b.label).join(t.format.bulletSeparator);
-
-    void onTap() {
+    void onTapInHand() {
       AppHaptics.selection(context);
       ref
           .read(rDHubFiltersProvider.notifier)
           .setStatus(isSelected ? RDMonthlyFilter.all : RDMonthlyFilter.inHand);
     }
 
+    void onTapCustody() {
+      AppHaptics.selection(context);
+      showRDCashTransferSheet(context);
+    }
+
     final tMorph = geometry?.tileMorph ?? 0.0;
     final isExpandedWide = geometry?.isExpandedWide ?? false;
     final detailsFactor = geometry?.detailsFactor ?? 1.0;
     final detailsOpacity = geometry?.detailsOpacity ?? 1.0;
+    final showCustodyStrip = geometry == null || detailsFactor > 0;
 
-    final Widget proportionalBar = ClipRRect(
-      borderRadius: BorderRadius.circular(AppShapes.extraSmall),
-      child: SizedBox(
-        height: AppDimensions.progressBarThin,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Hide the bar cleanly if an ultra-narrow viewport leaves less than 12dp
-            // so inter-segment groupGap spacers never overflow a tight RenderFlex.
-            if (constraints.maxWidth < AppDimensions.paddingMd) {
-              return const SizedBox.shrink();
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < buckets.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppShapes.groupGap),
-                  Expanded(
-                    flex: Money.toPaise(buckets[i].amount),
-                    child: ColoredBox(color: buckets[i].color),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
-      ),
+    final padH = lerpDouble(
+      AppDimensions.paddingLg,
+      AppDimensions.paddingMd,
+      tMorph,
+    )!;
+    final padV = lerpDouble(
+      geometry == null ? AppDimensions.paddingLg : AppDimensions.paddingSm,
+      AppDimensions.paddingXs,
+      tMorph,
+    )!;
+
+    final labelStyle = TextStyle.lerp(
+      isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
+      isSelected ? emphasized.labelSmall : theme.textTheme.labelSmall,
+      tMorph,
+    )?.copyWith(color: fg);
+    final countStyle = TextStyle.lerp(
+      theme.textTheme.labelMedium,
+      theme.textTheme.labelSmall,
+      tMorph,
+    )?.copyWith(color: fg);
+    final figureStyle = TextStyle.lerp(
+      emphasized.headlineSmall,
+      emphasized.titleSmall,
+      tMorph,
+    )?.copyWith(color: fg);
+    final tickSize = lerpDouble(
+      AppDimensions.iconSm,
+      AppDimensions.iconXs,
+      tMorph,
+    )!;
+
+    final topOuterR = Radius.circular(
+      lerpDouble(AppShapes.extraLarge, AppShapes.large, tMorph)!,
     );
-
-    final Widget legendStrip = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < buckets.length; i++) ...[
-            if (i > 0) AppSpacings.gapMd,
-            SizedBox(
-              width: AppDimensions.badgeSizeSm,
-              height: AppDimensions.badgeSizeSm,
-              child: Material(color: buckets[i].color, shape: AppShapes.pill),
-            ),
-            AppSpacings.gapXs,
-            Text(
-              buckets[i].label,
-              style: theme.textTheme.labelMedium?.copyWith(color: fg),
-              maxLines: 1,
-            ),
-          ],
-        ],
-      ),
+    final bottomMorphR = Radius.circular(
+      lerpDouble(AppShapes.groupInner, AppShapes.large, 1.0 - detailsFactor)!,
     );
+    final trailingTopR = isExpandedWide
+        ? Radius.circular(
+            lerpDouble(AppShapes.extraLarge, AppShapes.groupInner, tMorph)!,
+          )
+        : topOuterR;
+    final trailingBottomR = isExpandedWide
+        ? const Radius.circular(AppShapes.groupInner)
+        : bottomMorphR;
 
-    final Widget body;
-    if (geometry == null || isExpandedWide) {
-      // Static large-text fallback (t=0) and Desktop wide Bento → Slot 1 of 5 morph.
-      final padH = lerpDouble(
-        AppDimensions.paddingLg,
-        AppDimensions.paddingMd,
-        tMorph,
-      )!;
-      final padV = lerpDouble(
-        geometry == null ? AppDimensions.paddingLg : AppDimensions.paddingMd,
-        AppDimensions.paddingXs,
-        tMorph,
-      )!;
-      final labelStyle = TextStyle.lerp(
-        isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
-        isSelected ? emphasized.labelSmall : theme.textTheme.labelSmall,
-        tMorph,
-      )?.copyWith(color: fg);
-      final figureStyle = TextStyle.lerp(
-        emphasized.headlineSmall,
-        emphasized.titleSmall,
-        tMorph,
-      )?.copyWith(color: fg);
-
-      body = Padding(
-        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: geometry == null ? MainAxisSize.min : MainAxisSize.max,
-          children: [
-            _MorphingHeaderRow(
-              label: strings.inHand,
-              labelStyle: labelStyle,
-              count: kpis.inHandCount,
-              countStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
-              detailsFactor: detailsFactor,
-              detailsOpacity: detailsOpacity,
-              foreground: fg,
-              isSelected: isSelected,
-              tickSize: lerpDouble(
-                AppDimensions.iconSm,
-                AppDimensions.iconXs,
-                tMorph,
-              )!,
-            ),
-            SizedBox(height: lerpDouble(AppDimensions.paddingXs, 0.0, tMorph)!),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: AnimatedFigure(
-                value: kpis.inHandAmount,
-                format: _formatRupees,
-                style: figureStyle,
-              ),
-            ),
-            if (detailsFactor > 0)
-              _CollapsingDetail(
-                factor: detailsFactor,
-                opacity: detailsOpacity,
-                topPadding: AppDimensions.paddingSm,
-                child: buckets.isEmpty
-                    ? Text(
-                        strings.nothingToDeposit,
-                        style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          proportionalBar,
-                          AppSpacings.gapSm,
-                          if (geometry == null)
-                            Wrap(
-                              spacing: AppDimensions.paddingMd,
-                              runSpacing: AppDimensions.paddingXs,
-                              children: [
-                                for (final bucket in buckets)
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        width: AppDimensions.badgeSizeSm,
-                                        height: AppDimensions.badgeSizeSm,
-                                        child: Material(
-                                          color: bucket.color,
-                                          shape: AppShapes.pill,
-                                        ),
-                                      ),
-                                      AppSpacings.gapXs,
-                                      Flexible(
-                                        child: Text(
-                                          bucket.label,
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(color: fg),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            )
-                          else
-                            legendStrip,
-                        ],
-                      ),
-              ),
-          ],
-        ),
-      );
+    final BorderRadiusGeometry inHandRadius;
+    if (geometry == null) {
+      inHandRadius = AppShapes.groupRadius(AppGroupPosition.first);
     } else {
-      // Mobile / tablet: continuous single-tree morph from Hero card to slim full-width bar.
-      // Label glides topStart → centerStart; amount glides tightly from directly below label
-      // to right-aligned centerEnd with bounded width so long figures scale instead of colliding.
-      final padH = lerpDouble(
-        AppDimensions.paddingLg,
-        AppDimensions.paddingMd,
-        tMorph,
-      )!;
-      final padV = lerpDouble(
-        AppDimensions.paddingMd,
-        AppDimensions.paddingXs,
-        tMorph,
-      )!;
-      final labelStyle = TextStyle.lerp(
-        isSelected ? emphasized.labelLarge : theme.textTheme.labelLarge,
-        isSelected ? emphasized.labelMedium : theme.textTheme.labelMedium,
-        tMorph,
-      )?.copyWith(color: fg);
-      final countStyle = TextStyle.lerp(
-        theme.textTheme.labelLarge,
-        theme.textTheme.labelSmall,
-        tMorph,
-      )?.copyWith(color: fg);
-      final figureStyle = TextStyle.lerp(
-        emphasized.headlineSmall,
-        emphasized.titleSmall,
-        tMorph,
-      )?.copyWith(color: fg);
-      final tickSize = lerpDouble(
-        AppDimensions.iconSm,
-        AppDimensions.iconXs,
-        tMorph,
-      )!;
-      final isRtl = Directionality.of(context) == TextDirection.rtl;
-
-      body = Padding(
-        padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: CustomMultiChildLayout(
-                delegate: _HeroInHandMorphDelegate(
-                  tMorph: tMorph,
-                  isRtl: isRtl,
-                  hasBar: buckets.isNotEmpty,
-                ),
-                children: [
-                  LayoutId(
-                    id: _HeroSlot.label,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            strings.inHand,
-                            style: labelStyle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        AppSpacings.gapXs,
-                        AppIcon(
-                          HugeIcons.strokeRoundedUser,
-                          size: AppDimensions.iconXs,
-                          color: fg,
-                        ),
-                        AppSpacings.gapXxs,
-                        Text(
-                          '${kpis.inHandCount}',
-                          style: countStyle,
-                          maxLines: 1,
-                        ),
-                        if (isSelected) ...[
-                          AppSpacings.gapXs,
-                          AppIcon(
-                            HugeIcons.strokeRoundedTick02,
-                            size: tickSize,
-                            color: fg,
-                            emphasized: true,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (buckets.isNotEmpty)
-                    LayoutId(id: _HeroSlot.bar, child: proportionalBar),
-                  LayoutId(
-                    id: _HeroSlot.figure,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AnimatedFigure(
-                        value: kpis.inHandAmount,
-                        format: _formatRupees,
-                        style: figureStyle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (detailsFactor > 0)
-              _CollapsingDetail(
-                factor: detailsFactor,
-                opacity: detailsOpacity,
-                topPadding: AppDimensions.paddingSm,
-                child: buckets.isEmpty
-                    ? Text(
-                        strings.nothingToDeposit,
-                        style: theme.textTheme.labelMedium?.copyWith(color: fg),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      )
-                    : legendStrip,
-              ),
-          ],
-        ),
+      inHandRadius = BorderRadiusDirectional.only(
+        topStart: topOuterR,
+        topEnd: trailingTopR,
+        bottomStart: bottomMorphR,
+        bottomEnd: trailingBottomR,
       );
     }
 
-    return Semantics(
+    final custodyRadius = geometry == null
+        ? AppShapes.groupRadius(AppGroupPosition.last)
+        : BorderRadiusDirectional.only(
+            topStart: const Radius.circular(AppShapes.groupInner),
+            topEnd: const Radius.circular(AppShapes.groupInner),
+            bottomStart: topOuterR,
+            bottomEnd: trailingTopR,
+          );
+
+    final Widget inHandHeaderRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            strings.inHand,
+            style: labelStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (hasInHand && (!isExpandedWide || detailsFactor > 0)) ...[
+          AppSpacings.gapXs,
+          AppIcon(
+            HugeIcons.strokeRoundedUser,
+            size: AppDimensions.iconXs,
+            color: fg,
+          ),
+          AppSpacings.gapXxs,
+          Text('${kpis.inHandCount}', style: countStyle, maxLines: 1),
+        ],
+        if (isSelected) ...[
+          AppSpacings.gapXs,
+          AppIcon(
+            HugeIcons.strokeRoundedTick02,
+            size: tickSize,
+            color: fg,
+            emphasized: true,
+          ),
+        ],
+      ],
+    );
+
+    final Widget inHandFigure = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: geometry == null
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      child: AnimatedFigure(
+        value: kpis.inHandAmount,
+        format: _formatRupees,
+        style: figureStyle,
+      ),
+    );
+
+    final Widget inHandTile = Semantics(
       container: true,
       button: true,
       selected: isSelected,
-      label: breakdownDetail == null
-          ? strings.tileSemantics(
-              label: strings.inHand,
-              amount: amountText,
-              caption: caption,
-            )
-          : strings.tileSemanticsDetail(
-              label: strings.inHand,
-              amount: amountText,
-              detail: breakdownDetail,
-              caption: caption,
-            ),
+      label: strings.tileSemanticsDetail(
+        label: strings.inHand,
+        amount: amountText,
+        detail: breakdownDetail,
+        caption: caption,
+      ),
       hint: strings.filterHint(label: strings.inHand),
       child: ExcludeSemantics(
         child: AppGroupTile(
-          borderRadius:
-              slot?.borderRadius ?? BorderRadius.circular(AppShapes.extraLarge),
+          borderRadius: inHandRadius,
           selectedBorderRadius: geometry == null
               ? null
               : BorderRadius.circular(
@@ -654,10 +465,222 @@ class _HeroInHandCard extends ConsumerWidget {
           selected: isSelected,
           color: baseBg,
           selectedColor: baseFg,
-          onTap: onTap,
-          child: body,
+          onTap: onTapInHand,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+            child: geometry == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      inHandHeaderRow,
+                      AppSpacings.gapXs,
+                      inHandFigure,
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(child: inHandHeaderRow),
+                      AppSpacings.gapSm,
+                      Flexible(child: inHandFigure),
+                    ],
+                  ),
+          ),
         ),
       ),
+    );
+
+    Widget bucketColumn({
+      required Color dotColor,
+      required String label,
+      required double amount,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: AppDimensions.badgeSizeSm,
+              height: AppDimensions.badgeSizeSm,
+              child: Material(color: dotColor, shape: AppShapes.pill),
+            ),
+            AppSpacings.gapXs,
+            Flexible(
+              child: Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: AnimatedFigure(
+            value: amount,
+            format: _formatRupees,
+            style: emphasized.titleSmall?.copyWith(
+              color: Money.toPaise(amount) < 0
+                  ? scheme.error
+                  : scheme.onSurface,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final Widget movePill = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.secondaryContainer,
+        shape: AppShapes.pill,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingMd,
+          vertical: AppDimensions.paddingXs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              strings.moveAction,
+              style: emphasized.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
+              ),
+              maxLines: 1,
+            ),
+            AppSpacings.gapXxs,
+            AppIcon(
+              HugeIcons.strokeRoundedArrowRight01,
+              size: AppDimensions.iconXs,
+              color: scheme.onSecondaryContainer,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final Widget custodyTile = Semantics(
+      container: true,
+      button: true,
+      label: breakdownDetail,
+      hint: strings.transferTooltip,
+      child: ExcludeSemantics(
+        child: AppGroupTile(
+          key: const ValueKey('rd_hub_transfer_funds_button'),
+          borderRadius: custodyRadius,
+          color: scheme.raised,
+          onTap: onTapCustody,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.paddingLg,
+              vertical: AppDimensions.paddingSm,
+            ),
+            child: geometry == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      bucketColumn(
+                        dotColor: financial.inHand.accent,
+                        label: strings.cashBag,
+                        amount: custody.cashBag,
+                      ),
+                      AppSpacings.gapSm,
+                      bucketColumn(
+                        dotColor: scheme.primary,
+                        label: strings.inBank,
+                        amount: custody.inBank,
+                      ),
+                      if (hasCheques) ...[
+                        AppSpacings.gapSm,
+                        bucketColumn(
+                          dotColor: scheme.tertiary,
+                          label: t.enums.rdCustodyBucket['cheque']!,
+                          amount: custody.cheques,
+                        ),
+                      ],
+                      AppSpacings.gapSm,
+                      movePill,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: bucketColumn(
+                          dotColor: financial.inHand.accent,
+                          label: strings.cashBag,
+                          amount: custody.cashBag,
+                        ),
+                      ),
+                      AppSpacings.gapSm,
+                      Expanded(
+                        child: bucketColumn(
+                          dotColor: scheme.primary,
+                          label: strings.inBank,
+                          amount: custody.inBank,
+                        ),
+                      ),
+                      if (hasCheques) ...[
+                        AppSpacings.gapSm,
+                        Expanded(
+                          child: bucketColumn(
+                            dotColor: scheme.tertiary,
+                            label: t.enums.rdCustodyBucket['cheque']!,
+                            amount: custody.cheques,
+                          ),
+                        ),
+                      ],
+                      AppSpacings.gapSm,
+                      movePill,
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+
+    if (geometry == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          inHandTile,
+          const SizedBox(height: AppShapes.groupGap),
+          custodyTile,
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: inHandTile),
+        if (showCustodyStrip)
+          IgnorePointer(
+            ignoring: detailsOpacity < _custodyHitOpacityThreshold,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: detailsFactor,
+                child: Opacity(
+                  opacity: detailsOpacity,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppShapes.groupGap),
+                    child: custodyTile,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1279,111 +1302,6 @@ class _CollapsingDetail extends StatelessWidget {
       ),
     );
   }
-}
-
-enum _HeroSlot { label, bar, figure }
-
-/// Continuously positions the mobile `In hand` label, rupee figure, and 4-mode proportional
-/// bar without diagonal crossovers:
-/// * `In hand 👤 N` stays at the leading edge (`topStart → centerStart`).
-/// * The rupee figure glides right beside `In hand 👤 N` (`labelW + 8dp`).
-/// * The proportional bar keeps its trailing edge pinned while its leading edge pulls
-///   clear of the figure (`easeOutCubic`) as it rises (`easeInOutCubic`), filling 100% of
-///   the remaining trailing space.
-class _HeroInHandMorphDelegate extends MultiChildLayoutDelegate {
-  final double tMorph;
-  final bool isRtl;
-  final bool hasBar;
-
-  _HeroInHandMorphDelegate({
-    required this.tMorph,
-    required this.isRtl,
-    required this.hasBar,
-  });
-
-  @override
-  void performLayout(Size size) {
-    final labelMaxW = (size.width * lerpDouble(1.0, 0.42, tMorph)!).clamp(
-      0.0,
-      size.width,
-    );
-    final figureMaxW = (size.width * lerpDouble(1.0, 0.38, tMorph)!).clamp(
-      0.0,
-      size.width,
-    );
-
-    final labelSize = layoutChild(
-      _HeroSlot.label,
-      BoxConstraints(maxWidth: labelMaxW, maxHeight: size.height),
-    );
-    final expandedFigureTop = labelSize.height + AppDimensions.paddingXs;
-    final figureMaxH =
-        (size.height - lerpDouble(expandedFigureTop, 0.0, tMorph)!).clamp(
-          0.0,
-          size.height,
-        );
-    final figureSize = layoutChild(
-      _HeroSlot.figure,
-      BoxConstraints(maxWidth: figureMaxW, maxHeight: figureMaxH),
-    );
-
-    final labelTop = lerpDouble(
-      0.0,
-      (size.height - labelSize.height) / 2,
-      tMorph,
-    )!;
-    final labelX = isRtl ? size.width - labelSize.width : 0.0;
-    positionChild(_HeroSlot.label, Offset(labelX, labelTop));
-
-    const labelToFigureGap = AppDimensions.paddingSm;
-    final figureStart = lerpDouble(
-      0.0,
-      labelSize.width + labelToFigureGap,
-      tMorph,
-    )!;
-    final figureTop = lerpDouble(
-      expandedFigureTop,
-      (size.height - figureSize.height) / 2,
-      tMorph,
-    )!;
-    final figureX = isRtl
-        ? (size.width - figureStart - figureSize.width).clamp(0.0, size.width)
-        : figureStart;
-    positionChild(_HeroSlot.figure, Offset(figureX, figureTop));
-
-    if (hasBar && hasChild(_HeroSlot.bar)) {
-      const barH = AppDimensions.progressBarThin;
-      const figureToBarGap = AppDimensions.paddingMd;
-      final condensedBarStart =
-          labelSize.width +
-          labelToFigureGap +
-          figureSize.width +
-          figureToBarGap;
-      final barStart = lerpDouble(
-        0.0,
-        condensedBarStart,
-        Curves.easeOutCubic.transform(tMorph),
-      )!;
-      final barWidth = (size.width - barStart).clamp(0.0, size.width);
-      final barTop = lerpDouble(
-        size.height - barH,
-        (size.height - barH) / 2,
-        Curves.easeInOutCubic.transform(tMorph),
-      )!.clamp(0.0, size.height);
-      final barX = isRtl ? 0.0 : barStart;
-      layoutChild(
-        _HeroSlot.bar,
-        BoxConstraints.tightFor(width: barWidth, height: barH),
-      );
-      positionChild(_HeroSlot.bar, Offset(barX, barTop));
-    }
-  }
-
-  @override
-  bool shouldRelayout(covariant _HeroInHandMorphDelegate oldDelegate) =>
-      oldDelegate.tMorph != tMorph ||
-      oldDelegate.isRtl != isRtl ||
-      oldDelegate.hasBar != hasBar;
 }
 
 /// Connected monthly PO counter strip: left = `‹ MMM yyyy ›` stepper (tap month to return

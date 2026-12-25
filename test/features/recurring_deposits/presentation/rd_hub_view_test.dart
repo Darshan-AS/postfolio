@@ -193,7 +193,12 @@ void main() {
         );
         expect(tester.widget<AppGroupTile>(inHandTile).selected, isFalse);
 
-        // TalkBack semantics on Hero In hand include the Cash/UPI/Bank/Cheque breakdown.
+        // Connected Custody strip displays Cash bag, In bank, and Move action below In hand.
+        expect(find.text(ops.kpis.cashBag), findsOneWidget);
+        expect(find.text(ops.kpis.inBank), findsOneWidget);
+        expect(find.text(ops.kpis.moveAction), findsOneWidget);
+
+        // TalkBack semantics on In hand include total + Cash bag / In bank breakdown.
         final heroSemantics = tester.getSemantics(inHandTile);
         expect(heroSemantics.label, contains(ops.kpis.inHand));
         expect(heroSemantics.label, contains('Cash'));
@@ -480,29 +485,33 @@ void main() {
             );
 
         final hero = tileRect(ops.kpis.inHand);
+        final custody = tileRect(ops.kpis.cashBag);
         final due = tileRect(ops.kpis.due);
         final overdue = tileRect(ops.kpis.overdue);
         final receivable = tileRect(ops.kpis.receivable);
         final settled = tileRect(ops.kpis.settled);
         final paidToPo = tileRect(ops.kpis.paidToPo, scope: RDHubPaidToPoStrip);
 
-        // Phone (360dp): Hero sits above 2x2 cluster, which sits above Paid to PO strip.
-        expect(due.top, greaterThan(hero.bottom));
+        // Phone (360dp): Hero In hand + connected Custody strip sit above 2x2 cluster.
+        expect(custody.top, greaterThan(hero.bottom));
+        expect(due.top, greaterThan(custody.bottom));
         expect(due.top, overdue.top);
         expect(receivable.top, greaterThan(due.bottom));
         expect(receivable.top, settled.top);
         expect(paidToPo.top, greaterThan(settled.bottom));
 
-        // Expanded (840dp): Hero sits side-by-side to the left of the 2x2 cluster.
+        // Expanded (840dp): Hero In hand + Custody strip sit left of the 2x2 cluster.
         tester.view.physicalSize =
             const Size(AppDimensions.breakpointExpanded, 1200) * 2.0;
         await settle(tester);
         final heroWide = tileRect(ops.kpis.inHand);
+        final custodyWide = tileRect(ops.kpis.cashBag);
         final dueWide = tileRect(ops.kpis.due);
         final settledWide = tileRect(ops.kpis.settled);
+        expect(custodyWide.top, greaterThan(heroWide.bottom));
         expect(dueWide.left, greaterThan(heroWide.right));
         expect(heroWide.top, dueWide.top);
-        expect(heroWide.bottom, closeTo(settledWide.bottom, 1.0));
+        expect(custodyWide.bottom, closeTo(settledWide.bottom, 1.0));
       },
     );
   });
