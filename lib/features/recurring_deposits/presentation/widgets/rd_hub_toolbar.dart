@@ -12,12 +12,16 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dar
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
-/// Pinned toolbar of the Monthly Hub: shared search pill carrying the sort toggle, plus the
-/// contextual choice row (`All | Cash | Bank | Cheque` when filtering `In hand`, otherwise
-/// `All | 1–15 | 16–EOM`).
+/// Search, sort, and contextual choice toolbar of the Monthly Hub (`All | Cash | UPI | Bank | Chq`
+/// when filtering `In hand`, otherwise `All | 1–15 | 16–EOM`).
+///
+/// Mounted inline below `RDHubPaidToPoStrip` (scrolls away to maximize list space) and reused
+/// inside the pinned spring drawer when the condensed dock's `🔍` toggle is tapped while scrolled.
 /// This is the only header widget that rebuilds on a keystroke.
 class RDHubToolbar extends ConsumerWidget {
-  const RDHubToolbar({super.key});
+  final FocusNode? searchFocusNode;
+
+  const RDHubToolbar({super.key, this.searchFocusNode});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,6 +108,7 @@ class RDHubToolbar extends ConsumerWidget {
             AppSearchBar(
               query: searchQuery,
               hintText: ops.searchHint,
+              focusNode: searchFocusNode,
               onChanged: filtersNotifier.setSearchQuery,
               trailing: [
                 IconButton(
