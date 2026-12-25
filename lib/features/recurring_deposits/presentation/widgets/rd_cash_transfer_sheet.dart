@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +16,6 @@ import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/animated_figure.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
-import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
@@ -30,15 +28,14 @@ import 'package:postfolio/i18n/strings.g.dart';
 
 /// Opens the bidirectional agent custody transfer sheet featuring a live two-basket
 /// `From ⇄ To` stage (`Bank ↔ Cash bag`, plus conditional cheque routing when cheques
-/// are held), shifting proportional bar, ATM round-down chips, and recent transfers.
-Future<bool?> showRDCashTransferSheet(
-  BuildContext context, {
-  AgentCashTransfer? editing,
-}) => AppAdaptiveSheet.show<bool>(
-  context,
-  isScrollable: true,
-  builder: (_) => _CashTransferSheet(editing: editing, hostContext: context),
-);
+/// are held), shifting proportional bar, ATM round-down chips, and transfer history with
+/// delete support.
+Future<bool?> showRDCashTransferSheet(BuildContext context) =>
+    AppAdaptiveSheet.show<bool>(
+      context,
+      isScrollable: true,
+      builder: (_) => _CashTransferSheet(hostContext: context),
+    );
 
 String _formatRupees(double value) => value.toRupeeFormat();
 
@@ -48,9 +45,8 @@ String _directionLabel(RDCustodyBucket from, RDCustodyBucket to) => t
     .direction(from: from.displayName, to: to.displayName);
 
 class _CashTransferSheet extends HookConsumerWidget {
-  const _CashTransferSheet({required this.hostContext, this.editing});
+  const _CashTransferSheet({required this.hostContext});
 
-  final AgentCashTransfer? editing;
   final BuildContext hostContext;
 
   static const int _notesMaxLength = 80;
@@ -66,15 +62,13 @@ class _CashTransferSheet extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final draft = useCashTransferDraft(ref, initialEditing: editing);
-    final scrollController = useScrollController();
+    final draft = useCashTransferDraft(ref);
     final strings = t.recurringDeposits.custody;
     final ledgerStrings = t.recurringDeposits.ledger;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final financial = AppFinancialColors.of(context);
     final emphasized = AppTypography.emphasizedOf(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Future<void> pickDate() async {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -89,38 +83,19 @@ class _CashTransferSheet extends HookConsumerWidget {
       }
     }
 
-    void handleStartEditing(AgentCashTransfer tr) {
-      AppHaptics.selection(context);
-      draft.startEditing(tr);
-      if (scrollController.hasClients && scrollController.offset > 0) {
-        if (disableAnimations) {
-          scrollController.jumpTo(0);
-        } else {
-          scrollController.animateTo(
-            0,
-            duration: AppMotion.effectsFastDuration,
-            curve: AppMotion.effectsFastCurve,
-          );
-        }
-      }
-    }
-
     Future<void> handleSubmit() async {
       FocusManager.instance.primaryFocus?.unfocus();
-      final wasEditing = draft.isEditing;
       final result = await draft.submit();
       if (!context.mounted) return;
       switch (result) {
         case Failure(:final error):
           if (error.isNotEmpty) AppFeedback.showError(context, error);
         case Success(value: final saved):
-          final message = wasEditing
-              ? strings.updatedSuccess
-              : strings.savedSuccess(
-                  amount: saved.amount.toRupeeFormat(),
-                  from: saved.fromBucket.displayName,
-                  to: saved.toBucket.displayName,
-                );
+          final message = strings.savedSuccess(
+            amount: saved.amount.toRupeeFormat(),
+            from: saved.fromBucket.displayName,
+            to: saved.toBucket.displayName,
+          );
           Navigator.of(context).pop(true);
           if (!hostContext.mounted) return;
           AppFeedback.showSuccess(hostContext, message);
@@ -164,14 +139,12 @@ class _CashTransferSheet extends HookConsumerWidget {
       }
     }
 
-    final primaryLabel = draft.isEditing
-        ? strings.saveChanges
-        : (draft.hasAmount
-              ? strings.moveAmountTo(
-                  amount: draft.parsedAmount.toRupeeFormat(),
-                  bucket: draft.toBucket.displayName,
-                )
-              : strings.submit);
+    final primaryLabel = draft.hasAmount
+        ? strings.moveAmountTo(
+            amount: draft.parsedAmount.toRupeeFormat(),
+            bucket: draft.toBucket.displayName,
+          )
+        : strings.submit;
 
     Color dotColorFor(RDCustodyBucket bucket) => switch (bucket) {
       RDCustodyBucket.cash => financial.inHand.accent,
@@ -187,12 +160,11 @@ class _CashTransferSheet extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RDSheetHeader(
-            title: draft.isEditing ? strings.editTitle : strings.title,
+            title: strings.title,
             onClose: () => Navigator.of(context).maybePop(false),
           ),
           Flexible(
             child: SingleChildScrollView(
-              controller: scrollController,
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.pageMargin,
@@ -383,8 +355,6 @@ class _CashTransferSheet extends HookConsumerWidget {
                           _RecentTransferRow(
                             transfer: tr,
                             today: draft.today,
-                            isSelected: draft.editingTransfer?.id == tr.id,
-                            onEdit: () => handleStartEditing(tr),
                             onDelete: () => handleDelete(tr),
                           ),
                       ],
@@ -402,19 +372,6 @@ class _CashTransferSheet extends HookConsumerWidget {
                 isLoading: draft.isSaving,
                 onPressed: draft.canSubmit ? handleSubmit : null,
               ),
-              if (draft.isEditing) ...[
-                AppSpacings.gapXs,
-                AppButton.text(
-                  key: const ValueKey('cash_transfer_cancel_edit_button'),
-                  label: strings.cancelEdit,
-                  onPressed: draft.isSaving
-                      ? null
-                      : () {
-                          AppHaptics.selection(context);
-                          draft.cancelEdit();
-                        },
-                ),
-              ],
             ],
           ),
         ],
@@ -753,15 +710,11 @@ class _RecentTransferRow extends StatelessWidget {
   const _RecentTransferRow({
     required this.transfer,
     required this.today,
-    required this.isSelected,
-    required this.onEdit,
     required this.onDelete,
   });
 
   final AgentCashTransfer transfer;
   final DateTime today;
-  final bool isSelected;
-  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -789,14 +742,6 @@ class _RecentTransferRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: t.common.edit,
-          icon: const AppIcon(
-            HugeIcons.strokeRoundedEdit02,
-            size: AppDimensions.iconSm,
-          ),
-          onPressed: onEdit,
-        ),
-        IconButton(
           tooltip: t.common.delete,
           icon: AppIcon(
             HugeIcons.strokeRoundedDelete02,
@@ -811,12 +756,7 @@ class _RecentTransferRow extends StatelessWidget {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          direction,
-          style: isSelected
-              ? emphasized.bodyMedium?.copyWith(color: scheme.primary)
-              : emphasized.bodyMedium,
-        ),
+        Text(direction, style: emphasized.bodyMedium),
         Text(
           subtitleParts.join(t.format.bulletSeparator),
           style: theme.textTheme.bodySmall?.copyWith(

@@ -12,12 +12,11 @@ import 'package:postfolio/features/recurring_deposits/presentation/controllers/r
 import 'package:uuid/uuid.dart';
 
 /// Everything the "Transfer funds" sheet needs. The sheet is a purely declarative layout
-/// over this draft object; idempotent retry IDs, live custody projection, edit rollback,
-/// and Realtime-safe prefill state live here.
+/// over this draft object; idempotent retry IDs, live custody projection, Realtime-safe
+/// prefill state, and bounded recent transfer history/deletion live here.
 class CashTransferDraftState {
   const CashTransferDraftState({
     required this.today,
-    required this.editingTransfer,
     required this.fromBucket,
     required this.toBucket,
     required this.spinCount,
@@ -38,14 +37,11 @@ class CashTransferDraftState {
     required this.applyQuickAmount,
     required this.markUserTouched,
     required this.setTransferredOn,
-    required this.startEditing,
-    required this.cancelEdit,
     required this.submit,
     required this.delete,
   });
 
   final DateTime today;
-  final AgentCashTransfer? editingTransfer;
   final RDCustodyBucket fromBucket;
   final RDCustodyBucket toBucket;
   final int spinCount;
@@ -54,8 +50,7 @@ class CashTransferDraftState {
   final DateTime transferredOn;
   final double parsedAmount;
 
-  /// Live custody state before this drafted transfer (with the edited transfer's original
-  /// effect backed out when editing so the preview reflects the net change cleanly).
+  /// Live custody state before this drafted transfer.
   final RDCustodySummary baseCustody;
 
   /// Projected custody state after applying the drafted transfer.
@@ -73,13 +68,10 @@ class CashTransferDraftState {
   final void Function(double amount) applyQuickAmount;
   final VoidCallback markUserTouched;
   final void Function(DateTime date) setTransferredOn;
-  final void Function(AgentCashTransfer transfer) startEditing;
-  final VoidCallback cancelEdit;
   final Future<Result<AgentCashTransfer, String>> Function() submit;
   final Future<Result<void, String>> Function(AgentCashTransfer transfer)
   delete;
 
-  bool get isEditing => editingTransfer != null;
   bool get hasAmount => Money.toPaise(parsedAmount) > 0;
   bool get canSubmit => !isSaving && hasAmount && fromBucket != toBucket;
   double get fromBefore => baseCustody.amountFor(fromBucket);
@@ -89,10 +81,9 @@ class CashTransferDraftState {
 }
 
 /// Owns the transfer sheet's form state, memoized idempotent draft UUID, direction swap,
-/// live custody preview math, and submit/delete orchestration.
+/// live custody preview math, bounded recent transfer list, and submit/delete orchestration.
 CashTransferDraftState useCashTransferDraft(
   WidgetRef ref, {
-  AgentCashTransfer? initialEditing,
   int recentLimit = 10,
 }) {
   final custody = ref.watch(rdCustodySummaryProvider);
@@ -100,26 +91,21 @@ CashTransferDraftState useCashTransferDraft(
   final isSaving = ref.watch(agentCashTransferControllerProvider).isLoading;
   final today = ref.watch(clockProvider)().toDateOnly();
 
-  final editingTransfer = useState<AgentCashTransfer?>(initialEditing);
+  // One UUID per draft so retrying after a lost response upserts the same row instead
+  // of inserting a duplicate transfer.
+  final draftId = useMemoized(() => const Uuid().v7());
 
-  // One UUID per new-transfer draft so retrying after a lost response upserts the same
-  // row instead of inserting a duplicate transfer.
-  final draftId = useState<String>(const Uuid().v7());
-
-  final initialPair = useMemoized(() {
-    final e = initialEditing;
-    if (e != null) return (from: e.fromBucket, to: e.toBucket);
-    return Money.toPaise(custody.inBank) > 0
+  final initialPair = useMemoized(
+    () => Money.toPaise(custody.inBank) > 0
         ? (from: RDCustodyBucket.bank, to: RDCustodyBucket.cash)
-        : (from: RDCustodyBucket.cash, to: RDCustodyBucket.bank);
-  });
+        : (from: RDCustodyBucket.cash, to: RDCustodyBucket.bank),
+  );
 
   final fromBucket = useState<RDCustodyBucket>(initialPair.from);
   final toBucket = useState<RDCustodyBucket>(initialPair.to);
   final spinCount = useState<int>(0);
 
   final initialAmountText = useMemoized(() {
-    if (initialEditing != null) return _plainAmount(initialEditing.amount);
     if (initialPair.from == RDCustodyBucket.bank &&
         Money.toPaise(custody.inBank) > 0) {
       return _plainAmount(custody.inBank);
@@ -129,20 +115,12 @@ CashTransferDraftState useCashTransferDraft(
 
   final amountController = useTextEditingController(text: initialAmountText);
   final prefilledAmountText = useRef<String>(initialAmountText);
-  final notesController = useTextEditingController(
-    text: initialEditing?.notes ?? '',
-  );
-  final transferredOn = useState<DateTime>(
-    initialEditing?.transferredOn.toDateOnly() ?? today,
-  );
-  final userTouched = useRef<bool>(
-    initialEditing != null || Money.toPaise(custody.inBank) > 0,
-  );
+  final notesController = useTextEditingController();
+  final transferredOn = useState<DateTime>(today);
+  final userTouched = useRef<bool>(Money.toPaise(custody.inBank) > 0);
 
   useEffect(() {
-    if (!userTouched.value &&
-        editingTransfer.value == null &&
-        Money.toPaise(custody.inBank) > 0) {
+    if (!userTouched.value && Money.toPaise(custody.inBank) > 0) {
       userTouched.value = true;
       fromBucket.value = RDCustodyBucket.bank;
       toBucket.value = RDCustodyBucket.cash;
@@ -157,21 +135,13 @@ CashTransferDraftState useCashTransferDraft(
   useListenable(notesController);
 
   final parsedAmount = double.tryParse(amountController.text.trim()) ?? 0.0;
-
-  final baseCustody = editingTransfer.value == null
-      ? custody
-      : custody.previewTransfer(
-          fromBucket: editingTransfer.value!.toBucket,
-          toBucket: editingTransfer.value!.fromBucket,
-          amount: editingTransfer.value!.amount,
-        );
-  final afterCustody = baseCustody.previewTransfer(
+  final afterCustody = custody.previewTransfer(
     fromBucket: fromBucket.value,
     toBucket: toBucket.value,
     amount: parsedAmount,
   );
 
-  final sourceBalance = baseCustody.amountFor(fromBucket.value);
+  final sourceBalance = custody.amountFor(fromBucket.value);
   final atmSuggestion =
       fromBucket.value == RDCustodyBucket.bank &&
           toBucket.value == RDCustodyBucket.cash
@@ -192,18 +162,16 @@ CashTransferDraftState useCashTransferDraft(
     userTouched.value = true;
     fromBucket.value = from;
     toBucket.value = to;
-    if (editingTransfer.value == null) {
-      final nextSource = baseCustody.amountFor(from);
-      if ((from == RDCustodyBucket.bank && to == RDCustodyBucket.cash) ||
-          from == RDCustodyBucket.cheque) {
-        if (Money.toPaise(nextSource) > 0) {
-          amountController.text = _plainAmount(nextSource);
-          return;
-        }
+    final nextSource = custody.amountFor(from);
+    if ((from == RDCustodyBucket.bank && to == RDCustodyBucket.cash) ||
+        from == RDCustodyBucket.cheque) {
+      if (Money.toPaise(nextSource) > 0) {
+        amountController.text = _plainAmount(nextSource);
+        return;
       }
-      if (from == RDCustodyBucket.cash && to == RDCustodyBucket.bank) {
-        amountController.clear();
-      }
+    }
+    if (from == RDCustodyBucket.cash && to == RDCustodyBucket.bank) {
+      amountController.clear();
     }
   }
 
@@ -222,34 +190,10 @@ CashTransferDraftState useCashTransferDraft(
     transferredOn.value = date.toDateOnly();
   }
 
-  void startEditing(AgentCashTransfer transfer) {
-    userTouched.value = true;
-    editingTransfer.value = transfer;
-    fromBucket.value = transfer.fromBucket;
-    toBucket.value = transfer.toBucket;
-    amountController.text = _plainAmount(transfer.amount);
-    notesController.text = transfer.notes ?? '';
-    transferredOn.value = transfer.transferredOn.toDateOnly();
-  }
-
-  void cancelEdit() {
-    editingTransfer.value = null;
-    draftId.value = const Uuid().v7();
-    userTouched.value = true;
-    final preferBank = Money.toPaise(custody.inBank) > 0;
-    fromBucket.value = preferBank ? RDCustodyBucket.bank : RDCustodyBucket.cash;
-    toBucket.value = preferBank ? RDCustodyBucket.cash : RDCustodyBucket.bank;
-    final filled = preferBank ? _plainAmount(custody.inBank) : '';
-    prefilledAmountText.value = filled;
-    amountController.text = filled;
-    notesController.clear();
-    transferredOn.value = today;
-  }
-
   Future<Result<AgentCashTransfer, String>> submit() {
     final controller = ref.read(agentCashTransferControllerProvider.notifier);
     return controller.saveTransfer(
-      id: editingTransfer.value?.id ?? draftId.value,
+      id: draftId,
       fromBucket: fromBucket.value,
       toBucket: toBucket.value,
       amount: parsedAmount,
@@ -258,34 +202,21 @@ CashTransferDraftState useCashTransferDraft(
     );
   }
 
-  Future<Result<void, String>> delete(AgentCashTransfer transfer) async {
-    final result = await ref
-        .read(agentCashTransferControllerProvider.notifier)
-        .deleteTransfer(transfer.id);
-    if (result is Success && editingTransfer.value?.id == transfer.id) {
-      cancelEdit();
-    }
-    return result;
-  }
+  Future<Result<void, String>> delete(AgentCashTransfer transfer) => ref
+      .read(agentCashTransferControllerProvider.notifier)
+      .deleteTransfer(transfer.id);
 
   final recentTransfers = (transfersAsync.value ?? const <AgentCashTransfer>[])
       .take(recentLimit)
       .toList(growable: false);
 
-  final editing = editingTransfer.value;
-  final isDirty = editing != null
-      ? (fromBucket.value != editing.fromBucket ||
-            toBucket.value != editing.toBucket ||
-            !Money.equals(parsedAmount, editing.amount) ||
-            transferredOn.value != editing.transferredOn.toDateOnly() ||
-            notesController.text.trim() != (editing.notes ?? ''))
-      : (notesController.text.trim().isNotEmpty ||
-            transferredOn.value != today ||
-            amountController.text.trim() != prefilledAmountText.value);
+  final isDirty =
+      notesController.text.trim().isNotEmpty ||
+      transferredOn.value != today ||
+      amountController.text.trim() != prefilledAmountText.value;
 
   return CashTransferDraftState(
     today: today,
-    editingTransfer: editingTransfer.value,
     fromBucket: fromBucket.value,
     toBucket: toBucket.value,
     spinCount: spinCount.value,
@@ -293,7 +224,7 @@ CashTransferDraftState useCashTransferDraft(
     notesController: notesController,
     transferredOn: transferredOn.value,
     parsedAmount: parsedAmount,
-    baseCustody: baseCustody,
+    baseCustody: custody,
     afterCustody: afterCustody,
     sourceBalance: sourceBalance,
     atmSuggestion: atmSuggestion,
@@ -306,8 +237,6 @@ CashTransferDraftState useCashTransferDraft(
     applyQuickAmount: applyQuickAmount,
     markUserTouched: markUserTouched,
     setTransferredOn: setTransferredOn,
-    startEditing: startEditing,
-    cancelEdit: cancelEdit,
     submit: submit,
     delete: delete,
   );

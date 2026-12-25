@@ -549,19 +549,21 @@ void main() {
     });
 
     testWidgets(
-      'supports editing, Cancel edit, idempotent retry ID, and preserves edit state when delete fails',
+      'supports idempotent retry ID, caps inline history to 10 recent transfers, and confirms Delete without Edit controls',
       (tester) async {
-        final inner = FakeAgentCashTransferRepository(
-          initial: [
+        final initialTransfers = [
+          for (var i = 0; i < 12; i++)
             AgentCashTransfer(
-              id: 'tr-existing',
+              id: 'tr-existing-$i',
               fromBucket: RDCustodyBucket.bank,
               toBucket: RDCustodyBucket.cash,
-              amount: 1500,
-              transferredOn: today,
-              notes: 'SBI ATM',
+              amount: 100,
+              transferredOn: today.subtract(Duration(days: i)),
+              notes: 'ATM #$i',
             ),
-          ],
+        ];
+        final inner = FakeAgentCashTransferRepository(
+          initial: initialTransfers,
         );
         addTearDown(inner.dispose);
         final repo = _ControllableTransferRepo(inner);
@@ -608,10 +610,20 @@ void main() {
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
 
+        // No edit button on transfer rows (append + delete only).
+        expect(find.byTooltip(t.common.edit), findsNothing);
+
+        // 12 transfers exist -> strictly capped to the 10 most recent inline (ATM #0..#9).
+        expect(find.textContaining('ATM #0'), findsOneWidget);
+        expect(find.textContaining('ATM #9'), findsOneWidget);
+        expect(find.textContaining('ATM #10'), findsNothing);
+        expect(find.textContaining('ATM #11'), findsNothing);
+
         // 1. Idempotent retry on new transfer: fail first save, retry succeeds with same UUID.
+        // In bank is 3000 - 1200 = 1800.
         repo.failNextSave = true;
         final submitLabel = t.recurringDeposits.custody.moveAmountTo(
-          amount: '₹1,500',
+          amount: '₹1,800',
           bucket: t.enums.rdCustodyBucket['cash']!,
         );
         await tester.tap(find.text(submitLabel));
@@ -628,37 +640,16 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
-        // Reopen sheet to test Edit, Cancel edit, and Delete (failure then success).
+        // Reopen sheet to verify Delete confirmation (failure preserves row, retry deletes it).
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
 
-        final editBtn = find.byTooltip(t.common.edit).first;
-        await tester.ensureVisible(editBtn);
-        await tester.pumpAndSettle();
-        await tester.tap(editBtn);
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text(t.recurringDeposits.custody.editTitle),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('cash_transfer_cancel_edit_button')),
-          findsOneWidget,
-        );
-
-        // Cancel edit exits edit mode without closing the sheet.
-        await tester.tap(
-          find.byKey(const ValueKey('cash_transfer_cancel_edit_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text(t.recurringDeposits.custody.title), findsOneWidget);
-
-        // Re-enter edit mode on the existing transfer and attempt a failing delete.
-        await tester.ensureVisible(find.byTooltip(t.common.edit).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip(t.common.edit).first);
-        await tester.pumpAndSettle();
+        final beforeDelete =
+            (await inner.watchTransfers().first
+                    as Success<List<AgentCashTransfer>, String>)
+                .value
+                .length;
+        expect(beforeDelete, 13);
 
         repo.failNextDelete = true;
         final deleteBtn = find.byTooltip(t.common.delete).first;
@@ -669,13 +660,14 @@ void main() {
         await tester.tap(find.text(t.common.delete));
         await tester.pumpAndSettle();
 
-        // Failed delete must preserve edit mode.
-        expect(
-          find.text(t.recurringDeposits.custody.editTitle),
-          findsOneWidget,
-        );
+        final afterFailedDelete =
+            (await inner.watchTransfers().first
+                    as Success<List<AgentCashTransfer>, String>)
+                .value
+                .length;
+        expect(afterFailedDelete, 13);
 
-        // Retry delete (now succeeds) -> exits edit mode cleanly.
+        // Retry delete -> succeeds and removes the row.
         await tester.ensureVisible(find.byTooltip(t.common.delete).first);
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip(t.common.delete).first);
@@ -683,7 +675,12 @@ void main() {
         await tester.tap(find.text(t.common.delete));
         await tester.pumpAndSettle();
 
-        expect(find.text(t.recurringDeposits.custody.title), findsOneWidget);
+        final afterDelete =
+            (await inner.watchTransfers().first
+                    as Success<List<AgentCashTransfer>, String>)
+                .value
+                .length;
+        expect(afterDelete, 12);
       },
     );
 
@@ -941,9 +938,9 @@ void main() {
     );
   });
 
-  group('Monthly Hub ShellAppBar & Custody strip integration', () {
+  group('Monthly Hub Custody strip integration', () {
     testWidgets(
-      'ShellAppBar Transfer button shows only in Monthly Hub, opens Transfer sheet, and Custody strip renders Cheques without overflow at 360dp',
+      'Custody strip is the single Transfer trigger without redundant AppBar chrome and renders Cheques cleanly at 360dp',
       (tester) async {
         tester.view.physicalSize = const Size(360 * 2, 800 * 2);
         tester.view.devicePixelRatio = 2.0;
@@ -997,7 +994,7 @@ void main() {
               child: MaterialApp(
                 theme: AppTheme.lightTheme,
                 builder: (context, child) => AppExpressiveTheme(child: child!),
-                home: const RecurringDepositsScreen(initialView: 'accounts'),
+                home: const RecurringDepositsScreen(initialView: 'hub'),
               ),
             ),
           ),
@@ -1006,39 +1003,14 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
-        // Hidden in Accounts view.
-        final appBarBtn = find.byKey(
-          const ValueKey('rd_appbar_transfer_funds_button'),
+        // Single clean entry point on the Custody strip — no duplicate AppBar button.
+        expect(
+          find.byKey(const ValueKey('rd_appbar_transfer_funds_button')),
+          findsNothing,
         );
-        expect(appBarBtn, findsNothing);
-
-        // Switch to Monthly Hub -> button appears with >= 44dp tap target and tooltip.
-        await tester.tap(find.text(t.recurringDeposits.views.monthlyHub));
-        for (var i = 0; i < 6; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-        expect(appBarBtn, findsOneWidget);
-        final btnSize = tester.getSize(appBarBtn);
-        expect(btnSize.width, greaterThanOrEqualTo(44));
-        expect(btnSize.height, greaterThanOrEqualTo(44));
-
-        // Conditional Cheques bucket renders cleanly in the Custody strip at 360dp.
         expect(find.text(t.enums.rdCustodyBucket['cheque']!), findsOneWidget);
 
-        // Tapping the ShellAppBar Transfer button opens Transfer funds sheet.
-        await tester.tap(appBarBtn);
-        for (var i = 0; i < 10; i++) {
-          await tester.pump(const Duration(milliseconds: 60));
-        }
-        expect(find.text(t.recurringDeposits.custody.title), findsOneWidget);
-
-        // Close sheet, then verify tapping the Custody strip also opens it.
-        await tester.tap(find.byTooltip(t.common.close));
-        for (var i = 0; i < 10; i++) {
-          await tester.pump(const Duration(milliseconds: 60));
-        }
-        expect(find.text(t.recurringDeposits.custody.title), findsNothing);
-
+        // Tapping the Custody strip opens Transfer funds sheet and Close dismisses it cleanly.
         await tester.tap(
           find.byKey(const ValueKey('rd_hub_transfer_funds_button')),
         );
@@ -1046,6 +1018,12 @@ void main() {
           await tester.pump(const Duration(milliseconds: 60));
         }
         expect(find.text(t.recurringDeposits.custody.title), findsOneWidget);
+
+        await tester.tap(find.byTooltip(t.common.close));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        expect(find.text(t.recurringDeposits.custody.title), findsNothing);
       },
     );
   });

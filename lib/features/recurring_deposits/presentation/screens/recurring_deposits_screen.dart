@@ -24,9 +24,7 @@ import 'package:postfolio/features/recurring_deposits/domain/rd_search_criteria.
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
-import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
-import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_cash_transfer_sheet.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -124,26 +122,6 @@ class RecurringDepositsScreen extends HookConsumerWidget {
             ),
           ],
         ),
-        actions: viewMode == RDViewMode.monthlyHub
-            ? [
-                IconButton(
-                  key: const ValueKey('rd_appbar_transfer_funds_button'),
-                  tooltip: t
-                      .recurringDeposits
-                      .monthlyOperations
-                      .kpis
-                      .transferTooltip,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedArrowDataTransferHorizontal,
-                    size: AppDimensions.iconMd,
-                  ),
-                  onPressed: () {
-                    AppHaptics.selection(context);
-                    showRDCashTransferSheet(context);
-                  },
-                ),
-              ]
-            : null,
       ),
       body: Center(
         child: ConstrainedBox(

@@ -307,7 +307,6 @@ recurringDeposits:
   title: "Recurring Deposits"
   custody:
     title: "Transfer funds"
-    editTitle: "Edit transfer"
     direction: "${from} → ${to}"
     fromBucket: "From ${bucket}"
     toBucket: "To ${bucket}"
@@ -320,10 +319,7 @@ recurringDeposits:
     fullBalanceChip: "Full ${amount}"
     atmRoundChip: "${amount} (ATM)"
     submit: "Record transfer"
-    saveChanges: "Save changes"
-    cancelEdit: "Cancel edit"
     savedSuccess: "Moved ${amount} from ${from} to ${to}"
-    updatedSuccess: "Transfer updated"
     deletedSuccess: "Transfer deleted"
     deleteTitle: "Delete transfer?"
     deleteContent: "Remove this ${amount} transfer (${from} → ${to}) on ${date}?"
