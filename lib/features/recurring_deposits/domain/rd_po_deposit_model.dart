@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/timestamp_converter.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 
 part 'rd_po_deposit_model.freezed.dart';
 part 'rd_po_deposit_model.g.dart';
@@ -14,7 +15,8 @@ part 'rd_po_deposit_model.g.dart';
 ///
 /// [amount] is the total handed to the counter (installments + fee) and is what agent
 /// commission will later be computed from. [batchId] reserves the link to a future
-/// lot/C-number feature.
+/// lot/C-number feature. [paymentMode] records how the agent paid the PO counter (`null` on
+/// legacy rows created before custody tracking, which auto-match the account's collected mode).
 @freezed
 sealed class RDPoDeposit with _$RDPoDeposit {
   const RDPoDeposit._();
@@ -27,6 +29,7 @@ sealed class RDPoDeposit with _$RDPoDeposit {
     @Default(0.0) double feePaid,
     @Default(0.0) double amount,
     String? batchId,
+    @JsonKey(includeIfNull: false) RDPaymentMode? paymentMode,
     @TimestampConverter() DateTime? createdAt,
   }) = _RDPoDeposit;
 

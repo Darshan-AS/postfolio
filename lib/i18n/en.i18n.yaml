@@ -305,6 +305,28 @@ oneTimeDeposits:
 
 recurringDeposits:
   title: "Recurring Deposits"
+  custody:
+    title: "Transfer funds"
+    direction: "${from} → ${to}"
+    fromBucket: "From ${bucket}"
+    toBucket: "To ${bucket}"
+    currentBalance: "Current balance"
+    swapDirection: "Swap transfer direction"
+    moveAmountTo: "Move ${amount} to ${bucket}"
+    dateLabel: "Transfer date"
+    notesLabel: "Note (optional)"
+    notesHint: "e.g. ATM withdrawal, cash swap"
+    fullBalanceChip: "Full ${amount}"
+    atmRoundChip: "${amount} (ATM)"
+    submit: "Record transfer"
+    savedSuccess: "Moved ${amount} from ${from} to ${to}"
+    deletedSuccess: "Transfer deleted"
+    deleteTitle: "Delete transfer?"
+    deleteContent: "Remove this ${amount} transfer (${from} → ${to}) on ${date}?"
+    recentTransfers: "Recent transfers"
+    depositPaidVia: "Paid at PO via"
+    errors:
+      sameBucket: "Source and destination buckets must be different"
   views:
     accounts: "Accounts"
     monthlyHub: "Monthly Hub"
@@ -407,6 +429,17 @@ recurringDeposits:
       upiLabel: "UPI ${amount}"
       bankLabel: "Bank ${amount}"
       chequeLabel: "Cheque ${amount}"
+      cashBagLabel: "Cash bag ${amount}"
+      inBankLabel: "In bank ${amount}"
+      chequesLabel: "Cheques ${amount}"
+      cashBag: "Cash bag"
+      inBank: "In bank"
+      totalInHand: "In hand ${amount}"
+      totalInHandWithCheques: "In hand ${amount} · ${cheques} chq"
+      tapToMove: "Tap to move"
+      moveAction: "Move"
+      transferAction: "Transfer"
+      transferTooltip: "Transfer between cash bag and bank"
       accountsCount:
         one: "1 account"
         other: "${n} accounts"
@@ -760,6 +793,10 @@ enums:
     upi: "UPI"
     cheque: "Cheque"
     bankTransfer: "Bank Transfer"
+  rdCustodyBucket(map):
+    cash: "Cash bag"
+    bank: "Bank"
+    cheque: "Cheques"
   agencyType(map):
     mpkby: "MPKBY (RD)"
     sas: "SAS (One-Time)"

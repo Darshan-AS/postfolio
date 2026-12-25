@@ -11,7 +11,10 @@ import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/agent_cash_transfer_model.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_custody_bucket.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 
@@ -148,6 +151,43 @@ void main() {
               interestRate: 6.7,
               rdMode: m,
             ).toJson()['rd_mode']
+            as String,
+    },
+    'rd_po_deposits_payment_mode_check': () => {
+      for (final m in RDPaymentMode.values)
+        RDPoDeposit(
+              id: 'po',
+              rdId: 'r',
+              depositedOn: day,
+              installmentCount: 1,
+              paymentMode: m,
+            ).toJson()['payment_mode']
+            as String,
+    },
+    'agent_cash_transfers_from_bucket_check': () => {
+      for (final b in RDCustodyBucket.values)
+        AgentCashTransfer(
+              id: 'tr',
+              fromBucket: b,
+              toBucket: b == RDCustodyBucket.cash
+                  ? RDCustodyBucket.bank
+                  : RDCustodyBucket.cash,
+              amount: 100,
+              transferredOn: day,
+            ).toJson()['from_bucket']
+            as String,
+    },
+    'agent_cash_transfers_to_bucket_check': () => {
+      for (final b in RDCustodyBucket.values)
+        AgentCashTransfer(
+              id: 'tr',
+              fromBucket: b == RDCustodyBucket.cash
+                  ? RDCustodyBucket.bank
+                  : RDCustodyBucket.cash,
+              toBucket: b,
+              amount: 100,
+              transferredOn: day,
+            ).toJson()['to_bucket']
             as String,
     },
   };

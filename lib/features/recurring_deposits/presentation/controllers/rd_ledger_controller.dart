@@ -215,6 +215,7 @@ class RDLedgerController extends _$RDLedgerController {
     String? batchId,
     double? feeOverride,
     String? eventId,
+    RDPaymentMode paymentMode = RDPaymentMode.cash,
   }) => _exclusive(() async {
     final facts = (await _fetchFactsFor({rdId}))[rdId];
     if (facts == null) return Failure(t.errors.ledgerAccountMissing);
@@ -227,6 +228,7 @@ class RDLedgerController extends _$RDLedgerController {
           depositedOn: depositedOn ?? ref.read(clockProvider)(),
           feeOverride: feeOverride,
           batchId: batchId,
+          paymentMode: paymentMode,
         );
     switch (planned) {
       case Failure():

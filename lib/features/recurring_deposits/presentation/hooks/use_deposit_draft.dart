@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_enums.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_facts.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
@@ -23,6 +24,7 @@ class DepositDraftState {
     required this.count,
     required this.depositedOn,
     required this.feeOverride,
+    required this.paymentMode,
     required this.statutoryFee,
     required this.depositedThroughNo,
     required this.readyCount,
@@ -35,6 +37,7 @@ class DepositDraftState {
     this.isDirty = false,
     required this.setCount,
     required this.setFeeOverride,
+    required this.setPaymentMode,
     required this.submit,
     required this.undo,
   });
@@ -49,6 +52,9 @@ class DepositDraftState {
 
   /// Optional explicit counter fee override (`null` uses statutory formula quote).
   final double? feeOverride;
+
+  /// How the agent is paying the Post Office counter (defaults to `RDPaymentMode.cash`).
+  final RDPaymentMode paymentMode;
 
   /// Statutory formula fee before any counter override.
   final double statutoryFee;
@@ -75,6 +81,7 @@ class DepositDraftState {
 
   final void Function(int value) setCount;
   final void Function(double? value) setFeeOverride;
+  final void Function(RDPaymentMode value) setPaymentMode;
 
   /// Records the deposit and returns it as stored. Calling it again re-sends the same
   /// deposit; it never records a second one.
@@ -93,7 +100,7 @@ class DepositDraftState {
   int get toNo => depositedThroughNo + count;
 }
 
-/// Owns the count / date / counter-fee state of the deposit sheet and derives the live quote.
+/// Owns the count / date / counter-fee / payment-mode state of the deposit sheet and derives the live quote.
 DepositDraftState useDepositDraft(
   WidgetRef ref, {
   required String rdId,
@@ -108,6 +115,7 @@ DepositDraftState useDepositDraft(
   final countInput = useState<int?>(initialCount);
   final depositedOn = useState<DateTime>(today);
   final feeOverrideState = useState<double?>(null);
+  final paymentModeState = useState<RDPaymentMode>(RDPaymentMode.cash);
 
   final factsValue = facts.value;
   final projectionValue = projection.value;
@@ -178,6 +186,7 @@ DepositDraftState useDepositDraft(
 
   void setCount(int value) => countInput.value = value;
   void setFeeOverride(double? value) => feeOverrideState.value = value;
+  void setPaymentMode(RDPaymentMode value) => paymentModeState.value = value;
 
   final ledger = ref.read(rDLedgerControllerProvider.notifier);
 
@@ -192,6 +201,7 @@ DepositDraftState useDepositDraft(
     depositedOn: depositedOn.value,
     feeOverride: feeOverrideState.value,
     eventId: eventId,
+    paymentMode: paymentModeState.value,
   );
 
   Future<Result<void, String>> undo() => ledger.undoLatestPoDeposit(rdId);
@@ -205,6 +215,7 @@ DepositDraftState useDepositDraft(
       projectionValue != null &&
       (feeOverrideState.value != null ||
           depositedOn.value != today ||
+          paymentModeState.value != RDPaymentMode.cash ||
           count != defaultCount);
 
   return DepositDraftState(
@@ -214,6 +225,7 @@ DepositDraftState useDepositDraft(
     count: count,
     depositedOn: depositedOn,
     feeOverride: feeOverrideState.value,
+    paymentMode: paymentModeState.value,
     statutoryFee: baseQuote?.fee ?? 0.0,
     depositedThroughNo: depositedThroughNo,
     readyCount: readyCount,
@@ -226,6 +238,7 @@ DepositDraftState useDepositDraft(
     isDirty: isDirty,
     setCount: setCount,
     setFeeOverride: setFeeOverride,
+    setPaymentMode: setPaymentMode,
     submit: submit,
     undo: undo,
   );
