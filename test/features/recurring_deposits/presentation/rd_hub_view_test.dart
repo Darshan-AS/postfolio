@@ -35,6 +35,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/screens/recur
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_toolbar.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
@@ -1108,15 +1109,17 @@ void main() {
       final paidToPoHeight = tester
           .getSize(find.byType(RDHubPaidToPoStrip))
           .height;
+      final toolbarHeight = tester.getSize(find.byType(RDHubToolbar)).height;
       final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
         textScale: 1.0,
         isExpandedWide: false,
       );
-      final expectedPinnedOffset = (maxExtent - minExtent) + paidToPoHeight;
+      final expectedPinnedOffset =
+          (maxExtent - minExtent) + paidToPoHeight + toolbarHeight;
 
-      // Scroll past RDHubHeader + RDHubPaidToPoStrip so the 2-Row Micro-Dock and
-      // RDHubToolbar are pinned at top, then change sort: scroll should jump to
-      // expectedPinnedOffset rather than slamming expanded KPIs back on-screen at 0.
+      // Scroll past RDHubHeader + RDHubPaidToPoStrip + inline RDHubToolbar so only
+      // the 2-Row Micro-Dock stays pinned at top, then change sort: scroll should
+      // jump to expectedPinnedOffset rather than slamming expanded KPIs back at 0.
       final deepOffset = (expectedPinnedOffset + 120).clamp(
         0.0,
         controller.position.maxScrollExtent,

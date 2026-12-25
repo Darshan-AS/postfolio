@@ -8,8 +8,11 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
+import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
+import 'package:postfolio/features/recurring_deposits/data/agent_cash_transfer_repository_provider.dart';
+import 'package:postfolio/features/recurring_deposits/data/fake_agent_cash_transfer_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
@@ -33,6 +36,8 @@ void main() {
     }) {
       final rects = [
         g.inHand.rect,
+        g.custody.rect,
+        if (g.searchActionReveal > 0) g.searchAction.rect,
         g.due.rect,
         g.overdue.rect,
         g.receivable.rect,
@@ -62,7 +67,7 @@ void main() {
     }
 
     test(
-      'mobile 2-Row Micro-Dock keeps all 5 live KPIs bounded and disjoint at 0.0 and 1.0 across 1.0x and 1.3x',
+      'mobile 2-Row Micro-Dock keeps all 7 slots bounded and disjoint at 0.0 and 1.0 across 1.0x and 1.3x',
       () {
         for (final width in const [360.0, 412.0]) {
           for (final scale in const [1.0, 1.3]) {
@@ -76,14 +81,19 @@ void main() {
             expectDisjointAndBounded(expanded, width: width);
             expect(expanded.detailsFactor, 1.0);
             expect(expanded.detailsOpacity, 1.0);
+            expect(expanded.searchActionReveal, 0.0);
             expect(expanded.inHand.rect.left, AppDimensions.pageMargin);
             expect(
               expanded.inHand.rect.right,
               width - AppDimensions.pageMargin,
             );
             expect(
+              expanded.custody.rect.top,
+              expanded.inHand.rect.bottom + AppShapes.groupGap,
+            );
+            expect(
               expanded.due.rect.top,
-              greaterThan(expanded.inHand.rect.bottom),
+              greaterThan(expanded.custody.rect.bottom),
             );
             expect(
               expanded.receivable.rect.top,
@@ -100,11 +110,26 @@ void main() {
             expectDisjointAndBounded(condensed, width: width);
             expect(condensed.detailsFactor, 0.0);
             expect(condensed.detailsOpacity, 0.0);
-            // Row 1: full-width In hand.
+            expect(condensed.searchActionReveal, 1.0);
+            // Row 1: In hand | Custody | Search toggle (48dp).
             expect(condensed.inHand.rect.left, AppDimensions.pageMargin);
+            expect(condensed.custody.rect.top, condensed.inHand.rect.top);
             expect(
-              condensed.inHand.rect.right,
+              condensed.custody.rect.left,
+              condensed.inHand.rect.right + AppShapes.groupGap,
+            );
+            expect(condensed.searchAction.rect.top, condensed.inHand.rect.top);
+            expect(
+              condensed.searchAction.rect.left,
+              condensed.custody.rect.right + AppShapes.groupGap,
+            );
+            expect(
+              condensed.searchAction.rect.right,
               width - AppDimensions.pageMargin,
+            );
+            expect(
+              condensed.searchAction.rect.width,
+              AppDimensions.actionButtonSize,
             );
             // Row 2: 1x4 connected strip directly below Row 1.
             final row2Top = condensed.inHand.rect.bottom + AppShapes.groupGap;
@@ -129,7 +154,7 @@ void main() {
       },
     );
 
-    test('wide desktop morphs Bento into 1-Row 5-Tile Dock', () {
+    test('wide desktop morphs Bento into 1-Row 7-Tile Dock', () {
       const width = 1280.0;
       final expanded = RDHubDockGeometry.compute(
         width: width,
@@ -141,7 +166,12 @@ void main() {
       expectDisjointAndBounded(expanded, width: width);
       expect(expanded.due.rect.left, greaterThan(expanded.inHand.rect.right));
       expect(expanded.inHand.rect.top, expanded.due.rect.top);
-      expect(expanded.inHand.rect.bottom, expanded.settled.rect.bottom);
+      expect(expanded.inHand.rect.bottom, expanded.due.rect.bottom);
+      expect(
+        expanded.custody.rect.top,
+        expanded.inHand.rect.bottom + AppShapes.groupGap,
+      );
+      expect(expanded.custody.rect.bottom, expanded.settled.rect.bottom);
 
       final condensed = RDHubDockGeometry.compute(
         width: width,
@@ -151,10 +181,16 @@ void main() {
         isExpandedWide: true,
       );
       expectDisjointAndBounded(condensed, width: width);
+      expect(condensed.custody.rect.top, condensed.inHand.rect.top);
       expect(condensed.due.rect.top, condensed.inHand.rect.top);
       expect(condensed.overdue.rect.top, condensed.inHand.rect.top);
       expect(condensed.receivable.rect.top, condensed.inHand.rect.top);
       expect(condensed.settled.rect.top, condensed.inHand.rect.top);
+      expect(condensed.searchAction.rect.top, condensed.inHand.rect.top);
+      expect(
+        condensed.searchAction.rect.right,
+        width - AppDimensions.pageMargin,
+      );
     });
 
     test('RTL mirrors horizontal slot positions symmetrically', () {
@@ -175,12 +211,14 @@ void main() {
       );
       expectDisjointAndBounded(rtl, width: width);
       expect(rtl.due.rect.left, closeTo(width - ltr.due.rect.right, 0.01));
+      expect(rtl.inHand.rect.left, greaterThan(rtl.custody.rect.right));
+      expect(rtl.custody.rect.left, greaterThan(rtl.searchAction.rect.right));
       expect(rtl.due.rect.left, greaterThan(rtl.overdue.rect.right));
       expect(rtl.overdue.rect.left, greaterThan(rtl.receivable.rect.right));
       expect(rtl.receivable.rect.left, greaterThan(rtl.settled.rect.right));
     });
     test(
-      'all 5 live KPIs stay strictly disjoint and bounded across EVERY mid-morph step (0.0..1.0) on mobile, desktop, and RTL',
+      'all 7 dock slots stay strictly disjoint and bounded across EVERY mid-morph step (0.0..1.0) on mobile, desktop, and RTL',
       () {
         for (final isExpandedWide in const [false, true]) {
           final widths = isExpandedWide
@@ -219,6 +257,8 @@ void main() {
           );
           for (final r in [
             g.inHand.rect,
+            g.custody.rect,
+            g.searchAction.rect,
             g.due.rect,
             g.overdue.rect,
             g.receivable.rect,
@@ -275,6 +315,8 @@ void main() {
       double height = 800,
       double textScale = 1.0,
       bool disableAnimations = true,
+      PageStorageBucket? bucket,
+      Widget? home,
     }) async {
       tester.view.physicalSize = Size(width, height) * 2.0;
       tester.view.devicePixelRatio = 2.0;
@@ -290,8 +332,10 @@ void main() {
       final deposits = FakeRecurringDepositRepository(
         deposits: source.recurringDeposits,
       );
+      final transfers = FakeAgentCashTransferRepository();
       addTearDown(ledger.dispose);
       addTearDown(deposits.dispose);
+      addTearDown(transfers.dispose);
 
       final container = ProviderContainer(
         overrides: [
@@ -304,9 +348,12 @@ void main() {
           ),
           recurringDepositRepositoryProvider.overrideWithValue(deposits),
           rdLedgerRepositoryProvider.overrideWithValue(ledger),
+          agentCashTransferRepositoryProvider.overrideWithValue(transfers),
         ],
       );
       addTearDown(container.dispose);
+
+      final body = home ?? const Scaffold(body: RDMonthlyOperationsView());
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -315,20 +362,24 @@ void main() {
             theme: AppTheme.lightTheme,
             builder: (context, child) {
               final mq = MediaQuery.of(context);
-              return MediaQuery(
-                data: mq.copyWith(
-                  textScaler: TextScaler.linear(textScale),
-                  disableAnimations: disableAnimations,
-                ),
-                child: SkeletonizerConfig(
-                  data: AppTheme.skeletonizerConfig(
-                    Theme.of(context).colorScheme,
+              return AppExpressiveTheme(
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    textScaler: TextScaler.linear(textScale),
+                    disableAnimations: disableAnimations,
                   ),
-                  child: child ?? const SizedBox.shrink(),
+                  child: SkeletonizerConfig(
+                    data: AppTheme.skeletonizerConfig(
+                      Theme.of(context).colorScheme,
+                    ),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               );
             },
-            home: const Scaffold(body: RDMonthlyOperationsView()),
+            home: bucket == null
+                ? body
+                : PageStorage(bucket: bucket, child: body),
           ),
         ),
       );
@@ -363,16 +414,28 @@ void main() {
             ),
           );
 
+          // Row 1 keeps In hand, Cash bag / In bank Custody strip, and the 🔍 search toggle
+          // pinned side-by-side while the Move pill label collapses smoothly into `›`.
           final inHand = pinnedRect(ops.kpis.inHand);
+          final custody = tester.getRect(
+            find.byKey(const ValueKey('rd_hub_transfer_funds_button')),
+          );
+          final searchToggle = tester.getRect(
+            find.byKey(const ValueKey('rd_hub_dock_search_toggle')),
+          );
           final due = pinnedRect(ops.kpis.due);
           final overdue = pinnedRect(ops.kpis.overdue);
           final recv = pinnedRect(ops.kpis.receivable);
           final settled = pinnedRect(ops.kpis.settled);
 
-          // Custody strip collapses away on scroll, leaving the 5 pure account filters
-          // pinned cleanly in the 2-Row Micro-Dock.
           expect(find.text(ops.kpis.moveAction), findsNothing);
+          expect(find.text(ops.kpis.cashBag), findsOneWidget);
+          expect(find.text(ops.kpis.inBank), findsOneWidget);
           expect(inHand.top, greaterThanOrEqualTo(0));
+          expect(custody.top, inHand.top);
+          expect(custody.left, greaterThan(inHand.right));
+          expect(searchToggle.top, inHand.top);
+          expect(searchToggle.left, greaterThan(custody.right));
           expect(due.top, greaterThan(inHand.bottom));
           expect(due.top, overdue.top);
           expect(overdue.top, recv.top);
@@ -406,6 +469,315 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'condensed 🔍 toggle opens pinned spring search drawer without scrolling, shows active-filter badge, and auto-closes when scrolling back up',
+      (tester) async {
+        final container = await pumpHub(tester, disableAnimations: false);
+
+        // Scroll well past the expanded header, Paid to PO strip, and inline toolbar.
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        final controller = scrollView.controller!;
+        controller.jumpTo(controller.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        final scrolledOffset = controller.offset;
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+
+        // Tap 🔍 on Row 1 → pinned search drawer springs open without moving scroll position.
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+        expect(find.byTooltip(ops.toolbar.closeSearch), findsOneWidget);
+        expect(controller.offset, closeTo(scrolledOffset, 1.0));
+
+        // Searching for zero results inside the drawer must keep the drawer open and dock condensed.
+        container
+            .read(rDHubFiltersProvider.notifier)
+            .setSearchQuery('no_such_customer_xyz');
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+
+        // Close drawer via ✕ → active-filter Badge dot lights up on 🔍.
+        await tester.tap(find.byTooltip(ops.toolbar.closeSearch));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        final badge = tester.widget<Badge>(
+          find.descendant(
+            of: find.byKey(const ValueKey('rd_hub_dock_search_toggle')),
+            matching: find.byType(Badge),
+          ),
+        );
+        expect(badge.isLabelVisible, isTrue);
+
+        // Clear search, re-open drawer while scrolled deep, then scroll back to top →
+        // drawer auto-closes as inline toolbar enters view.
+        container.read(rDHubFiltersProvider.notifier).setSearchQuery('');
+        await tester.pumpAndSettle();
+        controller.jumpTo(controller.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+
+        controller.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'tapping condensed Row 1 Custody strip while scrolled down opens RDCashTransferSheet',
+      (tester) async {
+        await pumpHub(tester, disableAnimations: true);
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(
+          scrollView.controller!.position.maxScrollExtent,
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(t.recurringDeposits.custody.title), findsNothing);
+        await tester.tap(
+          find.byKey(const ValueKey('rd_hub_transfer_funds_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(t.recurringDeposits.custody.title), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'tapping 🔍 while inline toolbar is still visible focuses inline search instead of opening a duplicate drawer',
+      (tester) async {
+        await pumpHub(tester, disableAnimations: true);
+        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+          textScale: 1.0,
+          isExpandedWide: false,
+        );
+        final morphRange = maxExtent - minExtent;
+
+        // Jump right to morphRange: dock is condensed (🔍 visible), but Paid to PO +
+        // inline RDHubToolbar are still visible on screen directly beneath the dock.
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(morphRange);
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(find.byType(SearchBar), findsOneWidget);
+        final searchBar = tester.widget<SearchBar>(find.byType(SearchBar));
+        expect(searchBar.focusNode?.hasFocus, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'restoring a deep PageStorageKey scroll offset accurately tracks offscreen inline toolbar and auto-closes drawer before inline toolbar appears',
+      (tester) async {
+        final bucket = PageStorageBucket();
+        final showHub = ValueNotifier<bool>(true);
+        addTearDown(showHub.dispose);
+
+        await pumpHub(
+          tester,
+          bucket: bucket,
+          disableAnimations: true,
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: showHub,
+              builder: (context, visible, _) => visible
+                  ? const RDMonthlyOperationsView()
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        );
+
+        // Scroll well past the inline toolbar (~442dp) and unmount the Hub
+        // (simulating Accounts ⇄ Monthly Hub tab switch).
+        var scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        const deepOffset = 720.0;
+        scrollView.controller!.jumpTo(deepOffset);
+        await tester.pump();
+
+        showHub.value = false;
+        await tester.pump();
+        expect(find.byType(RDMonthlyOperationsView), findsNothing);
+
+        // Remount the Hub directly at the restored deep scroll offset (inline toolbar
+        // starts offscreen on frame 1).
+        showHub.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(scrollView.controller!.offset, greaterThan(550.0));
+
+        // Tapping 🔍 opens the drawer cleanly at the restored offset.
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+
+        // Scrolling back up into the inline toolbar zone (morphRange + 20) must auto-close
+        // the drawer using live RenderSliver geometry so two search bars never coexist.
+        final (:maxExtent, :minExtent) = RDHubDockGeometry.extents(
+          textScale: 1.0,
+          isExpandedWide: false,
+        );
+        scrollView.controller!.jumpTo((maxExtent - minExtent) + 20);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'system Back closes an open search drawer without popping the route',
+      (tester) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await pumpHub(
+          tester,
+          disableAnimations: true,
+          home: Navigator(
+            key: navigatorKey,
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: RDMonthlyOperationsView()),
+            ),
+          ),
+        );
+
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(
+          scrollView.controller!.position.maxScrollExtent,
+        );
+        await tester.pump();
+
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+
+        // Simulate Back gesture / button via Navigator.maybePop.
+        await navigatorKey.currentState!.maybePop();
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(find.byType(RDMonthlyOperationsView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'wide desktop (1280dp) condenses into 1-Row 7-Tile dock and toggles search drawer',
+      (tester) async {
+        await pumpHub(
+          tester,
+          width: 1280,
+          height: 600,
+          disableAnimations: true,
+        );
+
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(
+          scrollView.controller!.position.maxScrollExtent,
+        );
+        await tester.pump();
+        await tester.pump();
+
+        Rect tileRect(String label) => tester.getRect(
+          find.ancestor(
+            of: find.descendant(
+              of: find.byType(RDHubHeader),
+              matching: find.text(label),
+            ),
+            matching: find.byType(AppGroupTile),
+          ),
+        );
+
+        final inHand = tileRect(ops.kpis.inHand);
+        final custody = tester.getRect(
+          find.byKey(const ValueKey('rd_hub_transfer_funds_button')),
+        );
+        final due = tileRect(ops.kpis.due);
+        final overdue = tileRect(ops.kpis.overdue);
+        final recv = tileRect(ops.kpis.receivable);
+        final settled = tileRect(ops.kpis.settled);
+        final searchToggle = tester.getRect(
+          find.byKey(const ValueKey('rd_hub_dock_search_toggle')),
+        );
+
+        // All 7 slots share one horizontal row in strict LTR order.
+        for (final r in [custody, due, overdue, recv, settled, searchToggle]) {
+          expect(r.top, inHand.top);
+        }
+        expect(custody.left, greaterThan(inHand.right));
+        expect(due.left, greaterThan(custody.right));
+        expect(overdue.left, greaterThan(due.right));
+        expect(recv.left, greaterThan(overdue.right));
+        expect(settled.left, greaterThan(recv.right));
+        expect(searchToggle.left, greaterThan(settled.right));
+
+        // Tapping 🔍 opens the drawer beneath the 1-row desktop dock.
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets(
       'stopping mid-scroll inside the morph range snaps cleanly to expanded or condensed',

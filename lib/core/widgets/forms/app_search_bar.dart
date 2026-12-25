@@ -61,6 +61,9 @@ class AppSearchBar extends HookWidget {
   /// Icon buttons at the end of the bar.
   final List<Widget>? trailing;
 
+  /// Optional external focus node for programmatic focus control.
+  final FocusNode? focusNode;
+
   const AppSearchBar({
     super.key,
     this.query,
@@ -68,6 +71,7 @@ class AppSearchBar extends HookWidget {
     required this.onChanged,
     this.onClose,
     this.trailing,
+    this.focusNode,
   });
 
   @override
@@ -79,7 +83,8 @@ class AppSearchBar extends HookWidget {
       }
       return c;
     });
-    final focusNode = useFocusNode();
+    final ownFocusNode = useFocusNode();
+    final effectiveFocusNode = focusNode ?? ownFocusNode;
     final debounceTimer = useRef<Timer?>(null);
     final syncingExternalRef = useRef<bool>(false);
     final lastEmittedTrimmedRef = useRef<String>((query ?? '').trim());
@@ -90,7 +95,7 @@ class AppSearchBar extends HookWidget {
     // without re-triggering a debounced write.
     useEffect(() {
       if (query != null && controller.text != query) {
-        if (query!.isEmpty || !focusNode.hasFocus) {
+        if (query!.isEmpty || !effectiveFocusNode.hasFocus) {
           debounceTimer.value?.cancel();
           syncingExternalRef.value = true;
           controller.text = query!;
@@ -124,7 +129,7 @@ class AppSearchBar extends HookWidget {
 
     useEffect(() {
       if (onClose != null) {
-        focusNode.requestFocus();
+        effectiveFocusNode.requestFocus();
       }
       return null;
     }, []);
@@ -137,7 +142,7 @@ class AppSearchBar extends HookWidget {
             child: LayoutBuilder(
               builder: (context, constraints) => SearchBar(
                 controller: controller,
-                focusNode: focusNode,
+                focusNode: effectiveFocusNode,
                 hintText: searchHintThatFits(
                   context,
                   hint: hintText,

@@ -2,6 +2,13 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 📐 Monthly Hub Scroll-Morphing Dock & Search Drawer Redesign (Option 2 — 2026-12-25)
+*Log: `.agents/session_logs/2026-12-25_session_2.md`. Zero DB migrations.*
+- [x] **Continuous Hero-Morph Geometry (`rd_hub_layout.dart`)**: Promoted `custody` and `searchAction` (`🔍`) into first-class `RDHubDockTileSlot`s alongside `inHand` and the 4 cluster tiles so Row 1 (`In hand | Cash bag & In bank › | 🔍`) + Row 2 (`1×4`) morph continuously with zero overlap across mobile, wide desktop, `1.0x`/`1.3x`, and RTL.
+- [x] **Native M3E Header & Custody Morph (`rd_hub_header.dart`, `hub_header/rd_hero_in_hand_card.dart`, `en.i18n.yaml`)**: Kept `Cash bag` & `In bank` live in Row 1 (morphing `Move ›` smoothly to `›`), unified `In hand` onto a single continuous tree (`_MorphingHeaderRow`), and added the M3E tonal `🔍` toggle tile with active-filter `Badge` and `AnimatedSwitcher` icon transition.
+- [x] **Scroll-Away Toolbar & Inline Spring Search Drawer (`rd_monthly_operations_view.dart`, `rd_hub_toolbar.dart`, `app_search_bar.dart`)**: Unpinned inline `RDHubToolbar` (`+114dp` reclaimed while scrolled), wired a `PinnedHeaderSliver` M3E spring drawer (`TweenAnimationBuilder` on `AppMotion.effectsSlowCurve`, resize-safe) toggled by `🔍` when scrolled past the inline toolbar (focusing inline search when visible, auto-closing on scroll-up, preserving filter jump stability).
+- [x] **Tests & Visual Verification (`rd_hub_dock_morph_and_pulse_test.dart`, `rd_hub_view_test.dart`)**: Verified 7-slot disjointness matrix across all intermediate steps, condensed custody tap, `🔍` badge/drawer open-close/auto-close, `412×915` visual renders, `dart format` (`0` diffs), `dart analyze` (`0` issues on modified files), and **840/840** fast tests.
+
 ## 💼 Agent Cash Custody & Bidirectional Transfers (`feat/agent-cash-custody` — 2026-12-25)
 *Logs: `.agents/session_logs/2026-12-20_session_2.md`, `.agents/session_logs/2026-12-25_session_1.md`. Includes 1 additive Supabase migration (`20261225000000_agent_cash_custody.sql`).*
 - [x] **Supabase Migration & SQL Contracts (`20261225000000_agent_cash_custody.sql`, `rd_ledger_facts_rls.sql`, `sql_enum_contract_test.dart`)**: Added `public.agent_cash_transfers` (`trigger_agent_cash_transfers_updated_at`, RLS, Realtime, CHECKs), nullable `rd_po_deposits.payment_mode`, symmetric `rd_ledger_summary.custody_delta_{cash,bank,cheque}`, `apply_rd_ledger_change` update, `CASE 30` (`30a–30f`), and 3 enum contract checks.
