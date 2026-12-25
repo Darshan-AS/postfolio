@@ -7,9 +7,6 @@ import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
-import 'package:postfolio/features/customers/domain/customer_search_criteria.dart';
-import 'package:postfolio/features/one_time_deposits/domain/otd_search_criteria.dart';
-import 'package:postfolio/features/recurring_deposits/domain/rd_search_criteria.dart';
 
 part 'storage_service.g.dart';
 
@@ -170,15 +167,13 @@ class StorageService {
       _prefs.setString(_themeModeKey, mode.name);
 
   // Customers Criteria
-  CustomerSortField? getCustomerSortField() {
+  T? getCustomerSortField<T extends Enum>(List<T> values) {
     final fieldString = _prefs.getString(_customerSortFieldKey);
     if (fieldString == null) return null;
-    return CustomerSortField.values
-        .where((e) => e.name == fieldString)
-        .firstOrNull;
+    return values.where((e) => e.name == fieldString).firstOrNull;
   }
 
-  Future<void> setCustomerSortField(CustomerSortField field) =>
+  Future<void> setCustomerSortField(Enum field) =>
       _prefs.setString(_customerSortFieldKey, field.name);
 
   SortDirection? getCustomerSortDirection() {
@@ -191,13 +186,13 @@ class StorageService {
       _prefs.setString(_customerSortDirectionKey, direction.name);
 
   // One-Time Deposits Criteria
-  OTDSortField? getOTDSortField() {
+  T? getOTDSortField<T extends Enum>(List<T> values) {
     final fieldString = _prefs.getString(_otdSortFieldKey);
     if (fieldString == null) return null;
-    return OTDSortField.values.where((e) => e.name == fieldString).firstOrNull;
+    return values.where((e) => e.name == fieldString).firstOrNull;
   }
 
-  Future<void> setOTDSortField(OTDSortField field) =>
+  Future<void> setOTDSortField(Enum field) =>
       _prefs.setString(_otdSortFieldKey, field.name);
 
   SortDirection? getOTDSortDirection() {
@@ -256,13 +251,13 @@ class StorageService {
       .setStringList(_otdSchemeFiltersKey, filters.map((e) => e.name).toList());
 
   // Recurring Deposits Criteria
-  RDSortField? getRDSortField() {
+  T? getRDSortField<T extends Enum>(List<T> values) {
     final fieldString = _prefs.getString(_rdSortFieldKey);
     if (fieldString == null) return null;
-    return RDSortField.values.where((e) => e.name == fieldString).firstOrNull;
+    return values.where((e) => e.name == fieldString).firstOrNull;
   }
 
-  Future<void> setRDSortField(RDSortField field) =>
+  Future<void> setRDSortField(Enum field) =>
       _prefs.setString(_rdSortFieldKey, field.name);
 
   SortDirection? getRDSortDirection() {

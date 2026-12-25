@@ -156,19 +156,44 @@ void main() {
         isNull,
       );
 
-      // TD: < 6 months
-      final td = _otd(scheme: OneTimeSchemeType.timeDeposit, startDate: start);
+      // Standard TD (1Y/2Y/3Y): < 6 months
+      final td3y = _otd(
+        scheme: OneTimeSchemeType.timeDeposit,
+        startDate: start,
+        termYears: 3,
+      );
       expect(
         DepositLifecyclePolicy.prematureAdvisory(
-          td,
+          td3y,
           asOf: DateTime(2024, 7, 9),
         ),
         PrematureClosureAdvisory.tdBeforeSixMonths,
       );
       expect(
         DepositLifecyclePolicy.prematureAdvisory(
-          td,
+          td3y,
           asOf: DateTime(2024, 7, 10),
+        ),
+        isNull,
+      );
+
+      // 5Y TD opened on/after 9 Nov 2023: < 4 years
+      final td5y = _otd(
+        scheme: OneTimeSchemeType.timeDeposit,
+        startDate: start,
+        termYears: 5,
+      );
+      expect(
+        DepositLifecyclePolicy.prematureAdvisory(
+          td5y,
+          asOf: DateTime(2028, 1, 9),
+        ),
+        PrematureClosureAdvisory.tdFiveYearBeforeFourYears,
+      );
+      expect(
+        DepositLifecyclePolicy.prematureAdvisory(
+          td5y,
+          asOf: DateTime(2028, 1, 10),
         ),
         isNull,
       );

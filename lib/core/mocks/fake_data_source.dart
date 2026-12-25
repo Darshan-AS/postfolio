@@ -3,7 +3,7 @@ import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/models/nominee.dart';
-import 'package:postfolio/core/models/savings_account.dart';
+import 'package:postfolio/features/customers/domain/savings_account.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_fee_absorption_model.dart';

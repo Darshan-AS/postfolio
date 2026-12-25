@@ -31,40 +31,27 @@ enum RecurringSchemeType {
 extension RecurringSchemeRules on RecurringSchemeType {
   TenureInputType get tenureInputType => TenureInputType.singleFixed;
 
-  List<int> get allowedTenuresInYears {
-    switch (this) {
-      case RecurringSchemeType.recurringDeposit:
-        return [5];
-    }
-  }
+  List<int> get allowedTenuresInYears => switch (this) {
+    RecurringSchemeType.recurringDeposit => const [5],
+  };
 
   int get defaultTenureYears => allowedTenuresInYears.first;
 }
 
 extension OneTimeSchemeRules on OneTimeSchemeType {
-  TenureInputType get tenureInputType {
-    switch (this) {
-      case OneTimeSchemeType.timeDeposit:
-        return TenureInputType.fixedOptions;
-      case OneTimeSchemeType.monthlyIncomeScheme:
-      case OneTimeSchemeType.nationalSavingsCertificate:
-        return TenureInputType.singleFixed;
-      case OneTimeSchemeType.kisanVikasPatra:
-        return TenureInputType.derived;
-    }
-  }
+  TenureInputType get tenureInputType => switch (this) {
+    OneTimeSchemeType.timeDeposit => TenureInputType.fixedOptions,
+    OneTimeSchemeType.monthlyIncomeScheme ||
+    OneTimeSchemeType.nationalSavingsCertificate => TenureInputType.singleFixed,
+    OneTimeSchemeType.kisanVikasPatra => TenureInputType.derived,
+  };
 
-  List<int> get allowedTenuresInYears {
-    switch (this) {
-      case OneTimeSchemeType.timeDeposit:
-        return [1, 2, 3, 5];
-      case OneTimeSchemeType.monthlyIncomeScheme:
-      case OneTimeSchemeType.nationalSavingsCertificate:
-        return [5];
-      case OneTimeSchemeType.kisanVikasPatra:
-        return []; // Custom inputs used
-    }
-  }
+  List<int> get allowedTenuresInYears => switch (this) {
+    OneTimeSchemeType.timeDeposit => const [1, 2, 3, 5],
+    OneTimeSchemeType.monthlyIncomeScheme ||
+    OneTimeSchemeType.nationalSavingsCertificate => const [5],
+    OneTimeSchemeType.kisanVikasPatra => const [], // Custom inputs used
+  };
 
   int get defaultTenureYears => tenureInputType == TenureInputType.derived
       ? 9

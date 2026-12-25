@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
@@ -26,14 +27,17 @@ typedef CustomerDepositsSummary = ({
   List<RecurringDeposit> closedRecurring,
 });
 
-@riverpod
+@Riverpod(keepAlive: true)
 class CustomerListCriteria extends _$CustomerListCriteria {
   @override
   CustomerSearchCriteria build() {
+    ref.watch(activeSessionKeyProvider);
     final storage = ref.watch(storageServiceProvider);
     const defaults = CustomerSearchCriteria();
     return defaults.copyWith(
-      sortField: storage.getCustomerSortField() ?? defaults.sortField,
+      sortField:
+          storage.getCustomerSortField(CustomerSortField.values) ??
+          defaults.sortField,
       sortDirection:
           storage.getCustomerSortDirection() ?? defaults.sortDirection,
     );
@@ -43,12 +47,14 @@ class CustomerListCriteria extends _$CustomerListCriteria {
 
   void updateSortField(CustomerSortField field) {
     state = state.copyWith(sortField: field);
-    ref.read(storageServiceProvider).setCustomerSortField(field);
+    unawaited(ref.read(storageServiceProvider).setCustomerSortField(field));
   }
 
   void updateSortDirection(SortDirection direction) {
     state = state.copyWith(sortDirection: direction);
-    ref.read(storageServiceProvider).setCustomerSortDirection(direction);
+    unawaited(
+      ref.read(storageServiceProvider).setCustomerSortDirection(direction),
+    );
   }
 
   void clearSort() {
@@ -56,22 +62,16 @@ class CustomerListCriteria extends _$CustomerListCriteria {
       sortField: CustomerSortField.name,
       sortDirection: SortDirection.asc,
     );
-    ref
-        .read(storageServiceProvider)
-        .setCustomerSortField(CustomerSortField.name);
-    ref
-        .read(storageServiceProvider)
-        .setCustomerSortDirection(SortDirection.asc);
+    final storage = ref.read(storageServiceProvider);
+    unawaited(storage.setCustomerSortField(CustomerSortField.name));
+    unawaited(storage.setCustomerSortDirection(SortDirection.asc));
   }
 
   void clearAll() {
     state = const CustomerSearchCriteria();
-    ref
-        .read(storageServiceProvider)
-        .setCustomerSortField(CustomerSortField.name);
-    ref
-        .read(storageServiceProvider)
-        .setCustomerSortDirection(SortDirection.asc);
+    final storage = ref.read(storageServiceProvider);
+    unawaited(storage.setCustomerSortField(CustomerSortField.name));
+    unawaited(storage.setCustomerSortDirection(SortDirection.asc));
   }
 }
 
@@ -96,22 +96,17 @@ Future<UnmodifiableListView<Customer>> filteredCustomers(Ref ref) async {
 
   // Sort
   final isAsc = criteria.sortDirection.isAscending;
-  switch (criteria.sortField) {
-    case CustomerSortField.name:
-      result.sort((a, b) {
-        final comp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        return isAsc ? comp : -comp;
-      });
-      break;
-    case CustomerSortField.createdAt:
-      result.sort((a, b) {
-        final dateA = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final dateB = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final comp = dateA.compareTo(dateB);
-        return isAsc ? comp : -comp;
-      });
-      break;
-  }
+  final int Function(Customer, Customer) compare = switch (criteria.sortField) {
+    CustomerSortField.name => (a, b) => a.name.toLowerCase().compareTo(
+      b.name.toLowerCase(),
+    ),
+    CustomerSortField.createdAt => (a, b) {
+      final dateA = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final dateB = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return dateA.compareTo(dateB);
+    },
+  };
+  result.sort((a, b) => isAsc ? compare(a, b) : -compare(a, b));
 
   return UnmodifiableListView(result);
 }

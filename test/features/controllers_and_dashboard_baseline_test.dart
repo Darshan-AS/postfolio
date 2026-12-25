@@ -126,7 +126,9 @@ void main() {
         list = await c.read(filteredCustomersProvider.future);
         expect(list.map((e) => e.id), ['c2', 'c1']);
         expect(
-          c.read(storageServiceProvider).getCustomerSortField(),
+          c
+              .read(storageServiceProvider)
+              .getCustomerSortField(CustomerSortField.values),
           CustomerSortField.createdAt,
         );
 

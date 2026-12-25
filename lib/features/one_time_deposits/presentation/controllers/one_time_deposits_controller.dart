@@ -31,7 +31,8 @@ class OneTimeListCriteria extends _$OneTimeListCriteria {
     final storage = ref.watch(storageServiceProvider);
     const defaults = OTDSearchCriteria();
     return defaults.copyWith(
-      sortField: storage.getOTDSortField() ?? defaults.sortField,
+      sortField:
+          storage.getOTDSortField(OTDSortField.values) ?? defaults.sortField,
       sortDirection: storage.getOTDSortDirection() ?? defaults.sortDirection,
       statusFilters: storage.getOTDStatusFilters() ?? defaults.statusFilters,
       urgencyFilters: storage.getOTDUrgencyFilters() ?? defaults.urgencyFilters,

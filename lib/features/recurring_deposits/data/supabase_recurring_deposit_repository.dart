@@ -9,34 +9,23 @@ import 'package:postfolio/core/utils/date_only_converter.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
 import 'package:postfolio/core/utils/result.dart';
-import 'package:postfolio/core/utils/supabase_error_mapper.dart';
 import 'package:postfolio/core/utils/supabase_paginated_query.dart';
+import 'package:postfolio/core/utils/supabase_repository_support.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
-class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
-  final SupabaseClient _supabaseClient;
-  final String? _effectiveAgentId;
+class SupabaseRecurringDepositRepository
+    with SupabaseRepositorySupport
+    implements RecurringDepositRepository {
+  @override
+  final SupabaseClient supabaseClient;
+  @override
+  final String? effectiveAgentId;
   final _localMutations = StreamController<void>.broadcast();
 
   SupabaseRecurringDepositRepository(
-    this._supabaseClient, {
-    String? effectiveAgentId,
-  }) : _effectiveAgentId = effectiveAgentId;
-
-  String get _agentId {
-    final override = _effectiveAgentId;
-    if (override != null && override.isNotEmpty) return override;
-    final user = _supabaseClient.auth.currentUser;
-    if (user == null) throw StateError('Agent not authenticated');
-    return user.id;
-  }
-
-  bool get _isActingAsOther {
-    final override = _effectiveAgentId;
-    if (override == null || override.isEmpty) return false;
-    final currentUserId = _supabaseClient.auth.currentUser?.id;
-    return currentUserId == null || override != currentUserId;
-  }
+    this.supabaseClient, {
+    this.effectiveAgentId,
+  });
 
   void dispose() {
     if (!_localMutations.isClosed) {
@@ -53,13 +42,13 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
 
   @override
   Stream<Result<List<RecurringDeposit>, String>> watchRecurringDeposits() {
-    final agentId = _agentId;
+    final currentAgentId = agentId;
     return SupabasePaginatedQuery.watchPaginatedCollection<RecurringDeposit>(
-      client: _supabaseClient,
+      client: supabaseClient,
       channelPrefix: 'rd-list',
       table: SupabaseTables.accountIdentities,
       filterColumn: 'agent_id',
-      filterValue: agentId,
+      filterValue: currentAgentId,
       localMutations: _localMutations.stream,
       shouldRefetch: (payload) {
         final type =
@@ -68,10 +57,10 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
         return type == null || type == 'RD';
       },
       fetchAll: () => SupabasePaginatedQuery.fetchAllPages<RecurringDeposit>(
-        fetchPage: (from, to) => _supabaseClient
+        fetchPage: (from, to) => supabaseClient
             .from(SupabaseTables.recurringDepositDetailsView)
             .select(_listColumns)
-            .eq('agent_id', agentId)
+            .eq('agent_id', currentAgentId)
             .order('id', ascending: true)
             .range(from, to),
         fromJson: RecurringDeposit.fromJson,
@@ -83,29 +72,25 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
   Stream<Result<RecurringDeposit, String>> watchRecurringDepositById(
     String id,
   ) {
-    return _supabaseClient
+    return supabaseClient
         .from(SupabaseTables.accountIdentities)
         .stream(primaryKey: ['id'])
         .eq('id', id)
-        .asyncMap((_) async {
-          try {
-            final data = await _supabaseClient
-                .from(SupabaseTables.recurringDepositDetailsView)
-                .select()
-                .eq('id', id)
-                .maybeSingle();
-            if (data == null) {
-              return Failure<RecurringDeposit, String>(
-                t.errors.recurringDepositNotFound,
-              );
-            }
-            if (data['agent_id'] != _agentId) {
-              return Failure<RecurringDeposit, String>(t.errors.unauthorized);
-            }
-            return Success(RecurringDeposit.fromJson(data));
-          } catch (e) {
-            return Failure(SupabaseErrorMapper.describe(e));
+        .asyncMapToResult((_) async {
+          final data = await supabaseClient
+              .from(SupabaseTables.recurringDepositDetailsView)
+              .select()
+              .eq('id', id)
+              .maybeSingle();
+          if (data == null) {
+            return Failure<RecurringDeposit, String>(
+              t.errors.recurringDepositNotFound,
+            );
           }
+          if (data['agent_id'] != agentId) {
+            return Failure<RecurringDeposit, String>(t.errors.unauthorized);
+          }
+          return Success(RecurringDeposit.fromJson(data));
         });
   }
 
@@ -124,9 +109,9 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
     DateTime? closedAt,
     ClosureReason? closureReason,
     String? closureNotes,
-  }) async {
-    try {
-      await _supabaseClient.rpc<dynamic>(
+  }) {
+    return guardSupabaseCall(() async {
+      await supabaseClient.rpc<dynamic>(
         SupabaseRpcs.setDepositStatus,
         params: {
           'p_id': id,
@@ -135,38 +120,32 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           'p_closed_at': closedAt?.toDateOnlyString(),
           'p_closure_reason': closureReason?.toJson(),
           'p_closure_notes': closureNotes,
-          if (_isActingAsOther) 'p_agent_id': _agentId,
+          if (isActingAsOther) 'p_agent_id': agentId,
         },
       );
       if (!_localMutations.isClosed) _localMutations.add(null);
-      return const Success(null);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 
   @override
-  Future<Result<void, String>> deleteRecurringDeposit(String id) async {
-    try {
-      await _supabaseClient
+  Future<Result<void, String>> deleteRecurringDeposit(String id) {
+    return guardSupabaseCall(() async {
+      await supabaseClient
           .from(SupabaseTables.accountIdentities)
           .delete()
           .eq('id', id)
-          .eq('agent_id', _agentId);
+          .eq('agent_id', agentId);
       if (!_localMutations.isClosed) _localMutations.add(null);
-      return const Success(null);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 
   @override
   Future<Result<void, String>> saveDepositExtension(
     String accountId,
     DepositExtension extension,
-  ) async {
-    try {
-      await _supabaseClient.rpc<dynamic>(
+  ) {
+    return guardSupabaseCall(() async {
+      await supabaseClient.rpc<dynamic>(
         SupabaseRpcs.saveDepositExtension,
         params: {
           'p_id': extension.id.isEmpty ? null : extension.id,
@@ -178,42 +157,34 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           'p_interest_rate': extension.interestRate,
           'p_rd_mode': extension.rdMode?.toJson(),
           'p_notes': extension.notes,
-          if (_isActingAsOther) 'p_agent_id': _agentId,
+          if (isActingAsOther) 'p_agent_id': agentId,
         },
       );
       if (!_localMutations.isClosed) _localMutations.add(null);
-      return const Success(null);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 
   @override
   Future<Result<void, String>> deleteDepositExtension(
     String accountId,
     String extensionId,
-  ) async {
-    try {
-      await _supabaseClient.rpc<dynamic>(
+  ) {
+    return guardSupabaseCall(() async {
+      await supabaseClient.rpc<dynamic>(
         SupabaseRpcs.deleteDepositExtension,
         params: {
           'p_id': extensionId,
-          if (_isActingAsOther) 'p_agent_id': _agentId,
+          if (isActingAsOther) 'p_agent_id': agentId,
         },
       );
       if (!_localMutations.isClosed) _localMutations.add(null);
-      return const Success(null);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 
-  Future<Result<void, String>> _saveRecurringDeposit(
-    RecurringDeposit deposit,
-  ) async {
-    try {
+  Future<Result<void, String>> _saveRecurringDeposit(RecurringDeposit deposit) {
+    return guardSupabaseCall(() async {
       final json = deposit.toJson();
-      await _supabaseClient.rpc<dynamic>(
+      await supabaseClient.rpc<dynamic>(
         SupabaseRpcs.saveRecurringDeposit,
         params: {
           'p_id': deposit.id,
@@ -235,13 +206,10 @@ class SupabaseRecurringDepositRepository implements RecurringDepositRepository {
           'p_closure_reason': deposit.closureReason?.toJson(),
           'p_closure_notes': deposit.closureNotes,
           'p_notes': deposit.notes,
-          if (_isActingAsOther) 'p_agent_id': _agentId,
+          if (isActingAsOther) 'p_agent_id': agentId,
         },
       );
       if (!_localMutations.isClosed) _localMutations.add(null);
-      return const Success(null);
-    } catch (e) {
-      return Failure(SupabaseErrorMapper.describe(e));
-    }
+    });
   }
 }

@@ -2,7 +2,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
-import 'package:postfolio/core/enums/agency_type.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';

@@ -1,5 +1,6 @@
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
+import 'package:postfolio/core/models/closure_valuation.dart';
 import 'package:postfolio/core/models/deposit_extension.dart';
 import 'package:postfolio/core/models/nominee.dart';
 import 'package:postfolio/core/enums/closure_reason.dart';
@@ -46,6 +47,13 @@ abstract interface class BaseDeposit {
   });
 
   InvestmentProjection projectWithExtension(DepositExtension draft);
+
+  ClosureValuation? estimateClosure({
+    required DateTime closedAt,
+    required ClosureReason reason,
+    int? depositedInstallments,
+    PostalRateService postalRateService = const PostalRateService(),
+  });
 
   /// Maximum length for the optional one-line Account Note on RD and OTD.
   static const int maxNoteLength = 80;

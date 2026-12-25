@@ -3,7 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
-import 'package:postfolio/core/enums/agency_type.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';

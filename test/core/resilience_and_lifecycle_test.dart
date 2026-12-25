@@ -225,7 +225,7 @@ void main() {
         expect(storage.getHapticsEnabled(), isFalse);
         expect(storage.getMaskSensitiveIds(), isTrue);
         expect(storage.getStartTab(), AppStartTab.monthlyHub);
-        expect(storage.getCustomerSortField(), isNull);
+        expect(storage.getCustomerSortField(CustomerSortField.values), isNull);
         expect(storage.getCustomerSortDirection(), isNull);
       },
     );

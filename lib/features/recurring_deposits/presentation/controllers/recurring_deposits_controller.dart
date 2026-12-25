@@ -37,7 +37,8 @@ class RecurringListCriteria extends _$RecurringListCriteria {
     final storage = ref.watch(storageServiceProvider);
     const defaults = RDSearchCriteria();
     return defaults.copyWith(
-      sortField: storage.getRDSortField() ?? defaults.sortField,
+      sortField:
+          storage.getRDSortField(RDSortField.values) ?? defaults.sortField,
       sortDirection: storage.getRDSortDirection() ?? defaults.sortDirection,
       statusFilters: storage.getRDStatusFilters() ?? defaults.statusFilters,
       urgencyFilters: storage.getRDUrgencyFilters() ?? defaults.urgencyFilters,

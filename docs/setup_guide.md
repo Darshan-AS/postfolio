@@ -22,6 +22,11 @@ If you are starting work on a new machine, follow these steps to get fully opera
     ```bash
     flutter pub get
     ```
+3.  **Generate Project AI Skills & MCP Configs (`rulesync`)**:
+    ```bash
+    GITHUB_TOKEN="$(gh auth token)" rulesync install --frozen && rulesync generate
+    ```
+    Generates the gitignored Antigravity (`.agents/`) and Claude Code (`.claude/`, `.mcp.json`) skills, rules, and MCP configs from `rulesync.jsonc`, `rulesync.lock`, and `.rulesync/`.
 
 ### C. Environment & Flavor Configuration (`Env`, `--dart-define-from-file` & `envied`)
 `Env` takes its values from `--dart-define-from-file=config/<backend>.json` when one is passed, and otherwise from `.env`, compiled into the app by `envied`.

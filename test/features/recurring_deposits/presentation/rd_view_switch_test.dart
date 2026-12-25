@@ -6,6 +6,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
@@ -76,7 +77,11 @@ void main() {
               child: child!,
             ),
           ),
-          home: const RecurringDepositsScreen(initialView: 'accounts'),
+          home: const ShellLayoutScope(
+            hasRail: false,
+            trailingAction: AgentAvatarButton(),
+            child: RecurringDepositsScreen(initialView: 'accounts'),
+          ),
         ),
       ),
     );

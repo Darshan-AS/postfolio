@@ -119,10 +119,8 @@ class CustomersScreen extends HookConsumerWidget {
                           .clearAll(),
                       onRetry: () =>
                           ref.invalidate(customersControllerProvider),
-                      onRefresh: () async {
-                        ref.invalidate(customersControllerProvider);
-                        await ref.read(customersControllerProvider.future);
-                      },
+                      onRefresh: () =>
+                          ref.refresh(customersControllerProvider.future),
                       itemBuilder: (context, customer, position) =>
                           CustomerCard(customer: customer, position: position),
                       skeletonBuilder: (position) =>

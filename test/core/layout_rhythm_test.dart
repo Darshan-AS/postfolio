@@ -10,6 +10,7 @@ import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
@@ -83,7 +84,11 @@ void main() {
               child: child!,
             ),
           ),
-          home: screen,
+          home: ShellLayoutScope(
+            hasRail: false,
+            trailingAction: const AgentAvatarButton(),
+            child: screen,
+          ),
         ),
       ),
     );

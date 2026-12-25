@@ -75,14 +75,11 @@ class DashboardScreen extends HookConsumerWidget {
     Future<void> refreshAll() async {
       ref.invalidate(isAdminProvider);
       ref.invalidate(profileControllerProvider);
-      ref.invalidate(customersControllerProvider);
-      ref.invalidate(oneTimeDepositsControllerProvider);
-      ref.invalidate(recurringDepositsControllerProvider);
       ref.invalidate(rdLedgerSummariesProvider);
       await Future.wait([
-        ref.read(customersControllerProvider.future),
-        ref.read(oneTimeDepositsControllerProvider.future),
-        ref.read(recurringDepositsControllerProvider.future),
+        ref.refresh(customersControllerProvider.future),
+        ref.refresh(oneTimeDepositsControllerProvider.future),
+        ref.refresh(recurringDepositsControllerProvider.future),
       ]);
     }
 

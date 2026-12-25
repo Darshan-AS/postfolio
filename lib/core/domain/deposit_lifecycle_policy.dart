@@ -1,6 +1,7 @@
 import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/enums/rd_extension_mode.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
+import 'package:postfolio/core/models/closure_valuation.dart';
 import 'package:postfolio/core/services/postal_rate_service.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -10,6 +11,7 @@ import 'package:postfolio/i18n/strings.g.dart';
 enum PrematureClosureAdvisory {
   rdBeforeThreeYears,
   tdBeforeSixMonths,
+  tdFiveYearBeforeFourYears,
   misBeforeOneYear,
   kvpBeforeThirtyMonths,
   nscNotPermittedVoluntarily;
@@ -19,6 +21,8 @@ enum PrematureClosureAdvisory {
       t.lifecycle.advisories.rdBeforeThreeYears,
     PrematureClosureAdvisory.tdBeforeSixMonths =>
       t.lifecycle.advisories.tdBeforeSixMonths,
+    PrematureClosureAdvisory.tdFiveYearBeforeFourYears =>
+      t.lifecycle.valuation.rules.tdFiveYearBeforeFourYears,
     PrematureClosureAdvisory.misBeforeOneYear =>
       t.lifecycle.advisories.misBeforeOneYear,
     PrematureClosureAdvisory.kvpBeforeThirtyMonths =>
@@ -54,6 +58,30 @@ abstract final class DepositLifecyclePolicy {
     asOf: asOf,
     paidInstallments: paidInstallments,
   );
+
+  /// Maps a [ClosureValuation] into a [PrematureClosureAdvisory] when the
+  /// valuation is inside a statutory lock-in window, keeping lock-in rules
+  /// owned in a single place ([ClosureValuationCalculator]).
+  static PrematureClosureAdvisory? prematureAdvisoryFromValuation(
+    ClosureValuation? valuation,
+  ) {
+    if (valuation is! LockedInClosureValuation) return null;
+    return switch (valuation.ruleKind) {
+      ClosureRuleKind.rdBeforeThreeYears =>
+        PrematureClosureAdvisory.rdBeforeThreeYears,
+      ClosureRuleKind.tdBeforeSixMonths =>
+        PrematureClosureAdvisory.tdBeforeSixMonths,
+      ClosureRuleKind.tdFiveYearBeforeFourYears =>
+        PrematureClosureAdvisory.tdFiveYearBeforeFourYears,
+      ClosureRuleKind.misBeforeOneYear =>
+        PrematureClosureAdvisory.misBeforeOneYear,
+      ClosureRuleKind.kvpBeforeThirtyMonths =>
+        PrematureClosureAdvisory.kvpBeforeThirtyMonths,
+      ClosureRuleKind.nscLockedUntilMaturity =>
+        PrematureClosureAdvisory.nscNotPermittedVoluntarily,
+      _ => null,
+    };
+  }
 
   /// Returns a statutory lock-in advisory when closing [deposit] on [asOf] before
   /// voluntary premature closure is normally permitted, or `null` otherwise.

@@ -687,7 +687,7 @@ BEGIN
   WHERE n.nspname = 'public' AND has_function_privilege('authenticated', p.oid, 'execute');
   ASSERT v_authenticated =
     'apply_rd_ledger_change, delete_customer, delete_deposit_extension, is_admin, list_agents_for_admin, '
-    'log_admin_acting_as_event, log_client_error, owns_account, '
+    'log_admin_acting_as_event, log_client_error, '
     'save_customer_with_sb_account, save_deposit_extension, save_one_time_deposit, save_recurring_deposit, set_deposit_status',
     format('CASE 19b FAILED: unexpected functions executable by authenticated: %s', v_authenticated);
 END $$;

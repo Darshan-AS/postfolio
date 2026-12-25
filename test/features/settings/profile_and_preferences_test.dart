@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:postfolio/core/enums/agency_type.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/maturity_urgency.dart';
@@ -178,13 +178,13 @@ void main() {
 
         await storage.clearListCriteria();
 
-        expect(storage.getCustomerSortField(), isNull);
+        expect(storage.getCustomerSortField(CustomerSortField.values), isNull);
         expect(storage.getCustomerSortDirection(), isNull);
-        expect(storage.getOTDSortField(), isNull);
+        expect(storage.getOTDSortField(OTDSortField.values), isNull);
         expect(storage.getOTDStatusFilters(), isNull);
         expect(storage.getOTDUrgencyFilters(), isNull);
         expect(storage.getOTDSchemeFilters(), isNull);
-        expect(storage.getRDSortField(), isNull);
+        expect(storage.getRDSortField(RDSortField.values), isNull);
         expect(storage.getRDStatusFilters(), isNull);
         expect(storage.getRDUrgencyFilters(), isNull);
         expect(storage.getStartTab(), AppStartTab.monthlyHub);

@@ -1,5 +1,5 @@
 -- ==========================================================================================
--- Migration: 20261221000000_agent_cash_custody.sql
+-- Migration: 20261225000000_agent_cash_custody.sql
 --
 -- Decouples *how a customer paid* (`rd_transactions.payment_mode`) from *where the agent's
 -- undeposited RD money physically sits* (`cash` bag vs `bank` vs `cheque`):

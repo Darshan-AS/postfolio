@@ -480,6 +480,10 @@ class PostalRateService {
     };
   }
 
+  /// Post Office Savings Account (POSA) annual interest rate (%) applied on
+  /// eligible premature closures (RD after 3Y, TD 6m–1Y, post-Nov 2023 5Y TD after 4Y).
+  double posaRateAt(DateTime date) => 4.0;
+
   /// Resolves the official KVP doubling duration in months for [interestRate].
   ///
   /// 1. If [startDate] is provided and its circular period's KVP rate matches

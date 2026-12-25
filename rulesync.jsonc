@@ -1,0 +1,33 @@
+{
+  "$schema": "https://github.com/dyoshikawa/rulesync/releases/latest/download/config-schema.json",
+  "targets": ["antigravity-ide", "claudecode"],
+  "features": ["rules", "skills", "mcp"],
+  "delete": false,
+  "sources": [
+    {
+      "source": "flutter/agent-plugins",
+      "skills": [
+        "dart-add-unit-test",
+        "dart-collect-coverage",
+        "dart-fix-runtime-errors",
+        "dart-resolve-package-conflicts",
+        "dart-run-static-analysis",
+        "dart-use-path-package",
+        "dart-use-pattern-matching",
+        "dart-write-documentation",
+        "flutter-add-integration-test",
+        "flutter-add-widget-preview",
+        "flutter-add-widget-test",
+        "flutter-build-responsive-layout",
+        "flutter-fix-layout-issues"
+      ]
+    },
+    {
+      "source": "supabase/agent-skills",
+      "skills": [
+        "supabase",
+        "supabase-postgres-best-practices"
+      ]
+    }
+  ]
+}

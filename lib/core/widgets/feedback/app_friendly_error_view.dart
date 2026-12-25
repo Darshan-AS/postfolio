@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/utils/app_haptics.dart';
 
 /// Friendly replacement for Flutter's red/grey error box, installed via
 /// [ErrorWidget.builder].
@@ -39,7 +40,7 @@ class _AppFriendlyErrorViewState extends State<AppFriendlyErrorView> {
   }
 
   Future<void> _copy() async {
-    unawaited(HapticFeedback.mediumImpact());
+    AppHaptics.light(context);
     await Clipboard.setData(
       ClipboardData(
         text:

@@ -88,3 +88,15 @@ prod_users.json
 full_backup*.sql
 postfolio_backup*.sql
 
+# Rulesync fetch cache & generated AI harness outputs (reproducible via `rulesync install --frozen && rulesync generate`)
+.rulesync/skills/.curated/
+.agents/mcp_config.json
+.agents/rules/flutter-hot-reload.md
+.agents/skills/*
+!.agents/skills/release-manager/
+.claude/
+.mcp.json
+
+# Flutter Widget Previewer cache
+.widget_preview/
+
