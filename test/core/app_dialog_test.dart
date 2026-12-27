@@ -25,9 +25,8 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Scaffold(
@@ -43,8 +42,7 @@ void main() {
                     await AppDialogs.confirmDelete(
                       context,
                       title: 'Delete customer?',
-                      content:
-                          'Their deposits are deleted with them. This cannot be undone.',
+                      content: 'Their deposits are deleted with them. This cannot be undone.',
                     ),
                   ),
                   child: const Text('ask'),

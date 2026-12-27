@@ -394,9 +394,8 @@ class _AccountBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppTypography.emphasizedOf(
-          context,
-        ).labelSmall?.copyWith(color: foregroundColor),
+        style: AppTypography.emphasizedOf(context).labelSmall
+            ?.copyWith(color: foregroundColor),
       ),
     );
   }

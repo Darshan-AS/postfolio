@@ -100,39 +100,36 @@ void main() {
       expect((beforeStart! as LockedInClosureValuation).principalDeposited, 0);
     });
 
-    test(
-      'extended RD premature closure earns RD rate on completed years + POSA on extra months',
-      () {
-        final extRd = rd.copyWith(
-          extensions: [
-            DepositExtension(
-              id: 'rd-ext-1',
-              extensionNo: 1,
-              extendedFromDate: DateTime(2027, 1, 10),
-              addedYears: 5,
-              addedMonths: 0,
-              interestRate: 6.7,
-              rdMode: RDExtensionMode.withDeposits,
-            ),
-          ],
-        );
+    test('extended RD premature closure earns RD rate on completed years + POSA on extra months', () {
+      final extRd = rd.copyWith(
+        extensions: [
+          DepositExtension(
+            id: 'rd-ext-1',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2027, 1, 10),
+            addedYears: 5,
+            addedMonths: 0,
+            interestRate: 6.7,
+            rdMode: RDExtensionMode.withDeposits,
+          ),
+        ],
+      );
 
-        // 7 years 6 months elapsed (90 months), 90 installments deposited.
-        final val =
-            extRd.estimateClosure(
-                  closedAt: DateTime(2029, 7, 10),
-                  reason: ClosureReason.premature,
-                  depositedInstallments: 90,
-                )!
-                as PrematureClosureValuation;
-        expect(val.ruleKind, ClosureRuleKind.rdExtendedPremature);
-        expect(val.principalDeposited, 90000);
-        // Should be strictly higher than applying 4% POSA across all 90 months (~₹1,03,650).
-        expect(val.estimatedPayout, greaterThan(114000));
-        expect(val.estimatedPayout, lessThan(extRd.maturityAmount));
-        expect(val.holdToMaturityGain, greaterThan(0));
-      },
-    );
+      // 7 years 6 months elapsed (90 months), 90 installments deposited.
+      final val =
+          extRd.estimateClosure(
+                closedAt: DateTime(2029, 7, 10),
+                reason: ClosureReason.premature,
+                depositedInstallments: 90,
+              )!
+              as PrematureClosureValuation;
+      expect(val.ruleKind, ClosureRuleKind.rdExtendedPremature);
+      expect(val.principalDeposited, 90000);
+      // Should be strictly higher than applying 4% POSA across all 90 months (~₹1,03,650).
+      expect(val.estimatedPayout, greaterThan(114000));
+      expect(val.estimatedPayout, lessThan(extRd.maturityAmount));
+      expect(val.holdToMaturityGain, greaterThan(0));
+    });
   });
 
   group('ClosureValuationCalculator — OTD', () {
@@ -287,126 +284,117 @@ void main() {
       expect(kvpPre.estimatedPayout, lessThan(kvp.maturityAmount));
     });
 
-    test(
-      'TD mid-year premature closure preserves full remaining annual payouts in holdToMaturityGain',
-      () {
-        final td1y = OneTimeDeposit(
-          id: 'td-1y',
-          principalAmount: 100000,
-          termYears: 1,
-          termMonths: 0,
-          interestRate: 6.9,
-          customerId: 'c-1',
-          schemeType: OneTimeSchemeType.timeDeposit,
-          startDate: DateTime(2025, 1, 1),
-        );
+    test('TD mid-year premature closure preserves full remaining annual payouts in holdToMaturityGain', () {
+      final td1y = OneTimeDeposit(
+        id: 'td-1y',
+        principalAmount: 100000,
+        termYears: 1,
+        termMonths: 0,
+        interestRate: 6.9,
+        customerId: 'c-1',
+        schemeType: OneTimeSchemeType.timeDeposit,
+        startDate: DateTime(2025, 1, 1),
+      );
 
-        final pre =
-            td1y.estimateClosure(
-                  closedAt: DateTime(2025, 12, 1), // 11 months (< 1Y)
-                  reason: ClosureReason.premature,
-                )!
-                as PrematureClosureValuation;
-        expect(pre.ruleKind, ClosureRuleKind.tdPosaRateBeforeOneYear);
-        expect(pre.priorPayoutsRecovered, 0);
-        // Exact India Post CBS reference values:
-        // 11m @ 4% POSA = ₹1,03,666.67; 1Y @ 6.9% quarterly = ₹1,07,080.56.
-        expect(pre.estimatedPayout, closeTo(103666.67, 1.0));
-        expect(pre.fullMaturityPayout, closeTo(107080.56, 1.0));
-        expect(pre.holdToMaturityGain, closeTo(3413.89, 1.0));
-      },
-    );
+      final pre =
+          td1y.estimateClosure(
+                closedAt: DateTime(2025, 12, 1), // 11 months (< 1Y)
+                reason: ClosureReason.premature,
+              )!
+              as PrematureClosureValuation;
+      expect(pre.ruleKind, ClosureRuleKind.tdPosaRateBeforeOneYear);
+      expect(pre.priorPayoutsRecovered, 0);
+      // Exact India Post CBS reference values:
+      // 11m @ 4% POSA = ₹1,03,666.67; 1Y @ 6.9% quarterly = ₹1,07,080.56.
+      expect(pre.estimatedPayout, closeTo(103666.67, 1.0));
+      expect(pre.fullMaturityPayout, closeTo(107080.56, 1.0));
+      expect(pre.holdToMaturityGain, closeTo(3413.89, 1.0));
+    });
 
-    test(
-      '5Y TD Nov 9 2023 boundary: 2023-11-08 uses 6m lock-in while 2023-11-09 uses 4Y lock-in',
-      () {
-        final preAmendment = OneTimeDeposit(
-          id: 'td-5y-pre',
-          principalAmount: 100000,
-          termYears: 5,
-          termMonths: 0,
-          interestRate: 7.5,
-          customerId: 'c-1',
-          schemeType: OneTimeSchemeType.timeDeposit,
-          startDate: DateTime(2023, 11, 8),
-        );
-        final postAmendment = preAmendment.copyWith(
-          id: 'td-5y-post',
-          startDate: DateTime(2023, 11, 9),
-        );
+    test('5Y TD Nov 9 2023 boundary: 2023-11-08 uses 6m lock-in while 2023-11-09 uses 4Y lock-in', () {
+      final preAmendment = OneTimeDeposit(
+        id: 'td-5y-pre',
+        principalAmount: 100000,
+        termYears: 5,
+        termMonths: 0,
+        interestRate: 7.5,
+        customerId: 'c-1',
+        schemeType: OneTimeSchemeType.timeDeposit,
+        startDate: DateTime(2023, 11, 8),
+      );
+      final postAmendment = preAmendment.copyWith(
+        id: 'td-5y-post',
+        startDate: DateTime(2023, 11, 9),
+      );
 
-        final checkDate = DateTime(2025, 11, 10); // ~2Y elapsed
-        expect(
-          preAmendment.estimateClosure(
-            closedAt: checkDate,
-            reason: ClosureReason.premature,
+      final checkDate = DateTime(2025, 11, 10); // ~2Y elapsed
+      expect(
+        preAmendment.estimateClosure(
+          closedAt: checkDate,
+          reason: ClosureReason.premature,
+        ),
+        isA<PrematureClosureValuation>(),
+      );
+      expect(preAmendment.prematureAdvisoryAt(checkDate), isNull);
+
+      expect(
+        postAmendment.estimateClosure(
+          closedAt: checkDate,
+          reason: ClosureReason.premature,
+        ),
+        isA<LockedInClosureValuation>(),
+      );
+      expect(
+        postAmendment.prematureAdvisoryAt(checkDate),
+        PrematureClosureAdvisory.tdFiveYearBeforeFourYears,
+      );
+    });
+
+    test('extended TD premature closure does not claw back completed base-term payouts', () {
+      final extTd = OneTimeDeposit(
+        id: 'td-ext',
+        principalAmount: 100000,
+        termYears: 1,
+        termMonths: 0,
+        interestRate: 6.9,
+        customerId: 'c-1',
+        schemeType: OneTimeSchemeType.timeDeposit,
+        startDate: DateTime(2024, 1, 1),
+        extensions: [
+          DepositExtension(
+            id: 'ext-1',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2025, 1, 1),
+            addedYears: 1,
+            addedMonths: 0,
+            interestRate: 7.0,
           ),
-          isA<PrematureClosureValuation>(),
-        );
-        expect(preAmendment.prematureAdvisoryAt(checkDate), isNull);
+        ],
+      );
 
-        expect(
-          postAmendment.estimateClosure(
-            closedAt: checkDate,
-            reason: ClosureReason.premature,
-          ),
-          isA<LockedInClosureValuation>(),
-        );
-        expect(
-          postAmendment.prematureAdvisoryAt(checkDate),
-          PrematureClosureAdvisory.tdFiveYearBeforeFourYears,
-        );
-      },
-    );
+      // 8 months into the 1Y extension (20 months from original startDate)
+      final pre =
+          extTd.estimateClosure(
+                closedAt: DateTime(2025, 9, 1),
+                reason: ClosureReason.premature,
+              )!
+              as PrematureClosureValuation;
+      expect(pre.ruleKind, ClosureRuleKind.tdPosaRateBeforeOneYear);
+      expect(pre.priorPayoutsRecovered, 0);
+      expect(pre.estimatedPayout, greaterThan(100000));
+      expect(pre.holdToMaturityGain, greaterThan(0));
 
-    test(
-      'extended TD premature closure does not claw back completed base-term payouts',
-      () {
-        final extTd = OneTimeDeposit(
-          id: 'td-ext',
-          principalAmount: 100000,
-          termYears: 1,
-          termMonths: 0,
-          interestRate: 6.9,
-          customerId: 'c-1',
-          schemeType: OneTimeSchemeType.timeDeposit,
-          startDate: DateTime(2024, 1, 1),
-          extensions: [
-            DepositExtension(
-              id: 'ext-1',
-              extensionNo: 1,
-              extendedFromDate: DateTime(2025, 1, 1),
-              addedYears: 1,
-              addedMonths: 0,
-              interestRate: 7.0,
-            ),
-          ],
-        );
-
-        // 8 months into the 1Y extension (20 months from original startDate)
-        final pre =
-            extTd.estimateClosure(
-                  closedAt: DateTime(2025, 9, 1),
-                  reason: ClosureReason.premature,
-                )!
-                as PrematureClosureValuation;
-        expect(pre.ruleKind, ClosureRuleKind.tdPosaRateBeforeOneYear);
-        expect(pre.priorPayoutsRecovered, 0);
-        expect(pre.estimatedPayout, greaterThan(100000));
-        expect(pre.holdToMaturityGain, greaterThan(0));
-
-        // Closing during base term (8 months from start) includes subsequent extension
-        // interest in fullMaturityPayout so it aligns with fullProjection.maturityDate.
-        final basePre =
-            extTd.estimateClosure(
-                  closedAt: DateTime(2024, 9, 1),
-                  reason: ClosureReason.premature,
-                )!
-                as PrematureClosureValuation;
-        // 1Y base (~₹7,081) + 1Y ext (~₹7,186) + ₹1,00,000 principal ≈ ₹1,14,266.
-        expect(basePre.fullMaturityPayout, closeTo(114266.46, 2.0));
-      },
-    );
+      // Closing during base term (8 months from start) includes subsequent extension
+      // interest in fullMaturityPayout so it aligns with fullProjection.maturityDate.
+      final basePre =
+          extTd.estimateClosure(
+                closedAt: DateTime(2024, 9, 1),
+                reason: ClosureReason.premature,
+              )!
+              as PrematureClosureValuation;
+      // 1Y base (~₹7,081) + 1Y ext (~₹7,186) + ₹1,00,000 principal ≈ ₹1,14,266.
+      expect(basePre.fullMaturityPayout, closeTo(114266.46, 2.0));
+    });
   });
 
   test('ClosureValuationCalculator tdFiveYearAmendmentDate is 2023-11-09', () {

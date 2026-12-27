@@ -185,9 +185,8 @@ void main() {
           of: find.text(ops.kpis.inHand),
           matching: find.byType(AppGroupTile),
         );
-        final inHandPalette = AppFinancialColors.of(
-          tester.element(inHandTile),
-        ).inHand;
+        final inHandPalette = AppFinancialColors.of(tester.element(inHandTile))
+            .inHand;
         expect(
           tester.widget<AppGroupTile>(inHandTile).color,
           inHandPalette.container,
@@ -367,78 +366,75 @@ void main() {
       },
     );
 
-    testWidgets(
-      'rows show #serial in avatar with hero tag, Inst N in subtitle, live money & base /mo in top-right, '
-      'and Collect / tonal Deposit / Settled actions',
-      (tester) async {
-        await pumpHub(tester, height: 3600);
+    testWidgets('rows show #serial in avatar with hero tag, Inst N in subtitle, live money & base /mo in top-right, '
+        'and Collect / tonal Deposit / Settled actions', (tester) async {
+      await pumpHub(tester, height: 3600);
 
-        final cards = tester
-            .widgetList<RDMonthlyOperationCard>(
-              find.byType(RDMonthlyOperationCard),
-            )
-            .toList();
-        expect(cards, isNotEmpty);
+      final cards = tester
+          .widgetList<RDMonthlyOperationCard>(
+            find.byType(RDMonthlyOperationCard),
+          )
+          .toList();
+      expect(cards, isNotEmpty);
 
-        // Fixed Serial # default order keeps #1 (Alfred Pennyworth) first with Hub hero tag.
-        expect(cards.first.item.deposit.customerName, oneAccount);
-        expect(
-          cards.first.heroTag,
-          EntityHero.tagFrom(EntityHero.rdHub, cards.first.item.deposit.id),
-        );
-        expect(
-          find.descendant(
-            of: find.byType(EntityAvatar),
-            matching: find.text(cards.first.item.deposit.avatarLabel),
+      // Fixed Serial # default order keeps #1 (Alfred Pennyworth) first with Hub hero tag.
+      expect(cards.first.item.deposit.customerName, oneAccount);
+      expect(
+        cards.first.heroTag,
+        EntityHero.tagFrom(EntityHero.rdHub, cards.first.item.deposit.id),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(EntityAvatar),
+          matching: find.text(cards.first.item.deposit.avatarLabel),
+        ),
+        findsWidgets,
+      );
+
+      // Unified AppButton Collect + Deposit + 2-step Paid | PO track + clean Settled edge.
+      expect(find.text(ops.card.collectShort), findsWidgets);
+      expect(find.text(ops.card.deposit), findsWidgets);
+      expect(find.text(ops.card.stepPaid), findsWidgets);
+      expect(find.text(ops.card.stepPo), findsWidgets);
+
+      final settledCard = cards.firstWhere((c) => c.item.isSettled);
+      expect(
+        find.descendant(
+          of: find.byWidget(settledCard),
+          matching: find.byType(AppButton),
+        ),
+        findsNothing,
+      );
+
+      // Top-right money column shows totalOutstanding and base /mo when they differ.
+      final overdueWithDiff = cards.firstWhere(
+        (c) =>
+            c.item.isCustomerPending &&
+            c.item.totalOutstanding > c.item.deposit.installmentAmount,
+      );
+      final cardFinder = find.byWidget(overdueWithDiff);
+      expect(
+        find.descendant(
+          of: cardFinder,
+          matching: find.text(
+            overdueWithDiff.item.totalOutstanding.toRupeeFormat(),
           ),
-          findsWidgets,
-        );
-
-        // Unified AppButton Collect + Deposit + 2-step Paid | PO track + clean Settled edge.
-        expect(find.text(ops.card.collectShort), findsWidgets);
-        expect(find.text(ops.card.deposit), findsWidgets);
-        expect(find.text(ops.card.stepPaid), findsWidgets);
-        expect(find.text(ops.card.stepPo), findsWidgets);
-
-        final settledCard = cards.firstWhere((c) => c.item.isSettled);
-        expect(
-          find.descendant(
-            of: find.byWidget(settledCard),
-            matching: find.byType(AppButton),
-          ),
-          findsNothing,
-        );
-
-        // Top-right money column shows totalOutstanding and base /mo when they differ.
-        final overdueWithDiff = cards.firstWhere(
-          (c) =>
-              c.item.isCustomerPending &&
-              c.item.totalOutstanding > c.item.deposit.installmentAmount,
-        );
-        final cardFinder = find.byWidget(overdueWithDiff);
-        expect(
-          find.descendant(
-            of: cardFinder,
-            matching: find.text(
-              overdueWithDiff.item.totalOutstanding.toRupeeFormat(),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: cardFinder,
+          matching: find.text(
+            ops.card.basePerMonth(
+              amount: overdueWithDiff.item.deposit.installmentAmount
+                  .toRupeeFormat(),
             ),
           ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: cardFinder,
-            matching: find.text(
-              ops.card.basePerMonth(
-                amount: overdueWithDiff.item.deposit.installmentAmount
-                    .toRupeeFormat(),
-              ),
-            ),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('Deposit action is tonal, Collect action is filled', (
       tester,
@@ -779,9 +775,8 @@ void main() {
             child: MaterialApp(
               theme: AppTheme.lightTheme,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: const TextScaler.linear(2.0)),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2.0)),
                 child: child!,
               ),
               home: Builder(
@@ -850,119 +845,116 @@ void main() {
     );
   });
 
-  group(
-    'Monthly Hub states at 360dp wide: no overflow, labelled 44dp icon buttons',
-    () {
-      const tallWindow = 3600.0;
+  group('Monthly Hub states at 360dp wide: no overflow, labelled 44dp icon buttons', () {
+    const tallWindow = 3600.0;
 
-      final states =
-          <
-            ({
-              String name,
-              DateTime? today,
-              Future<void> Function(
-                WidgetTester tester,
-                ProviderContainer container,
-              )
-              arrange,
-              Finder expects,
-              bool hasRows,
-            })
-          >[
-            (
-              name: 'default serial order with mixed states',
-              today: null,
-              arrange: (tester, container) async {},
-              expects: find.byType(RDMonthlyOperationCard),
-              hasRows: true,
-            ),
-            (
-              name: 'another month, Paid to PO filter selected',
-              today: null,
-              arrange: (tester, container) async {
-                container.read(rDHubMonthProvider.notifier).previousMonth();
-                container
-                    .read(rDHubFiltersProvider.notifier)
-                    .setStatus(RDMonthlyFilter.paidToPo);
-              },
-              expects: find.text(ops.kpis.paidToPo),
-              hasRows: true,
-            ),
-            (
-              name: 'In hand filter swaps toolbar to Cash / UPI / Bank / Chq',
-              today: null,
-              arrange: (tester, container) async {
-                container
-                    .read(rDHubFiltersProvider.notifier)
-                    .setStatus(RDMonthlyFilter.inHand);
-              },
-              expects: find.byType(AppButtonGroup<RDPaymentMode?>),
-              hasRows: true,
-            ),
-            (
-              name: 'overdue accounts sorted by Overdue first',
-              today: DateTime(2026, 12, 20),
-              arrange: (tester, container) async {
-                final filters = container.read(rDHubFiltersProvider.notifier);
-                filters.setSort(RDHubSortField.overdueFirst, SortDirection.asc);
-                filters.setStatus(RDMonthlyFilter.overdue);
-              },
-              expects: find.byType(RDOperationActionButton),
-              hasRows: true,
-            ),
-            (
-              name: 'no account matches the search',
-              today: null,
-              arrange: (tester, container) async {
-                container
-                    .read(rDHubFiltersProvider.notifier)
-                    .setSearchQuery('no such account');
-              },
-              expects: find.text(ops.noFilterResults),
-              hasRows: false,
-            ),
-          ];
+    final states =
+        <
+          ({
+            String name,
+            DateTime? today,
+            Future<void> Function(
+              WidgetTester tester,
+              ProviderContainer container,
+            )
+            arrange,
+            Finder expects,
+            bool hasRows,
+          })
+        >[
+          (
+            name: 'default serial order with mixed states',
+            today: null,
+            arrange: (tester, container) async {},
+            expects: find.byType(RDMonthlyOperationCard),
+            hasRows: true,
+          ),
+          (
+            name: 'another month, Paid to PO filter selected',
+            today: null,
+            arrange: (tester, container) async {
+              container.read(rDHubMonthProvider.notifier).previousMonth();
+              container
+                  .read(rDHubFiltersProvider.notifier)
+                  .setStatus(RDMonthlyFilter.paidToPo);
+            },
+            expects: find.text(ops.kpis.paidToPo),
+            hasRows: true,
+          ),
+          (
+            name: 'In hand filter swaps toolbar to Cash / UPI / Bank / Chq',
+            today: null,
+            arrange: (tester, container) async {
+              container
+                  .read(rDHubFiltersProvider.notifier)
+                  .setStatus(RDMonthlyFilter.inHand);
+            },
+            expects: find.byType(AppButtonGroup<RDPaymentMode?>),
+            hasRows: true,
+          ),
+          (
+            name: 'overdue accounts sorted by Overdue first',
+            today: DateTime(2026, 12, 20),
+            arrange: (tester, container) async {
+              final filters = container.read(rDHubFiltersProvider.notifier);
+              filters.setSort(RDHubSortField.overdueFirst, SortDirection.asc);
+              filters.setStatus(RDMonthlyFilter.overdue);
+            },
+            expects: find.byType(RDOperationActionButton),
+            hasRows: true,
+          ),
+          (
+            name: 'no account matches the search',
+            today: null,
+            arrange: (tester, container) async {
+              container
+                  .read(rDHubFiltersProvider.notifier)
+                  .setSearchQuery('no such account');
+            },
+            expects: find.text(ops.noFilterResults),
+            hasRows: false,
+          ),
+        ];
 
-      for (final textScale in const [1.0, 1.3, 2.0]) {
-        for (final state in states) {
-          testWidgets('${state.name} @ ${textScale}x text', (tester) async {
-            final container = await pumpHub(
-              tester,
-              height: tallWindow,
-              textScale: textScale,
-              today: state.today,
-            );
-            await state.arrange(tester, container);
-            await settle(tester);
+    for (final textScale in const [1.0, 1.3, 2.0]) {
+      for (final state in states) {
+        testWidgets('${state.name} @ ${textScale}x text', (tester) async {
+          final container = await pumpHub(
+            tester,
+            height: tallWindow,
+            textScale: textScale,
+            today: state.today,
+          );
+          await state.arrange(tester, container);
+          await settle(tester);
 
-            expect(tester.takeException(), isNull);
-            expect(state.expects, findsWidgets);
+          expect(tester.takeException(), isNull);
+          expect(state.expects, findsWidgets);
+          expect(
+            find.byType(RDMonthlyOperationCard),
+            state.hasRows ? findsWidgets : findsNothing,
+          );
+
+          for (final element in find.byType(IconButton).evaluate()) {
+            final widget = element.widget as IconButton;
+            final renderBox = element.renderObject as RenderBox?;
+            if (renderBox == null || !renderBox.hasSize) continue;
             expect(
-              find.byType(RDMonthlyOperationCard),
-              state.hasRows ? findsWidgets : findsNothing,
+              widget.tooltip?.trim().isNotEmpty ?? false,
+              isTrue,
+              reason: '${state.name}: an IconButton has no tooltip: $widget',
             );
-
-            for (final element in find.byType(IconButton).evaluate()) {
-              final widget = element.widget as IconButton;
-              final renderBox = element.renderObject as RenderBox?;
-              if (renderBox == null || !renderBox.hasSize) continue;
-              expect(
-                widget.tooltip?.trim().isNotEmpty ?? false,
-                isTrue,
-                reason: '${state.name}: an IconButton has no tooltip: $widget',
-              );
-              expect(
-                renderBox.size.shortestSide,
-                greaterThanOrEqualTo(AppDimensions.minTapTarget),
-                reason:
-                    '${state.name}: IconButton (${widget.tooltip}) is ${renderBox.size}',
-              );
-            }
-          });
-        }
+            expect(
+              renderBox.size.shortestSide,
+              greaterThanOrEqualTo(AppDimensions.minTapTarget),
+              reason:
+                  '${state.name}: IconButton (${widget.tooltip}) is ${renderBox.size}',
+            );
+          }
+        });
       }
-    },
-  );
+    }
+  });
 
   testWidgets(
     'RDMonthlyOperationCard exposes Deposit menu action when prior months are in hand and renders from-pocket caption on prior receivable',

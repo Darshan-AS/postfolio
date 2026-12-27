@@ -82,19 +82,18 @@ void main() {
       return;
     }
     rds = ok(
-      await SupabaseRecurringDepositRepository(
-        client,
-      ).watchRecurringDeposits().first,
+      await SupabaseRecurringDepositRepository(client)
+          .watchRecurringDeposits()
+          .first,
     );
     otds = ok(
-      await SupabaseOneTimeDepositRepository(
-        client,
-      ).watchOneTimeDeposits().first,
+      await SupabaseOneTimeDepositRepository(client)
+          .watchOneTimeDeposits()
+          .first,
     );
     facts = ok(
-      await SupabaseRDLedgerRepository(
-        client,
-      ).fetchRawFactsForRds([for (final rd in rds) rd.id]),
+      await SupabaseRDLedgerRepository(client)
+          .fetchRawFactsForRds([for (final rd in rds) rd.id]),
     );
 
     if (seedTodayOverride.isNotEmpty) {
@@ -106,9 +105,9 @@ void main() {
           .eq('id', auth.user!.id)
           .single();
       // The seed's "today" is the calendar day in India at the moment of the reset.
-      final india = DateTime.parse(
-        profile['created_at'] as String,
-      ).toUtc().add(const Duration(hours: 5, minutes: 30));
+      final india = DateTime.parse(profile['created_at'] as String)
+          .toUtc()
+          .add(const Duration(hours: 5, minutes: 30));
       today = DateTime(india.year, india.month, india.day);
     }
   });
@@ -566,9 +565,9 @@ void main() {
         return;
       }
       final detail = ok(
-        await SupabaseCustomerRepository(
-          client,
-        ).watchCustomerById(customer('Bruce Wayne').id).first,
+        await SupabaseCustomerRepository(client)
+            .watchCustomerById(customer('Bruce Wayne').id)
+            .first,
       );
       final nominees = detail.savingsAccount!.nominees;
       expect(nominees, hasLength(3));

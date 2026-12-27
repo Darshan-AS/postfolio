@@ -13,10 +13,9 @@ class SupabaseAuthRepository implements AuthRepository {
   final GoogleSignIn _googleSignIn;
 
   SupabaseAuthRepository({
-    required SupabaseClient supabaseClient,
-    required GoogleSignIn googleSignIn,
-  }) : _supabaseClient = supabaseClient,
-       _googleSignIn = googleSignIn;
+    required this._supabaseClient,
+    required this._googleSignIn,
+  });
 
   static AuthUser _mapUser(User user) => AuthUser(
     id: user.id,
@@ -61,7 +60,7 @@ class SupabaseAuthRepository implements AuthRepository {
         // The browser will redirect away. If we reach here on desktop/web,
         // we can just wait for the auth stream to emit the user, so we don't
         // prematurely return anything that might stop a loading indicator.
-        await Future.delayed(const Duration(hours: 1));
+        await Future.pause(const Duration(hours: 1));
         return Failure(t.errors.googleSignInRedirecting);
       }
 

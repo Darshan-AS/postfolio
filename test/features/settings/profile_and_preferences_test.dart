@@ -80,38 +80,35 @@ void main() {
       expect(AgentProfile.validatePan('abcde1234f'), isNull);
     });
 
-    test(
-      'licenseDaysRemainingAt and licenseStatusAt classify valid, expiringSoon, expired, and null',
-      () {
-        final today = DateTime(2026, 11, 28);
-        expect(AgentProfile.licenseDaysRemainingAt(null, today), isNull);
-        expect(
-          AgentProfile.licenseDaysRemainingAt(DateTime(2026, 11, 27), today),
-          -1,
-        );
-        expect(
-          AgentProfile.licenseDaysRemainingAt(DateTime(2026, 12, 28), today),
-          30,
-        );
-        expect(AgentProfile.licenseStatusAt(null, today), isNull);
-        expect(
-          AgentProfile.licenseStatusAt(DateTime(2026, 11, 27), today),
-          LicenseValidityStatus.expired,
-        );
-        expect(
-          AgentProfile.licenseStatusAt(DateTime(2026, 11, 28), today),
-          LicenseValidityStatus.expiringSoon,
-        );
-        expect(
-          AgentProfile.licenseStatusAt(DateTime(2027, 1, 27), today),
-          LicenseValidityStatus.expiringSoon,
-        );
-        expect(
-          AgentProfile.licenseStatusAt(DateTime(2027, 2, 15), today),
-          LicenseValidityStatus.valid,
-        );
-      },
-    );
+    test('licenseDaysRemainingAt and licenseStatusAt classify valid, expiringSoon, expired, and null', () {
+      final today = DateTime(2026, 11, 28);
+      expect(AgentProfile.licenseDaysRemainingAt(null, today), isNull);
+      expect(
+        AgentProfile.licenseDaysRemainingAt(DateTime(2026, 11, 27), today),
+        -1,
+      );
+      expect(
+        AgentProfile.licenseDaysRemainingAt(DateTime(2026, 12, 28), today),
+        30,
+      );
+      expect(AgentProfile.licenseStatusAt(null, today), isNull);
+      expect(
+        AgentProfile.licenseStatusAt(DateTime(2026, 11, 27), today),
+        LicenseValidityStatus.expired,
+      );
+      expect(
+        AgentProfile.licenseStatusAt(DateTime(2026, 11, 28), today),
+        LicenseValidityStatus.expiringSoon,
+      );
+      expect(
+        AgentProfile.licenseStatusAt(DateTime(2027, 1, 27), today),
+        LicenseValidityStatus.expiringSoon,
+      );
+      expect(
+        AgentProfile.licenseStatusAt(DateTime(2027, 2, 15), today),
+        LicenseValidityStatus.valid,
+      );
+    });
 
     test('agencySummaryLabel and section flags evaluate cleanly', () {
       const empty = AgentProfile(id: '1');
@@ -140,57 +137,54 @@ void main() {
   });
 
   group('StorageService preferences & clearListCriteria', () {
-    test(
-      'persists app preferences, falls back on unknown startTab, and clears list criteria',
-      () async {
-        SharedPreferences.setMockInitialValues({'default_start_tab': 'legacy'});
-        final prefs = await SharedPreferences.getInstance();
-        final storage = StorageService(prefs);
+    test('persists app preferences, falls back on unknown startTab, and clears list criteria', () async {
+      SharedPreferences.setMockInitialValues({'default_start_tab': 'legacy'});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
 
-        expect(storage.getUseDynamicColor(), isTrue);
-        expect(storage.getStartTab(), AppStartTab.dashboard);
-        expect(storage.getHapticsEnabled(), isTrue);
-        expect(storage.getMaskSensitiveIds(), isFalse);
+      expect(storage.getUseDynamicColor(), isTrue);
+      expect(storage.getStartTab(), AppStartTab.dashboard);
+      expect(storage.getHapticsEnabled(), isTrue);
+      expect(storage.getMaskSensitiveIds(), isFalse);
 
-        await storage.setUseDynamicColor(false);
-        await storage.setStartTab(AppStartTab.monthlyHub);
-        await storage.setHapticsEnabled(false);
-        await storage.setMaskSensitiveIds(true);
+      await storage.setUseDynamicColor(false);
+      await storage.setStartTab(AppStartTab.monthlyHub);
+      await storage.setHapticsEnabled(false);
+      await storage.setMaskSensitiveIds(true);
 
-        expect(storage.getUseDynamicColor(), isFalse);
-        expect(storage.getStartTab(), AppStartTab.monthlyHub);
-        expect(storage.getHapticsEnabled(), isFalse);
-        expect(storage.getMaskSensitiveIds(), isTrue);
+      expect(storage.getUseDynamicColor(), isFalse);
+      expect(storage.getStartTab(), AppStartTab.monthlyHub);
+      expect(storage.getHapticsEnabled(), isFalse);
+      expect(storage.getMaskSensitiveIds(), isTrue);
 
-        await storage.setCustomerSortField(CustomerSortField.createdAt);
-        await storage.setCustomerSortDirection(SortDirection.desc);
-        await storage.setOTDSortField(OTDSortField.amount);
-        await storage.setOTDSortDirection(SortDirection.desc);
-        await storage.setOTDStatusFilters([OneTimeDepositStatus.closed]);
-        await storage.setOTDUrgencyFilters([MaturityUrgency.matured]);
-        await storage.setOTDSchemeFilters([
-          OneTimeSchemeType.monthlyIncomeScheme,
-        ]);
-        await storage.setRDSortField(RDSortField.amount);
-        await storage.setRDSortDirection(SortDirection.desc);
-        await storage.setRDStatusFilters([RecurringDepositStatus.closed]);
-        await storage.setRDUrgencyFilters([MaturityUrgency.maturingSoon]);
+      await storage.setCustomerSortField(CustomerSortField.createdAt);
+      await storage.setCustomerSortDirection(SortDirection.desc);
+      await storage.setOTDSortField(OTDSortField.amount);
+      await storage.setOTDSortDirection(SortDirection.desc);
+      await storage.setOTDStatusFilters([OneTimeDepositStatus.closed]);
+      await storage.setOTDUrgencyFilters([MaturityUrgency.matured]);
+      await storage.setOTDSchemeFilters([
+        OneTimeSchemeType.monthlyIncomeScheme,
+      ]);
+      await storage.setRDSortField(RDSortField.amount);
+      await storage.setRDSortDirection(SortDirection.desc);
+      await storage.setRDStatusFilters([RecurringDepositStatus.closed]);
+      await storage.setRDUrgencyFilters([MaturityUrgency.maturingSoon]);
 
-        await storage.clearListCriteria();
+      await storage.clearListCriteria();
 
-        expect(storage.getCustomerSortField(CustomerSortField.values), isNull);
-        expect(storage.getCustomerSortDirection(), isNull);
-        expect(storage.getOTDSortField(OTDSortField.values), isNull);
-        expect(storage.getOTDStatusFilters(), isNull);
-        expect(storage.getOTDUrgencyFilters(), isNull);
-        expect(storage.getOTDSchemeFilters(), isNull);
-        expect(storage.getRDSortField(RDSortField.values), isNull);
-        expect(storage.getRDStatusFilters(), isNull);
-        expect(storage.getRDUrgencyFilters(), isNull);
-        expect(storage.getStartTab(), AppStartTab.monthlyHub);
-        expect(storage.getMaskSensitiveIds(), isTrue);
-      },
-    );
+      expect(storage.getCustomerSortField(CustomerSortField.values), isNull);
+      expect(storage.getCustomerSortDirection(), isNull);
+      expect(storage.getOTDSortField(OTDSortField.values), isNull);
+      expect(storage.getOTDStatusFilters(), isNull);
+      expect(storage.getOTDUrgencyFilters(), isNull);
+      expect(storage.getOTDSchemeFilters(), isNull);
+      expect(storage.getRDSortField(RDSortField.values), isNull);
+      expect(storage.getRDStatusFilters(), isNull);
+      expect(storage.getRDUrgencyFilters(), isNull);
+      expect(storage.getStartTab(), AppStartTab.monthlyHub);
+      expect(storage.getMaskSensitiveIds(), isTrue);
+    });
   });
 
   group('AppPreferencesNotifier', () {
@@ -231,126 +225,120 @@ void main() {
   });
 
   group('ProfileController', () {
-    test(
-      'fetches profile, saves normalized fields across personal/licensing/KYC, and falls back when row missing',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.dev',
-            displayName: 'Agent One',
-          ),
-        );
-        final profileRepo = FakeProfileRepository();
-        addTearDown(authRepo.dispose);
+    test('fetches profile, saves normalized fields across personal/licensing/KYC, and falls back when row missing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = FakeAuthRepository(
+        initialUser: const AuthUser(
+          id: 'agent-1',
+          email: 'agent@postfolio.dev',
+          displayName: 'Agent One',
+        ),
+      );
+      final profileRepo = FakeProfileRepository();
+      addTearDown(authRepo.dispose);
 
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            authRepositoryProvider.overrideWithValue(authRepo),
-            profileRepositoryProvider.overrideWithValue(profileRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authRepositoryProvider.overrideWithValue(authRepo),
+          profileRepositoryProvider.overrideWithValue(profileRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final loaded = await container.read(profileControllerProvider.future);
-        expect(loaded, isNotNull);
-        expect(loaded!.id, 'agent-1');
-        expect(loaded.name, 'Agent One');
-        expect(loaded.email, 'agent@postfolio.dev');
+      final loaded = await container.read(profileControllerProvider.future);
+      expect(loaded, isNotNull);
+      expect(loaded!.id, 'agent-1');
+      expect(loaded.name, 'Agent One');
+      expect(loaded.email, 'agent@postfolio.dev');
 
-        final saveResult = await container
-            .read(profileControllerProvider.notifier)
-            .saveProfile(
-              loaded.copyWith(
-                name: '  Ramesh Kumar  ',
-                phone: '  9876543210 ',
-                address: ' 12 MG Road ',
-                dateOfBirth: DateTime(1985, 6, 15, 10, 30),
-                agencyCode: '  ',
-                postOfficeBranch: ' Jayanagar HPO ',
-                agencyTypes: const [AgencyType.sas, AgencyType.mpkby],
-                mpkbyLicenseNo: ' MPKBY-1 ',
-                mpkbyValidUntil: DateTime(2028, 3, 31, 8),
-                sasLicenseNo: ' SAS-2 ',
-                sasValidUntil: DateTime(2027, 12, 31, 8),
-                panNumber: ' abcde1234f ',
-                aadhaarNumber: '1234 5678 9012',
-                commissionSbAccount: ' 0100020030 ',
-                notes: ' Counter 2 ',
-              ),
-            );
-        expect(saveResult, isA<Success<void, String>>());
+      final saveResult = await container
+          .read(profileControllerProvider.notifier)
+          .saveProfile(
+            loaded.copyWith(
+              name: '  Ramesh Kumar  ',
+              phone: '  9876543210 ',
+              address: ' 12 MG Road ',
+              dateOfBirth: DateTime(1985, 6, 15, 10, 30),
+              agencyCode: '  ',
+              postOfficeBranch: ' Jayanagar HPO ',
+              agencyTypes: const [AgencyType.sas, AgencyType.mpkby],
+              mpkbyLicenseNo: ' MPKBY-1 ',
+              mpkbyValidUntil: DateTime(2028, 3, 31, 8),
+              sasLicenseNo: ' SAS-2 ',
+              sasValidUntil: DateTime(2027, 12, 31, 8),
+              panNumber: ' abcde1234f ',
+              aadhaarNumber: '1234 5678 9012',
+              commissionSbAccount: ' 0100020030 ',
+              notes: ' Counter 2 ',
+            ),
+          );
+      expect(saveResult, isA<Success<void, String>>());
 
-        final refreshed = container.read(profileControllerProvider).value!;
-        expect(refreshed.name, 'Ramesh Kumar');
-        expect(refreshed.phone, '9876543210');
-        expect(refreshed.address, '12 MG Road');
-        expect(refreshed.dateOfBirth, DateTime(1985, 6, 15));
-        expect(refreshed.agencyCode, isNull);
-        expect(refreshed.postOfficeBranch, 'Jayanagar HPO');
-        expect(refreshed.agencyTypes, const [AgencyType.mpkby, AgencyType.sas]);
-        expect(refreshed.mpkbyLicenseNo, 'MPKBY-1');
-        expect(refreshed.mpkbyValidUntil, DateTime(2028, 3, 31));
-        expect(refreshed.sasLicenseNo, 'SAS-2');
-        expect(refreshed.sasValidUntil, DateTime(2027, 12, 31));
-        expect(refreshed.panNumber, 'ABCDE1234F');
-        expect(refreshed.aadhaarNumber, '123456789012');
-        expect(refreshed.commissionSbAccount, '0100020030');
-        expect(refreshed.notes, 'Counter 2');
-      },
-    );
+      final refreshed = container.read(profileControllerProvider).value!;
+      expect(refreshed.name, 'Ramesh Kumar');
+      expect(refreshed.phone, '9876543210');
+      expect(refreshed.address, '12 MG Road');
+      expect(refreshed.dateOfBirth, DateTime(1985, 6, 15));
+      expect(refreshed.agencyCode, isNull);
+      expect(refreshed.postOfficeBranch, 'Jayanagar HPO');
+      expect(refreshed.agencyTypes, const [AgencyType.mpkby, AgencyType.sas]);
+      expect(refreshed.mpkbyLicenseNo, 'MPKBY-1');
+      expect(refreshed.mpkbyValidUntil, DateTime(2028, 3, 31));
+      expect(refreshed.sasLicenseNo, 'SAS-2');
+      expect(refreshed.sasValidUntil, DateTime(2027, 12, 31));
+      expect(refreshed.panNumber, 'ABCDE1234F');
+      expect(refreshed.aadhaarNumber, '123456789012');
+      expect(refreshed.commissionSbAccount, '0100020030');
+      expect(refreshed.notes, 'Counter 2');
+    });
 
-    test(
-      'always reflects signed-in admin profile even while Acting-As another agent',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'admin-1',
-            email: 'admin@postfolio.dev',
-            displayName: 'Admin Self',
-          ),
-        );
-        final profileRepo = FakeProfileRepository(
-          initialProfile: const AgentProfile(
-            id: 'admin-1',
-            name: 'Admin Self',
-            email: 'admin@postfolio.dev',
-            agencyCode: 'ADM-01',
-          ),
-        );
-        addTearDown(authRepo.dispose);
+    test('always reflects signed-in admin profile even while Acting-As another agent', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = FakeAuthRepository(
+        initialUser: const AuthUser(
+          id: 'admin-1',
+          email: 'admin@postfolio.dev',
+          displayName: 'Admin Self',
+        ),
+      );
+      final profileRepo = FakeProfileRepository(
+        initialProfile: const AgentProfile(
+          id: 'admin-1',
+          name: 'Admin Self',
+          email: 'admin@postfolio.dev',
+          agencyCode: 'ADM-01',
+        ),
+      );
+      addTearDown(authRepo.dispose);
 
-        final adminRepo = FakeAdminRepository(isAdmin: true);
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            authRepositoryProvider.overrideWithValue(authRepo),
-            adminRepositoryProvider.overrideWithValue(adminRepo),
-            profileRepositoryProvider.overrideWithValue(profileRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+      final adminRepo = FakeAdminRepository(isAdmin: true);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authRepositoryProvider.overrideWithValue(authRepo),
+          adminRepositoryProvider.overrideWithValue(adminRepo),
+          profileRepositoryProvider.overrideWithValue(profileRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        await container
-            .read(actingAsControllerProvider.notifier)
-            .startActingAs(
-              const AgentProfile(
-                id: 'other-agent',
-                name: 'Other Agent',
-                email: 'other@postfolio.dev',
-              ),
-            );
+      await container
+          .read(actingAsControllerProvider.notifier)
+          .startActingAs(
+            const AgentProfile(
+              id: 'other-agent',
+              name: 'Other Agent',
+              email: 'other@postfolio.dev',
+            ),
+          );
 
-        final profile = await container.read(profileControllerProvider.future);
-        expect(profile!.id, 'admin-1');
-        expect(profile.name, 'Admin Self');
-      },
-    );
+      final profile = await container.read(profileControllerProvider.future);
+      expect(profile!.id, 'admin-1');
+      expect(profile.name, 'Admin Self');
+    });
 
     test('Demo Mode profile resets when demoSessionEpoch increments', () async {
       SharedPreferences.setMockInitialValues({'demo_mode_enabled': true});
@@ -378,39 +366,33 @@ void main() {
       expect(reset!.name, 'Jim Gordon');
     });
 
-    test(
-      'toUpdatePayload uses model serialization and FakeProfileRepository.demo offsets dates from today',
-      () async {
-        final payload = AgentProfile(
-          id: 'agent-1',
-          name: '  Ramesh Kumar ',
-          email: 'agent@postfolio.dev',
-          agencyTypes: const [AgencyType.sas, AgencyType.mpkby],
-          mpkbyValidUntil: DateTime(2028, 3, 31, 9, 45),
-        ).normalized().toUpdatePayload();
+    test('toUpdatePayload uses model serialization and FakeProfileRepository.demo offsets dates from today', () async {
+      final payload = AgentProfile(
+        id: 'agent-1',
+        name: '  Ramesh Kumar ',
+        email: 'agent@postfolio.dev',
+        agencyTypes: const [AgencyType.sas, AgencyType.mpkby],
+        mpkbyValidUntil: DateTime(2028, 3, 31, 9, 45),
+      ).normalized().toUpdatePayload();
 
-        expect(payload.containsKey('id'), isFalse);
-        expect(payload.containsKey('email'), isFalse);
-        expect(payload['name'], 'Ramesh Kumar');
-        expect(payload['agency_types'], ['mpkby', 'sas']);
-        expect(payload['mpkby_valid_until'], '2028-03-31');
+      expect(payload.containsKey('id'), isFalse);
+      expect(payload.containsKey('email'), isFalse);
+      expect(payload['name'], 'Ramesh Kumar');
+      expect(payload['agency_types'], ['mpkby', 'sas']);
+      expect(payload['mpkby_valid_until'], '2028-03-31');
 
-        final futureToday = DateTime(2030, 1, 1);
-        final demoRepo = FakeProfileRepository.demo(today: futureToday);
-        final demoRes = await demoRepo.fetchProfile('demo_user');
-        final demoProfile = (demoRes as Success<AgentProfile?, String>).value!;
-        expect(
-          AgentProfile.licenseStatusAt(
-            demoProfile.mpkbyValidUntil,
-            futureToday,
-          ),
-          LicenseValidityStatus.valid,
-        );
-        expect(
-          AgentProfile.licenseStatusAt(demoProfile.sasValidUntil, futureToday),
-          LicenseValidityStatus.expiringSoon,
-        );
-      },
-    );
+      final futureToday = DateTime(2030, 1, 1);
+      final demoRepo = FakeProfileRepository.demo(today: futureToday);
+      final demoRes = await demoRepo.fetchProfile('demo_user');
+      final demoProfile = (demoRes as Success<AgentProfile?, String>).value!;
+      expect(
+        AgentProfile.licenseStatusAt(demoProfile.mpkbyValidUntil, futureToday),
+        LicenseValidityStatus.valid,
+      );
+      expect(
+        AgentProfile.licenseStatusAt(demoProfile.sasValidUntil, futureToday),
+        LicenseValidityStatus.expiringSoon,
+      );
+    });
   });
 }

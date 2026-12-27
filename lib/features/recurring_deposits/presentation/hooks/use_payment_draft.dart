@@ -257,7 +257,7 @@ PaymentDraftState usePaymentDraft(
         deltas.add((before: before, after: after));
       }
     }
-    return List.unmodifiable(deltas);
+    return List.unmodifiableOf(deltas);
   }, [baseline, preview]);
 
   // --- Absorbable fee ---------------------------------------------------------------------
@@ -292,7 +292,7 @@ PaymentDraftState usePaymentDraft(
       ));
     }
     final seen = <int>{};
-    return List.unmodifiable([
+    return List.unmodifiableOf([
       for (final c in candidates)
         if (c.amount > 0 && seen.add(Money.toPaise(c.amount))) c,
     ]);

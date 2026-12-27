@@ -96,9 +96,8 @@ Future<List<RDInstallment>> rdInstallments(Ref ref, String rdId) async =>
 /// Financial terms are frozen once the ledger has activity.
 @riverpod
 Future<bool> rdIsFinancialTermsLocked(Ref ref, String rdId) async =>
-    (await ref.watch(
-      rdLedgerFactsProvider(rdId).future,
-    )).isFinancialTermsLocked;
+    (await ref.watch(rdLedgerFactsProvider(rdId).future))
+        .isFinancialTermsLocked;
 
 /// Agent-wide summary cache (one row per RD) powering the Monthly Hub.
 @Riverpod(keepAlive: true)

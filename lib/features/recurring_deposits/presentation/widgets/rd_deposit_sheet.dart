@@ -396,9 +396,9 @@ class _DepositBody extends HookWidget {
                       AppIcon(
                         HugeIcons.strokeRoundedWallet02,
                         size: AppDimensions.iconSm,
-                        color: AppFinancialColors.of(
-                          context,
-                        ).receivable.onContainer,
+                        color: AppFinancialColors.of(context)
+                            .receivable
+                            .onContainer,
                       ),
                       AppSpacings.gapSm,
                       Expanded(
@@ -407,9 +407,9 @@ class _DepositBody extends HookWidget {
                             amount: draft.fromPocket.toRupeeFormat(),
                           ),
                           style: emphasized.bodySmall?.copyWith(
-                            color: AppFinancialColors.of(
-                              context,
-                            ).receivable.onContainer,
+                            color: AppFinancialColors.of(context)
+                                .receivable
+                                .onContainer,
                           ),
                         ),
                       ),

@@ -181,16 +181,16 @@ class CustomerDetailScreen extends ConsumerWidget {
                 AppFabMenuAction(
                   label: t.recurringDeposits.title,
                   icon: HugeIcons.strokeRoundedTransaction,
-                  onPressed: () => RecurringDepositCreateRoute(
-                    customerId: customerId,
-                  ).push(context),
+                  onPressed: () =>
+                      RecurringDepositCreateRoute(customerId: customerId)
+                          .push(context),
                 ),
                 AppFabMenuAction(
                   label: t.oneTimeDeposits.title,
                   icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
-                  onPressed: () => OneTimeDepositCreateRoute(
-                    customerId: customerId,
-                  ).push(context),
+                  onPressed: () =>
+                      OneTimeDepositCreateRoute(customerId: customerId)
+                          .push(context),
                 ),
               ],
             ),

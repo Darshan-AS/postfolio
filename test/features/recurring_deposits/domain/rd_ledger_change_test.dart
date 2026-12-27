@@ -70,23 +70,19 @@ void main() {
       expect(change.applyTo(facts), facts);
     });
 
-    test(
-      'a new payment is appended; an existing one is replaced and keeps its stored timestamp',
-      () {
-        final after = RDLedgerChange(
-          upsertTransactions: [_tx('t3', 250), _tx('t1', 1200)],
-        ).applyTo(facts);
+    test('a new payment is appended; an existing one is replaced and keeps its stored timestamp', () {
+      final after = RDLedgerChange(
+        upsertTransactions: [_tx('t3', 250), _tx('t1', 1200)],
+      ).applyTo(facts);
 
-        expect(after.transactions.map((t) => t.id), ['t1', 't2', 't3']);
-        expect(after.transactions.first.amount, 1200);
-        expect(
-          after.transactions.first.createdAt,
-          stored,
-          reason:
-              'ordering within a day depends on when the payment was first stored',
-        );
-      },
-    );
+      expect(after.transactions.map((t) => t.id), ['t1', 't2', 't3']);
+      expect(after.transactions.first.amount, 1200);
+      expect(
+        after.transactions.first.createdAt,
+        stored,
+        reason: 'ordering within a day depends on when the payment was first stored',
+      );
+    });
 
     test('deletes remove payments, PO events and absorptions by identity', () {
       final after = const RDLedgerChange(

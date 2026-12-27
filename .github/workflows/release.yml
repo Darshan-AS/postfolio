@@ -364,7 +364,7 @@ jobs:
           dart run build_runner build
 
       - name: Build Web Release (Wasm + JS Fallback)
-        run: flutter build web --wasm
+        run: flutter build web --wasm --web-content-hash --no-deprecated-js-interop
 
       - name: Upload Web Bundle Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

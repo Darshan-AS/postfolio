@@ -20,9 +20,8 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
     Map<String, List<RDPoDeposit>>? poDeposits,
     Map<String, List<RDFeeAbsorption>>? absorptions,
     this.failWith,
-    DateTime Function()? clock,
-  }) : _clock = clock,
-       _transactions = {
+    this._clock,
+  }) : _transactions = {
          for (final e in (transactions ?? {}).entries) e.key: [...e.value],
        },
        _poDeposits = {
@@ -79,11 +78,11 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
 
   // --- Test inspection ----------------------------------------------------------------------
   List<RDTransaction> transactionsOf(String rdId) =>
-      List.unmodifiable(_transactions[rdId] ?? const []);
+      List.unmodifiableOf(_transactions[rdId] ?? const []);
   List<RDPoDeposit> poDepositsOf(String rdId) =>
-      List.unmodifiable(_poDeposits[rdId] ?? const []);
+      List.unmodifiableOf(_poDeposits[rdId] ?? const []);
   List<RDFeeAbsorption> absorptionsOf(String rdId) =>
-      List.unmodifiable(_absorptions[rdId] ?? const []);
+      List.unmodifiableOf(_absorptions[rdId] ?? const []);
   RDLedgerSummary? summaryOf(String rdId) => _summaries[rdId];
 
   // --- Reads --------------------------------------------------------------------------------
@@ -114,13 +113,13 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
     return Success({
       for (final id in rdIds)
         id: (
-          transactions: List<RDTransaction>.unmodifiable(
+          transactions: List<RDTransaction>.unmodifiableOf(
             _transactions[id] ?? const [],
           ),
-          poDeposits: List<RDPoDeposit>.unmodifiable(
+          poDeposits: List<RDPoDeposit>.unmodifiableOf(
             _poDeposits[id] ?? const [],
           ),
-          absorptions: List<RDFeeAbsorption>.unmodifiable(
+          absorptions: List<RDFeeAbsorption>.unmodifiableOf(
             _absorptions[id] ?? const [],
           ),
         ),
@@ -166,7 +165,7 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
   }) async {
     if (failWith != null) return Failure(failWith!);
     final latency = writeLatency;
-    if (latency != null) await Future<void>.delayed(latency);
+    if (latency != null) await Future.pause(latency);
     // One transaction: if any part cannot be stored, nothing is.
     if (summaries.isNotEmpty && failSummaryWith != null) {
       return Failure(failSummaryWith!);
@@ -219,17 +218,17 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
 
     for (final rdId in txTouched) {
       _txControllers[rdId]?.add(
-        Success(List.unmodifiable(_transactions[rdId] ?? const [])),
+        Success(List.unmodifiableOf(_transactions[rdId] ?? const [])),
       );
     }
     for (final rdId in poTouched) {
       _poControllers[rdId]?.add(
-        Success(List.unmodifiable(_poDeposits[rdId] ?? const [])),
+        Success(List.unmodifiableOf(_poDeposits[rdId] ?? const [])),
       );
     }
     for (final rdId in absorptionTouched) {
       _absorptionControllers[rdId]?.add(
-        Success(List.unmodifiable(_absorptions[rdId] ?? const [])),
+        Success(List.unmodifiableOf(_absorptions[rdId] ?? const [])),
       );
     }
     if (summaries.isNotEmpty) _storeSummaries(summaries);
@@ -279,7 +278,7 @@ class FakeRDLedgerRepository implements RDLedgerRepository {
     if (readFailure != null) {
       yield Failure(readFailure);
     } else {
-      yield Success(List.unmodifiable(current()));
+      yield Success(List.unmodifiableOf(current()));
     }
     yield* controller.stream;
   }

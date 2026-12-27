@@ -54,7 +54,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
 
   final List<OneTimeDeposit> _deposits;
 
-  List<OneTimeDeposit> get deposits => List.unmodifiable(_deposits);
+  List<OneTimeDeposit> get deposits => List.unmodifiableOf(_deposits);
 
   void _emit() {
     if (!_controller.isClosed) {
@@ -99,7 +99,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
   Future<Result<void, String>> createOneTimeDeposit(
     OneTimeDeposit deposit,
   ) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final newDeposit = deposit.copyWith(
       id: deposit.id.isEmpty ? const Uuid().v7() : deposit.id,
     );
@@ -112,7 +112,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
   Future<Result<void, String>> updateOneTimeDeposit(
     OneTimeDeposit deposit,
   ) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final index = _deposits.indexWhere((d) => d.id == deposit.id);
     if (index != -1) {
       final existing = _deposits[index];
@@ -135,7 +135,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
     ClosureReason? closureReason,
     String? closureNotes,
   }) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final index = _deposits.indexWhere((d) => d.id == id);
     if (index != -1) {
       final isClosing = status == OneTimeDepositStatus.closed;
@@ -153,7 +153,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
 
   @override
   Future<Result<void, String>> deleteOneTimeDeposit(String id) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final initialLength = _deposits.length;
     _deposits.removeWhere((d) => d.id == id);
     if (_deposits.length < initialLength) {
@@ -168,7 +168,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
     String accountId,
     DepositExtension extension,
   ) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final index = _deposits.indexWhere((d) => d.id == accountId);
     if (index == -1) return Failure(t.errors.oneTimeDepositNotFound);
     final existing = _deposits[index];
@@ -191,7 +191,7 @@ class FakeOneTimeDepositRepository implements OneTimeDepositRepository {
     String accountId,
     String extensionId,
   ) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final index = _deposits.indexWhere((d) => d.id == accountId);
     if (index == -1) return Failure(t.errors.oneTimeDepositNotFound);
     final existing = _deposits[index];

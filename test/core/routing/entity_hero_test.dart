@@ -456,38 +456,39 @@ void main() {
     });
   });
 
-  testWidgets('a screen that no row opened: nothing travels and nothing waits', (
-    tester,
-  ) async {
-    final router = await pumpSignedInApp(tester);
+  testWidgets(
+    'a screen that no row opened: nothing travels and nothing waits',
+    (tester) async {
+      final router = await pumpSignedInApp(tester);
 
-    // By its URL, as a link opens it. The row is in view all the same.
-    final context = tester.element(find.byType(CustomersScreen));
-    unawaited(GoRouter.of(context).push('/customers/${rameshRao.id}'));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(router.location(), '/customers/${rameshRao.id}');
+      // By its URL, as a link opens it. The row is in view all the same.
+      final context = tester.element(find.byType(CustomersScreen));
+      unawaited(GoRouter.of(context).push('/customers/${rameshRao.id}'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(router.location(), '/customers/${rameshRao.id}');
 
-    // Each screen keeps its own copies, and the screen is drawn whole from the start.
-    expect(avatar(), findsNWidgets(2));
-    expect(find.text(name), findsNWidgets(2));
-    for (final part in [email(), section()]) {
-      expect(
-        find.descendant(
-          of: find.byType(EntityHeroFollower),
-          matching: find.ancestor(
-            of: part,
-            matching: find.byType(FadeTransition),
+      // Each screen keeps its own copies, and the screen is drawn whole from the start.
+      expect(avatar(), findsNWidgets(2));
+      expect(find.text(name), findsNWidgets(2));
+      for (final part in [email(), section()]) {
+        expect(
+          find.descendant(
+            of: find.byType(EntityHeroFollower),
+            matching: find.ancestor(
+              of: part,
+              matching: find.byType(FadeTransition),
+            ),
           ),
-        ),
-        findsNothing,
-      );
-    }
+          findsNothing,
+        );
+      }
 
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a device set to remove animations gets no travelling parts', (
     tester,
@@ -565,9 +566,8 @@ void main() {
       );
 
       final context = tester.element(find.byType(CustomersScreen));
-      RecurringDepositsRoute(
-        view: RDViewMode.monthlyHub.queryValue,
-      ).go(context);
+      RecurringDepositsRoute(view: RDViewMode.monthlyHub.queryValue)
+          .go(context);
       await tester.pumpAndSettle();
 
       final hubCard = find.byType(RDMonthlyOperationCard);

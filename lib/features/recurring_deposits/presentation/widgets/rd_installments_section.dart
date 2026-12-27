@@ -51,9 +51,8 @@ class RDInstallmentsSection extends HookConsumerWidget {
     // --- providers -------------------------------------------------------------------
     final projectionAsync = ref.watch(rdLedgerProjectionProvider(deposit.id));
     final poDeposits = ref.watch(
-      rdLedgerFactsProvider(
-        deposit.id,
-      ).select((async) => async.value?.poDeposits ?? const <RDPoDeposit>[]),
+      rdLedgerFactsProvider(deposit.id)
+          .select((async) => async.value?.poDeposits ?? const <RDPoDeposit>[]),
     );
     final now = ref.watch(clockProvider)();
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;

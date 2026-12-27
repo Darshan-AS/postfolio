@@ -56,7 +56,7 @@ class FakeRecurringDepositRepository implements RecurringDepositRepository {
   /// Hook for tests that need the "financial terms locked" rule to apply.
   bool Function(String rdId) hasLedgerActivity = (_) => false;
 
-  List<RecurringDeposit> get deposits => List.unmodifiable(_deposits);
+  List<RecurringDeposit> get deposits => List.unmodifiableOf(_deposits);
 
   void _emit() {
     if (!_controller.isClosed) _controller.add(Success([..._deposits]));

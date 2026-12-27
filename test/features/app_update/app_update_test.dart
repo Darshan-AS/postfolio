@@ -322,42 +322,39 @@ void main() {
       expect(service.checkCount, 1);
     });
 
-    test(
-      'starts flexible update, persists cooldown, surfaces readyToInstall, and completes',
-      () async {
-        final service = _FakeAppUpdateService(
-          snapshot: const PlayUpdateSnapshot(
-            updateAvailable: true,
-            immediateAllowed: true,
-            flexibleAllowed: true,
-            priority: 2,
-          ),
-          flexibleOutcome: PlayUpdateOutcome.success,
-        );
-        final container = await createContainer(service: service);
-        final notifier = container.read(appUpdateControllerProvider.notifier);
+    test('starts flexible update, persists cooldown, surfaces readyToInstall, and completes', () async {
+      final service = _FakeAppUpdateService(
+        snapshot: const PlayUpdateSnapshot(
+          updateAvailable: true,
+          immediateAllowed: true,
+          flexibleAllowed: true,
+          priority: 2,
+        ),
+        flexibleOutcome: PlayUpdateOutcome.success,
+      );
+      final container = await createContainer(service: service);
+      final notifier = container.read(appUpdateControllerProvider.notifier);
 
-        await notifier.checkForUpdate();
+      await notifier.checkForUpdate();
 
-        expect(service.flexibleCount, 1);
-        expect(service.immediateCount, 0);
-        expect(
-          container.read(storageServiceProvider).getLastUpdatePromptedAt(),
-          now,
-        );
-        expect(
-          container.read(appUpdateControllerProvider),
-          const AppUpdateState.readyToInstall(nonce: 1),
-        );
+      expect(service.flexibleCount, 1);
+      expect(service.immediateCount, 0);
+      expect(
+        container.read(storageServiceProvider).getLastUpdatePromptedAt(),
+        now,
+      );
+      expect(
+        container.read(appUpdateControllerProvider),
+        const AppUpdateState.readyToInstall(nonce: 1),
+      );
 
-        await notifier.completeUpdate();
-        expect(service.completeCount, 1);
-        expect(
-          container.read(appUpdateControllerProvider),
-          const AppUpdateState.idle(),
-        );
-      },
-    );
+      await notifier.completeUpdate();
+      expect(service.completeCount, 1);
+      expect(
+        container.read(appUpdateControllerProvider),
+        const AppUpdateState.idle(),
+      );
+    });
 
     test(
       'respects cooldown after declined flexible update and stays idle',

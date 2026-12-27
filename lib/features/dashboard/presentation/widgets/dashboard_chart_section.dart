@@ -318,9 +318,9 @@ class DashboardChartSection extends HookConsumerWidget {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final axisTextScale = MediaQuery.textScalerOf(
-      context,
-    ).scale(1).clamp(1.0, _maxAxisTextScale);
+    final axisTextScale = MediaQuery.textScalerOf(context)
+        .scale(1)
+        .clamp(1.0, _maxAxisTextScale);
     final mutedBarColor =
         Color.lerp(colorScheme.primary, colorScheme.raised, 0.55) ??
         colorScheme.primaryContainer;
@@ -372,9 +372,8 @@ class DashboardChartSection extends HookConsumerWidget {
                     );
               return BarTooltipItem(
                 '${dp.label}\n$valueStr',
-                AppTypography.emphasizedOf(
-                  context,
-                ).labelLarge!.copyWith(color: colorScheme.onInverseSurface),
+                AppTypography.emphasizedOf(context).labelLarge!
+                    .copyWith(color: colorScheme.onInverseSurface),
               );
             },
           ),
@@ -400,9 +399,8 @@ class DashboardChartSection extends HookConsumerWidget {
                       dp.label,
                       style:
                           (isCurrent
-                                  ? AppTypography.emphasizedOf(
-                                      context,
-                                    ).labelSmall
+                                  ? AppTypography.emphasizedOf(context)
+                                        .labelSmall
                                   : textTheme.labelSmall)
                               ?.copyWith(
                                 fontSize: AppDimensions.fontXs,

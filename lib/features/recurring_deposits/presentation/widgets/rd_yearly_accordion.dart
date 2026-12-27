@@ -222,9 +222,8 @@ class _YearSection extends StatelessWidget {
       leadingColor: isYearSettled ? settledColor : scheme.onSurfaceVariant,
       headerContent: Text(
         headerText,
-        style: AppTypography.emphasizedOf(context).titleSmall?.copyWith(
-          color: isYearSettled ? settledColor : scheme.onSurface,
-        ),
+        style: AppTypography.emphasizedOf(context).titleSmall
+            ?.copyWith(color: isYearSettled ? settledColor : scheme.onSurface),
       ),
       installments: installments,
       now: now,

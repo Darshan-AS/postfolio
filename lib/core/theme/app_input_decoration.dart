@@ -119,9 +119,8 @@ class AppLabeledField extends StatelessWidget {
                   ),
               ],
             ),
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
         builder(context, null),

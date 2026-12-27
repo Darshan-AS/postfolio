@@ -255,7 +255,7 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
       }
       groups.last.items.add(tx);
     }
-    return List.unmodifiable(groups);
+    return List.unmodifiableOf(groups);
   }
 
   /// Summarizes pre-onboarding baseline months for the collapsible opening balance row,
@@ -292,7 +292,7 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
     final sortedYears = byYear.keys.toList()..sort();
     final buckets = <RDScheduleYearBucket>[];
     for (final yearIndex in sortedYears) {
-      final months = List<RDInstallment>.unmodifiable(byYear[yearIndex]!);
+      final months = List<RDInstallment>.unmodifiableOf(byYear[yearIndex]!);
       var settledCount = 0;
       double? endingPoBalance;
       for (final inst in months) {
@@ -312,7 +312,7 @@ sealed class RDLedgerProjection with _$RDLedgerProjection {
         endingPoBalance: endingPoBalance,
       ));
     }
-    return List.unmodifiable(buckets);
+    return List.unmodifiableOf(buckets);
   }
 }
 

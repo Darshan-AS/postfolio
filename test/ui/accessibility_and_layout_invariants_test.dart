@@ -484,8 +484,7 @@ void main() {
         expect(
           searchBarTops['RecurringDepositsScreen'],
           equals(searchBarTops['OneTimeDepositsScreen']),
-          reason:
-              'SearchBar vertical offset should not jump between OTD and RD tabs',
+          reason: 'SearchBar vertical offset should not jump between OTD and RD tabs',
         );
         expect(
           searchBarTops['CustomersScreen'],
@@ -586,8 +585,7 @@ void main() {
         expect(
           projRect.right - tester.getRect(projMoney.first).right,
           lessThanOrEqualTo(24.0),
-          reason:
-              'InvestmentProjectionCard value floated in center instead of flush-right',
+          reason: 'InvestmentProjectionCard value floated in center instead of flush-right',
         );
       },
     );

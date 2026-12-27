@@ -126,9 +126,8 @@ class ProfileScreen extends ConsumerWidget {
           ? AgentAvatarPhoto(
               initial: initial,
               photoUrl: photoUrl,
-              textStyle: AppTypography.emphasizedOf(
-                context,
-              ).titleLarge?.copyWith(color: scheme.onPrimaryContainer),
+              textStyle: AppTypography.emphasizedOf(context).titleLarge
+                  ?.copyWith(color: scheme.onPrimaryContainer),
             )
           : null,
       title: displayName,

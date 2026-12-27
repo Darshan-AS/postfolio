@@ -1227,9 +1227,8 @@ class _ContinuousStripPainter extends CustomPainter {
         center,
         radius,
         Paint()
-          ..shader = RadialGradient(
-            colors: [glowColor, glowColor.withAlpha(0)],
-          ).createShader(Rect.fromCircle(center: center, radius: radius)),
+          ..shader = RadialGradient(colors: [glowColor, glowColor.withAlpha(0)])
+              .createShader(Rect.fromCircle(center: center, radius: radius)),
       );
     }
 

@@ -1,5 +1,7 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,114 +110,120 @@ void main() {
     );
   }
 
-  group('GoRouter deep links, synchronous session hydration & root navigator', () {
-    testWidgets(
-      'unauthenticated deep link redirects with ?redirect= and restores exact route+query after sign-in',
-      (tester) async {
-        final authRepo = FakeAuthRepository();
-        final container = buildContainer(authRepo: authRepo);
-        final router = container.read(goRouterProvider);
+  group(
+    'GoRouter deep links, synchronous session hydration & root navigator',
+    () {
+      testWidgets(
+        'unauthenticated deep link redirects with ?redirect= and restores exact route+query after sign-in',
+        (tester) async {
+          final authRepo = FakeAuthRepository();
+          final container = buildContainer(authRepo: authRepo);
+          final router = container.read(goRouterProvider);
 
-        await tester.pumpWidget(buildApp(container));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(buildApp(container));
+          await tester.pumpAndSettle();
 
-        expect(router.state.matchedLocation, '/login');
+          expect(router.state.matchedLocation, '/login');
 
-        // Navigate while unauthenticated to a deep link with ?tab=schedule.
-        router.go('/rd/rd-123?tab=schedule');
-        await tester.pumpAndSettle();
+          // Navigate while unauthenticated to a deep link with ?tab=schedule.
+          router.go('/rd/rd-123?tab=schedule');
+          await tester.pumpAndSettle();
 
-        expect(router.state.matchedLocation, '/login');
-        expect(
-          router.state.uri.queryParameters['redirect'],
-          '/rd/rd-123?tab=schedule',
-        );
+          expect(router.state.matchedLocation, '/login');
+          expect(
+            router.state.uri.queryParameters['redirect'],
+            '/rd/rd-123?tab=schedule',
+          );
 
-        // Sign in -> GoRouter restores /rd/rd-123?tab=schedule!
-        authRepo.emit(
-          const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.com',
-            displayName: 'Agent',
-          ),
-        );
-        await tester.pumpAndSettle();
+          // Sign in -> GoRouter restores /rd/rd-123?tab=schedule!
+          authRepo.emit(
+            const AuthUser(
+              id: 'agent-1',
+              email: 'agent@postfolio.com',
+              displayName: 'Agent',
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(router.state.uri.toString(), '/rd/rd-123?tab=schedule');
-      },
-    );
+          expect(router.state.uri.toString(), '/rd/rd-123?tab=schedule');
+        },
+      );
 
-    testWidgets(
-      'synchronous session hydration preserves Web F5 deep link (?view=hub&month=2026-10) without /login flash and blocks external open-redirects',
-      (tester) async {
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.com',
-            displayName: 'Agent',
-          ),
-        );
-        final container = buildContainer(authRepo: authRepo);
-        final router = container.read(goRouterProvider);
+      testWidgets(
+        'synchronous session hydration preserves Web F5 deep link (?view=hub&month=2026-10) without /login flash and blocks external open-redirects',
+        (tester) async {
+          final authRepo = FakeAuthRepository(
+            initialUser: const AuthUser(
+              id: 'agent-1',
+              email: 'agent@postfolio.com',
+              displayName: 'Agent',
+            ),
+          );
+          final container = buildContainer(authRepo: authRepo);
+          final router = container.read(goRouterProvider);
 
-        await tester.pumpWidget(buildApp(container));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(buildApp(container));
+          await tester.pumpAndSettle();
 
-        router.go('/rd?view=hub&month=2026-10');
-        await tester.pumpAndSettle();
+          router.go('/rd?view=hub&month=2026-10');
+          await tester.pumpAndSettle();
 
-        expect(router.state.matchedLocation, '/rd');
-        expect(
-          container.read(rDViewModeControllerProvider),
-          RDViewMode.monthlyHub,
-        );
-        expect(container.read(rDHubMonthProvider), DateTime(2026, 10, 1));
+          expect(router.state.matchedLocation, '/rd');
+          expect(
+            container.read(rDViewModeControllerProvider),
+            RDViewMode.monthlyHub,
+          );
+          expect(container.read(rDHubMonthProvider), DateTime(2026, 10, 1));
 
-        // Open-redirect guard: external URL in ?redirect= falls back safely to /dashboard.
-        router.go('/login?redirect=https://evil.example/phish');
-        await tester.pumpAndSettle();
-        expect(router.state.matchedLocation, '/dashboard');
-      },
-    );
+          // Open-redirect guard: external URL in ?redirect= falls back safely to /dashboard.
+          router.go('/login?redirect=https://evil.example/phish');
+          await tester.pumpAndSettle();
+          expect(router.state.matchedLocation, '/dashboard');
+        },
+      );
 
-    testWidgets(
-      'detail routes push onto root navigator so CustomerDetail -> RDDetail -> Back returns to CustomerDetail',
-      (tester) async {
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.com',
-            displayName: 'Agent',
-          ),
-        );
-        final container = buildContainer(authRepo: authRepo);
-        final router = container.read(goRouterProvider);
+      testWidgets(
+        'detail routes push onto root navigator so CustomerDetail -> RDDetail -> Back returns to CustomerDetail',
+        (tester) async {
+          final authRepo = FakeAuthRepository(
+            initialUser: const AuthUser(
+              id: 'agent-1',
+              email: 'agent@postfolio.com',
+              displayName: 'Agent',
+            ),
+          );
+          final container = buildContainer(authRepo: authRepo);
+          final router = container.read(goRouterProvider);
 
-        await tester.pumpWidget(buildApp(container));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(buildApp(container));
+          await tester.pumpAndSettle();
 
-        expect(router.state.matchedLocation, '/dashboard');
+          expect(router.state.matchedLocation, '/dashboard');
 
-        // Push CustomerDetailRoute onto root navigator, then push RecurringDepositDetailRoute.
-        final rootCtx = router.configuration.navigatorKey.currentContext!;
-        // ignore: unawaited_futures
-        const CustomerDetailRoute('cust-1').push<void>(rootCtx);
-        await tester.pumpAndSettle();
-        expect(find.text('Ramesh Rao'), findsWidgets);
+          // Push CustomerDetailRoute onto root navigator, then push RecurringDepositDetailRoute.
+          final rootCtx = router.configuration.navigatorKey.currentContext!;
+          // ignore: unawaited_futures
+          const CustomerDetailRoute('cust-1').push<void>(rootCtx);
+          await tester.pumpAndSettle();
+          expect(find.text('Ramesh Rao'), findsWidgets);
 
-        const rdRoute = RecurringDepositDetailRoute('rd-123', tab: 'schedule');
-        // ignore: unawaited_futures
-        rdRoute.push<void>(rootCtx);
-        await tester.pumpAndSettle();
-        expect(find.textContaining('99887766'), findsWidgets);
+          const rdRoute = RecurringDepositDetailRoute(
+            'rd-123',
+            tab: 'schedule',
+          );
+          // ignore: unawaited_futures
+          rdRoute.push<void>(rootCtx);
+          await tester.pumpAndSettle();
+          expect(find.textContaining('99887766'), findsWidgets);
 
-        // Popping returns directly to CustomerDetailRoute on the root navigator!
-        router.pop();
-        await tester.pumpAndSettle();
-        expect(router.state.matchedLocation, '/customers/cust-1');
-      },
-    );
-  });
+          // Popping returns directly to CustomerDetailRoute on the root navigator!
+          router.pop();
+          await tester.pumpAndSettle();
+          expect(router.state.matchedLocation, '/customers/cust-1');
+        },
+      );
+    },
+  );
 
   group('UnsavedChangesPopScope guard', () {
     testWidgets(

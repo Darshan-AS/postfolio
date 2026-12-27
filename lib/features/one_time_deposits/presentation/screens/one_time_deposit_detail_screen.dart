@@ -152,17 +152,15 @@ class OneTimeDepositDetailScreen extends ConsumerWidget {
                         accountNo,
                         maxLines: 1,
                         softWrap: false,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(color: supporting),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(color: supporting),
                       ),
                     ),
                   ),
                   Text(
                     deposit.schemeType.displayName,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: supporting),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: supporting),
                   ),
                   // The date the screen is most often opened for; it was only in the
                   // Timeline group, half a screen down.
@@ -378,9 +376,8 @@ class _MaturityLine extends StatelessWidget {
       urgency == MaturityUrgency.matured
           ? t.common.maturedOn(date: date)
           : t.common.maturesOn(date: date),
-      style: AppTypography.emphasizedOf(
-        context,
-      ).bodyMedium?.copyWith(color: color),
+      style: AppTypography.emphasizedOf(context).bodyMedium
+          ?.copyWith(color: color),
     );
   }
 }

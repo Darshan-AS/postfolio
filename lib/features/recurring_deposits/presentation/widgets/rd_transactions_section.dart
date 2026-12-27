@@ -59,14 +59,12 @@ class RDTransactionsSection extends HookConsumerWidget {
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
     final projection = ref.watch(rdLedgerProjectionProvider(deposit.id)).value;
     final txCount = ref.watch(
-      rdTransactionsStreamProvider(
-        deposit.id,
-      ).select((async) => async.value?.length ?? 0),
+      rdTransactionsStreamProvider(deposit.id)
+          .select((async) => async.value?.length ?? 0),
     );
     final visitCount = ref.watch(
-      rdLedgerFactsProvider(
-        deposit.id,
-      ).select((async) => async.value?.poDeposits.length ?? 0),
+      rdLedgerFactsProvider(deposit.id)
+          .select((async) => async.value?.poDeposits.length ?? 0),
     );
     final ledger = t.recurringDeposits.ledger;
     final passbook = ledger.passbook;
@@ -600,9 +598,8 @@ class _AllocationChip extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
-            style: AppTypography.emphasizedOf(
-              context,
-            ).labelSmall?.copyWith(color: foregroundColor),
+            style: AppTypography.emphasizedOf(context).labelSmall
+                ?.copyWith(color: foregroundColor),
           ),
         ),
       ),

@@ -112,7 +112,7 @@ sealed class Nominee with _$Nominee {
   /// Trims whitespace on nominee fields at save boundaries so typing spaces in UI inputs
   /// stays natural without persisting trailing spaces.
   static List<Nominee> sanitizeAll(List<Nominee> nominees) =>
-      List.unmodifiable([
+      List.unmodifiableOf([
         for (final n in nominees)
           n.copyWith(
             name: n.name.trim(),

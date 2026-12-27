@@ -66,7 +66,7 @@ void main() {
         container.listen(authControllerProvider, (_, _) {});
         container.listen(rDHubFiltersProvider, (_, _) {});
 
-        await Future<void>.delayed(Duration.zero);
+        await Future.pause(Duration.zero);
         expect(container.read(activeSessionKeyProvider), 'auth:agent-a');
 
         // Agent A accumulates session-specific UI/operation state.
@@ -75,7 +75,7 @@ void main() {
 
         // Agent A signs out -> activeSessionKey transitions 'auth:agent-a' -> null.
         await container.read(authControllerProvider.notifier).signOut();
-        await Future<void>.delayed(Duration.zero);
+        await Future.pause(Duration.zero);
         expect(container.read(activeSessionKeyProvider), isNull);
         expect(container.read(rDHubFiltersProvider).searchQuery, isEmpty);
 
@@ -87,133 +87,132 @@ void main() {
   });
 
   group('Reactive customer rename overlay', () {
-    test(
-      'renaming a customer updates pre-joined OTD, RD, and Monthly Hub lists immediately',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+    test('renaming a customer updates pre-joined OTD, RD, and Monthly Hub lists immediately', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
 
-        const initialCustomer = Customer(
-          id: 'cust-1',
-          name: 'Ramesh',
-          phone: '9876543210',
-        );
-        final preJoinedOtd = OneTimeDeposit(
-          id: 'otd-1',
-          principalAmount: 50000,
-          termYears: 5,
-          termMonths: 0,
-          interestRate: 7.5,
-          customerId: 'cust-1',
-          customerName:
-              'Ramesh', // Pre-joined at initial query time (like SQL view)
-          schemeType: OneTimeSchemeType.timeDeposit,
-          startDate: DateTime(2026, 1, 10),
-        );
-        final preJoinedRd = RecurringDeposit(
-          id: 'rd-1',
-          serialNo: '1',
-          installmentAmount: 1000,
-          termYears: 5,
-          termMonths: 0,
-          interestRate: 6.7,
-          customerId: 'cust-1',
-          customerName: 'Ramesh', // Pre-joined at initial query time
-          schemeType: RecurringSchemeType.recurringDeposit,
-          startDate: DateTime(2026, 1, 10),
-        );
+      const initialCustomer = Customer(
+        id: 'cust-1',
+        name: 'Ramesh',
+        phone: '9876543210',
+      );
+      final preJoinedOtd = OneTimeDeposit(
+        id: 'otd-1',
+        principalAmount: 50000,
+        termYears: 5,
+        termMonths: 0,
+        interestRate: 7.5,
+        customerId: 'cust-1',
+        customerName:
+            'Ramesh', // Pre-joined at initial query time (like SQL view)
+        schemeType: OneTimeSchemeType.timeDeposit,
+        startDate: DateTime(2026, 1, 10),
+      );
+      final preJoinedRd = RecurringDeposit(
+        id: 'rd-1',
+        serialNo: '1',
+        installmentAmount: 1000,
+        termYears: 5,
+        termMonths: 0,
+        interestRate: 6.7,
+        customerId: 'cust-1',
+        customerName: 'Ramesh', // Pre-joined at initial query time
+        schemeType: RecurringSchemeType.recurringDeposit,
+        startDate: DateTime(2026, 1, 10),
+      );
 
-        final customerRepo = FakeCustomerRepository(
-          customers: [initialCustomer],
-          delay: Duration.zero,
-        );
-        final otdRepo = FakeOneTimeDepositRepository(
-          deposits: [preJoinedOtd],
-          delay: Duration.zero,
-        );
-        final rdRepo = FakeRecurringDepositRepository(deposits: [preJoinedRd]);
-        final ledgerRepo = FakeRDLedgerRepository();
+      final customerRepo = FakeCustomerRepository(
+        customers: [initialCustomer],
+        delay: Duration.zero,
+      );
+      final otdRepo = FakeOneTimeDepositRepository(
+        deposits: [preJoinedOtd],
+        delay: Duration.zero,
+      );
+      final rdRepo = FakeRecurringDepositRepository(deposits: [preJoinedRd]);
+      final ledgerRepo = FakeRDLedgerRepository();
 
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            clockProvider.overrideWithValue(() => DateTime(2026, 3, 20)),
-            customerRepositoryProvider.overrideWithValue(customerRepo),
-            oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
-            recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
-            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-          ],
-        );
-        addTearDown(() {
-          rdRepo.dispose();
-          ledgerRepo.dispose();
-          container.dispose();
-        });
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => DateTime(2026, 3, 20)),
+          customerRepositoryProvider.overrideWithValue(customerRepo),
+          oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
+          recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+          rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+        ],
+      );
+      addTearDown(() {
+        rdRepo.dispose();
+        ledgerRepo.dispose();
+        container.dispose();
+      });
 
-        container.listen(customersControllerProvider, (_, _) {});
-        container.listen(filteredOneTimeDepositsProvider, (_, _) {});
-        container.listen(filteredRecurringDepositsProvider, (_, _) {});
-        container.listen(monthlyOperationItemsProvider, (_, _) {});
-        container
-            .read(rDHubMonthProvider.notifier)
-            .setMonth(DateTime(2026, 3, 1));
+      container.listen(customersControllerProvider, (_, _) {});
+      container.listen(filteredOneTimeDepositsProvider, (_, _) {});
+      container.listen(filteredRecurringDepositsProvider, (_, _) {});
+      container.listen(monthlyOperationItemsProvider, (_, _) {});
+      container
+          .read(rDHubMonthProvider.notifier)
+          .setMonth(DateTime(2026, 3, 1));
 
-        await container.read(customersControllerProvider.future);
-        expect(
-          (await container.read(
-            filteredOneTimeDepositsProvider.future,
-          )).single.customerName,
-          'Ramesh',
-        );
-        expect(
-          (await container.read(
-            filteredRecurringDepositsProvider.future,
-          )).single.customerName,
-          'Ramesh',
-        );
-        expect(
-          (await container.read(
-            monthlyOperationItemsProvider.future,
-          )).single.deposit.customerName,
-          'Ramesh',
-        );
+      await container.read(customersControllerProvider.future);
+      expect(
+        (await container.read(filteredOneTimeDepositsProvider.future))
+            .single
+            .customerName,
+        'Ramesh',
+      );
+      expect(
+        (await container.read(filteredRecurringDepositsProvider.future))
+            .single
+            .customerName,
+        'Ramesh',
+      );
+      expect(
+        (await container.read(monthlyOperationItemsProvider.future))
+            .single
+            .deposit
+            .customerName,
+        'Ramesh',
+      );
 
-        // Rename customer ONLY in CustomersController (OTD and RD streams do NOT re-emit).
-        await container
-            .read(customersControllerProvider.notifier)
-            .saveCustomer(
-              id: 'cust-1',
-              name: 'Ramesh Kumar',
-              phone: '9876543210',
-            );
-        await Future<void>.delayed(Duration.zero);
+      // Rename customer ONLY in CustomersController (OTD and RD streams do NOT re-emit).
+      await container
+          .read(customersControllerProvider.notifier)
+          .saveCustomer(
+            id: 'cust-1',
+            name: 'Ramesh Kumar',
+            phone: '9876543210',
+          );
+      await Future.pause(Duration.zero);
 
-        expect(
-          (await container.read(
-            filteredOneTimeDepositsProvider.future,
-          )).single.customerName,
-          'Ramesh Kumar',
-        );
-        expect(
-          (await container.read(
-            filteredRecurringDepositsProvider.future,
-          )).single.customerName,
-          'Ramesh Kumar',
-        );
-        expect(
-          (await container.read(
-            monthlyOperationItemsProvider.future,
-          )).single.deposit.customerName,
-          'Ramesh Kumar',
-        );
-      },
-    );
+      expect(
+        (await container.read(filteredOneTimeDepositsProvider.future))
+            .single
+            .customerName,
+        'Ramesh Kumar',
+      );
+      expect(
+        (await container.read(filteredRecurringDepositsProvider.future))
+            .single
+            .customerName,
+        'Ramesh Kumar',
+      );
+      expect(
+        (await container.read(monthlyOperationItemsProvider.future))
+            .single
+            .deposit
+            .customerName,
+        'Ramesh Kumar',
+      );
+    });
   });
 
-  group('List criteria clearAll() persistence parity & reactive CurrentDate', () {
-    test(
-      'OneTimeListCriteria.clearAll and RecurringListCriteria.clearAll persist exact defaults across restarts',
-      () async {
+  group(
+    'List criteria clearAll() persistence parity & reactive CurrentDate',
+    () {
+      test('OneTimeListCriteria.clearAll and RecurringListCriteria.clearAll persist exact defaults across restarts', () async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
 
@@ -240,7 +239,7 @@ void main() {
           ..toggleUrgencyFilter(MaturityUrgency.matured)
           ..clearAll();
 
-        await Future<void>.delayed(Duration.zero);
+        await Future.pause(Duration.zero);
 
         // Re-hydrate in a fresh container reading from the persisted SharedPreferences.
         final c2 = ProviderContainer(
@@ -253,12 +252,9 @@ void main() {
           c2.read(recurringListCriteriaProvider),
           const RDSearchCriteria(),
         );
-      },
-    );
+      });
 
-    test(
-      'currentDateProvider refreshes on app resume across midnight without background timers',
-      () {
+      test('currentDateProvider refreshes on app resume across midnight without background timers', () {
         var simulatedNow = DateTime(2026, 10, 27, 23, 58);
         final container = ProviderContainer(
           overrides: [clockProvider.overrideWithValue(() => simulatedNow)],
@@ -286,7 +282,7 @@ void main() {
           AppLifecycleState.resumed,
         );
         expect(emissions, [DateTime(2026, 10, 27), DateTime(2026, 10, 28)]);
-      },
-    );
-  });
+      });
+    },
+  );
 }

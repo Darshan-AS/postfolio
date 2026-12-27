@@ -179,9 +179,9 @@ class EntityHero extends StatelessWidget {
   /// The style [text] is drawn in at [context], complete, so that two of them can be
   /// blended.
   static TextStyle _styleOf(BuildContext context, Text text) =>
-      DefaultTextStyle.of(
-        context,
-      ).style.merge(text.style).copyWith(inherit: false);
+      DefaultTextStyle.of(context).style
+          .merge(text.style)
+          .copyWith(inherit: false);
 
   /// Whether [text] takes one line at [context]. Two lines are at least two and a half
   /// times the font's size tall, one line at most one and a half.

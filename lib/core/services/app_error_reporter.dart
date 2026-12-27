@@ -8,17 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// an authenticated session is active, and silently drops errors when offline or capped.
 class AppErrorReporter {
   AppErrorReporter({
-    required Future<void> Function({
-      required String platform,
-      required String error,
-      String? stackTrace,
-    })
-    send,
+    required this._send,
     DateTime Function()? now,
     this.cooldown = const Duration(seconds: 60),
     this.maxReportsPerSession = 20,
-  }) : _send = send,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
   factory AppErrorReporter.supabase(SupabaseClient client) {
     return AppErrorReporter(

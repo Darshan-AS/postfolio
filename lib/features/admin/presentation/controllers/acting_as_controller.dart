@@ -42,7 +42,7 @@ Future<bool> isAdmin(Ref ref) async {
     if (!ref.mounted) return false;
     if (result is Failure<bool, String>) {
       if (retryDelay > Duration.zero) {
-        await Future<void>.delayed(retryDelay);
+        await Future.pause(retryDelay);
       }
       if (!ref.mounted) return false;
       result = await repo.isCurrentUserAdmin();
@@ -94,9 +94,8 @@ class ActingAsController extends _$ActingAsController {
     }
 
     final previous = state;
-    if (previous case ActingAsStateActive(
-      :final targetAgent,
-    ) when targetAgent.id == target.id) {
+    if (previous case ActingAsStateActive(:final targetAgent)
+        when targetAgent.id == target.id) {
       return;
     }
 

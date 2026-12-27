@@ -33,9 +33,8 @@ class DetailSectionTitle extends StatelessWidget {
       ),
       child: Text(
         title,
-        style: AppTypography.emphasizedOf(
-          context,
-        ).titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+        style: AppTypography.emphasizedOf(context).titleSmall
+            ?.copyWith(color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
@@ -308,9 +307,8 @@ class DetailStatCard extends StatelessWidget {
                 child: Text(
                   value,
                   maxLines: 1,
-                  style: AppTypography.emphasizedOf(
-                    context,
-                  ).headlineSmall?.copyWith(color: fg),
+                  style: AppTypography.emphasizedOf(context).headlineSmall
+                      ?.copyWith(color: fg),
                 ),
               ),
             ),
@@ -468,9 +466,8 @@ class KvpMultiplierBanner extends StatelessWidget {
                   ),
                   Text(
                     doublesInText,
-                    style: AppTypography.emphasizedOf(
-                      context,
-                    ).titleLarge?.copyWith(color: scheme.onTertiaryContainer),
+                    style: AppTypography.emphasizedOf(context).titleLarge
+                        ?.copyWith(color: scheme.onTertiaryContainer),
                   ),
                 ],
               ),

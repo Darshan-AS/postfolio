@@ -557,47 +557,41 @@ void main() {
   });
 
   group('Installment calendar month-year formatting', () {
-    test(
-      'toShortMonthYearRangeTo formats same-month, same-year, and cross-year spans',
-      () {
-        expect(
-          DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 10, 15)),
-          'Oct 2026',
-        );
-        expect(
-          DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 11, 1)),
-          'Oct–Nov 2026',
-        );
-        expect(
-          DateTime(2026, 12, 1).toShortMonthYearRangeTo(DateTime(2027, 1, 1)),
-          'Dec 2026 – Jan 2027',
-        );
-      },
-    );
+    test('toShortMonthYearRangeTo formats same-month, same-year, and cross-year spans', () {
+      expect(
+        DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 10, 15)),
+        'Oct 2026',
+      );
+      expect(
+        DateTime(2026, 10, 1).toShortMonthYearRangeTo(DateTime(2026, 11, 1)),
+        'Oct–Nov 2026',
+      );
+      expect(
+        DateTime(2026, 12, 1).toShortMonthYearRangeTo(DateTime(2027, 1, 1)),
+        'Dec 2026 – Jan 2027',
+      );
+    });
 
-    test(
-      'RDLedgerProjection formats single installments, ranges, and out-of-range fallbacks',
-      () {
-        final projection = const RDLedgerProjector().project(
-          RDLedgerFacts(deposit: rd.copyWith(startDate: DateTime(2025, 11, 5))),
-          asOf: today,
-        );
+    test('RDLedgerProjection formats single installments, ranges, and out-of-range fallbacks', () {
+      final projection = const RDLedgerProjector().project(
+        RDLedgerFacts(deposit: rd.copyWith(startDate: DateTime(2025, 11, 5))),
+        asOf: today,
+      );
 
-        expect(projection.formatInstallment(1), 'Nov 2025 (#1)');
-        expect(projection.formatInstallmentRange(1, 1), 'Nov 2025 (#1)');
-        expect(projection.formatInstallmentRange(1, 2), 'Nov–Dec 2025 (#1–2)');
-        expect(
-          projection.formatInstallmentRange(2, 3),
-          'Dec 2025 – Jan 2026 (#2–3)',
-        );
-        expect(projection.formatInstallment(999), '#999');
-        expect(projection.formatInstallmentRange(998, 999), '#998–999');
-        const RDLedgerProjection? missing = null;
-        expect(missing.formatInstallmentOrNo(4), '#4');
-        expect(missing.formatInstallmentRangeOrNos(4, 4), '#4');
-        expect(missing.formatInstallmentRangeOrNos(4, 6), '#4–6');
-      },
-    );
+      expect(projection.formatInstallment(1), 'Nov 2025 (#1)');
+      expect(projection.formatInstallmentRange(1, 1), 'Nov 2025 (#1)');
+      expect(projection.formatInstallmentRange(1, 2), 'Nov–Dec 2025 (#1–2)');
+      expect(
+        projection.formatInstallmentRange(2, 3),
+        'Dec 2025 – Jan 2026 (#2–3)',
+      );
+      expect(projection.formatInstallment(999), '#999');
+      expect(projection.formatInstallmentRange(998, 999), '#998–999');
+      const RDLedgerProjection? missing = null;
+      expect(missing.formatInstallmentOrNo(4), '#4');
+      expect(missing.formatInstallmentRangeOrNos(4, 4), '#4');
+      expect(missing.formatInstallmentRangeOrNos(4, 6), '#4–6');
+    });
 
     testWidgets(
       'RecurringDepositDetailScreen header shows zero-state labels when unpaid and month-year labels when paid',
@@ -803,43 +797,40 @@ void main() {
       },
     );
 
-    test(
-      'RDMonthlyOperationItem.periodLabel shows single month normally and full unpaid range with arrears',
-      () {
-        final summary = RDLedgerSummary.pristine(rd, today);
-        final dec = RDInstallment(
-          id: 'i-1',
-          rdId: rd.id,
-          installmentNo: 1,
-          installmentDate: DateTime(2025, 12, 5),
-          dueDate: DateTime(2025, 12, 15),
-          installmentAmount: 1000,
-        );
-        final feb = RDInstallment(
-          id: 'i-3',
-          rdId: rd.id,
-          installmentNo: 3,
-          installmentDate: DateTime(2026, 2, 5),
-          dueDate: DateTime(2026, 2, 15),
-          installmentAmount: 1000,
-        );
+    test('RDMonthlyOperationItem.periodLabel shows single month normally and full unpaid range with arrears', () {
+      final summary = RDLedgerSummary.pristine(rd, today);
+      final dec = RDInstallment(
+        id: 'i-1',
+        rdId: rd.id,
+        installmentNo: 1,
+        installmentDate: DateTime(2025, 12, 5),
+        dueDate: DateTime(2025, 12, 15),
+        installmentAmount: 1000,
+      );
+      final feb = RDInstallment(
+        id: 'i-3',
+        rdId: rd.id,
+        installmentNo: 3,
+        installmentDate: DateTime(2026, 2, 5),
+        dueDate: DateTime(2026, 2, 15),
+        installmentAmount: 1000,
+      );
 
-        final single = RDMonthlyOperationItem(
-          deposit: rd,
-          installment: feb,
-          summary: summary,
-        );
-        expect(single.periodLabel, 'Feb 2026 (#3)');
+      final single = RDMonthlyOperationItem(
+        deposit: rd,
+        installment: feb,
+        summary: summary,
+      );
+      expect(single.periodLabel, 'Feb 2026 (#3)');
 
-        final arrears = RDMonthlyOperationItem(
-          deposit: rd,
-          installment: feb,
-          summary: summary,
-          priorOpen: [dec],
-        );
-        expect(arrears.periodLabel, 'Dec 2025 – Feb 2026 (#1–3)');
-      },
-    );
+      final arrears = RDMonthlyOperationItem(
+        deposit: rd,
+        installment: feb,
+        summary: summary,
+        priorOpen: [dec],
+      );
+      expect(arrears.periodLabel, 'Dec 2025 – Feb 2026 (#1–3)');
+    });
 
     testWidgets(
       'RecurringDepositDetailScreen header merges Owes and from-pocket into a single line',
@@ -932,95 +923,89 @@ void main() {
   });
 
   group('Physical passbook redesign', () {
-    test(
-      'RDLedgerProjector derives customerPaidOn, poRunningBalance (principal only), and PO visit running balances',
-      () {
-        final seededRd = rd.copyWith(
-          startDate: DateTime(2025, 1, 5),
-          initialPaidInstallments: 12,
-        );
-        final facts = RDLedgerFacts(
-          deposit: seededRd,
-          transactions: [
-            RDTransaction(
-              id: 'tx-13',
-              rdId: seededRd.id,
-              amount: 1000,
-              paidDate: DateTime(2026, 1, 10),
-              paymentMode: RDPaymentMode.cash,
-            ),
-            RDTransaction(
-              id: 'tx-14',
-              rdId: seededRd.id,
-              amount: 1020,
-              paidDate: DateTime(2026, 3, 20),
-              paymentMode: RDPaymentMode.upi,
-            ),
-            RDTransaction(
-              id: 'tx-15',
-              rdId: seededRd.id,
-              amount: 1000,
-              paidDate: DateTime(2026, 4, 5),
-              paymentMode: RDPaymentMode.cash,
-            ),
-          ],
-          poDeposits: [
-            RDPoDeposit(
-              id: 'po-1',
-              rdId: seededRd.id,
-              depositedOn: DateTime(2026, 1, 12),
-              installmentCount: 1,
-              feePaid: 0,
-              amount: 1000,
-            ),
-            RDPoDeposit(
-              id: 'po-2',
-              rdId: seededRd.id,
-              depositedOn: DateTime(2026, 3, 20),
-              installmentCount: 1,
-              feePaid: 20,
-              amount: 1020,
-            ),
-          ],
-        );
+    test('RDLedgerProjector derives customerPaidOn, poRunningBalance (principal only), and PO visit running balances', () {
+      final seededRd = rd.copyWith(
+        startDate: DateTime(2025, 1, 5),
+        initialPaidInstallments: 12,
+      );
+      final facts = RDLedgerFacts(
+        deposit: seededRd,
+        transactions: [
+          RDTransaction(
+            id: 'tx-13',
+            rdId: seededRd.id,
+            amount: 1000,
+            paidDate: DateTime(2026, 1, 10),
+            paymentMode: RDPaymentMode.cash,
+          ),
+          RDTransaction(
+            id: 'tx-14',
+            rdId: seededRd.id,
+            amount: 1020,
+            paidDate: DateTime(2026, 3, 20),
+            paymentMode: RDPaymentMode.upi,
+          ),
+          RDTransaction(
+            id: 'tx-15',
+            rdId: seededRd.id,
+            amount: 1000,
+            paidDate: DateTime(2026, 4, 5),
+            paymentMode: RDPaymentMode.cash,
+          ),
+        ],
+        poDeposits: [
+          RDPoDeposit(
+            id: 'po-1',
+            rdId: seededRd.id,
+            depositedOn: DateTime(2026, 1, 12),
+            installmentCount: 1,
+            feePaid: 0,
+            amount: 1000,
+          ),
+          RDPoDeposit(
+            id: 'po-2',
+            rdId: seededRd.id,
+            depositedOn: DateTime(2026, 3, 20),
+            installmentCount: 1,
+            feePaid: 20,
+            amount: 1020,
+          ),
+        ],
+      );
 
-        final projection = const RDLedgerProjector().project(
-          facts,
-          asOf: today,
-        );
+      final projection = const RDLedgerProjector().project(facts, asOf: today);
 
-        // Baseline #12 carries opening balance ₹12,000, no customerPaidOn.
-        final inst12 = projection.byNo(12)!;
-        expect(inst12.poRunningBalance, 12000.0);
-        expect(inst12.customerPaidOn, isNull);
+      // Baseline #12 carries opening balance ₹12,000, no customerPaidOn.
+      final inst12 = projection.byNo(12)!;
+      expect(inst12.poRunningBalance, 12000.0);
+      expect(inst12.customerPaidOn, isNull);
 
-        // #13 collected 10 Jan, deposited 12 Jan -> Bal ₹13,000.
-        final inst13 = projection.byNo(13)!;
-        expect(inst13.customerPaidOn, DateTime(2026, 1, 10));
-        expect(inst13.poDepositedOn, DateTime(2026, 1, 12));
-        expect(inst13.poRunningBalance, 13000.0);
+      // #13 collected 10 Jan, deposited 12 Jan -> Bal ₹13,000.
+      final inst13 = projection.byNo(13)!;
+      expect(inst13.customerPaidOn, DateTime(2026, 1, 10));
+      expect(inst13.poDepositedOn, DateTime(2026, 1, 12));
+      expect(inst13.poRunningBalance, 13000.0);
 
-        // #14 had ₹20 default fee, but PO running balance is principal-only (₹14,000).
-        final inst14 = projection.byNo(14)!;
-        expect(inst14.customerPaidOn, DateTime(2026, 3, 20));
-        expect(inst14.poDepositedOn, DateTime(2026, 3, 20));
-        expect(inst14.poRunningBalance, 14000.0);
+      // #14 had ₹20 default fee, but PO running balance is principal-only (₹14,000).
+      final inst14 = projection.byNo(14)!;
+      expect(inst14.customerPaidOn, DateTime(2026, 3, 20));
+      expect(inst14.poDepositedOn, DateTime(2026, 3, 20));
+      expect(inst14.poRunningBalance, 14000.0);
 
-        // #15 collected in hand, not yet at PO -> no poRunningBalance yet.
-        final inst15 = projection.byNo(15)!;
-        expect(inst15.customerPaidOn, DateTime(2026, 4, 5));
-        expect(inst15.poRunningBalance, isNull);
+      // #15 collected in hand, not yet at PO -> no poRunningBalance yet.
+      final inst15 = projection.byNo(15)!;
+      expect(inst15.customerPaidOn, DateTime(2026, 4, 5));
+      expect(inst15.poRunningBalance, isNull);
 
-        expect(projection.poDepositedPrincipal, 14000.0);
-        expect(projection.totalScheduledPrincipal, 60000.0);
+      expect(projection.poDepositedPrincipal, 14000.0);
+      expect(projection.totalScheduledPrincipal, 60000.0);
 
-        final visits = projection.poVisitEntries(facts.poDeposits);
-        expect(visits.length, 2);
-        // Newest first: po-2 (#14) -> ₹14,000, po-1 (#13) -> ₹13,000.
-        expect(visits[0].runningBalance, 14000.0);
-        expect(visits[1].runningBalance, 13000.0);
-      },
-    );
+      final visits = projection.poVisitEntries(facts.poDeposits);
+      expect(visits.length, 2);
+      // Newest first: po-2 (#14) -> ₹14,000, po-1 (#13) -> ₹13,000.
+      expect(visits[0].runningBalance, 14000.0);
+      expect(visits[1].runningBalance, 13000.0);
+    });
 
     testWidgets(
       'RDInstallmentTile shows PO/collected dates, running balance, and Prior to app without overflow at 2.0x text',

@@ -165,9 +165,8 @@ class _LineRow extends StatelessWidget {
         child: Text(
           line.amount.toRupeeFormat(),
           maxLines: 1,
-          style: AppTypography.emphasizedOf(
-            context,
-          ).titleLarge?.copyWith(color: amountColor),
+          style: AppTypography.emphasizedOf(context).titleLarge
+              ?.copyWith(color: amountColor),
         ),
       ),
     );

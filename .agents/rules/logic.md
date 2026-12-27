@@ -12,6 +12,11 @@
 
 ## 3. Modern Dart 3 Features
 - Use native **Records**, **Pattern Matching**, and **Sealed Classes** for error handling.
+- Use **Dart 3.12–3.14** idioms where they tighten safety or cut boilerplate:
+  - **Private named parameters** (`required this._field`) instead of redundant `: _field = field` initializers when the public parameter name matches the private field.
+  - **Selective primary constructors** on compact, single-constructor non-Freezed value/result/exception/geometry types (keep `@freezed` for domain models & state unions, and traditional constructors for large widgets or multi-constructor classes).
+  - **`Future.pause(duration)`** instead of callback-less `Future.delayed(duration)`.
+  - **`List.unmodifiableOf(...)` / `Map.unmodifiableOf(...)`** instead of untyped `.unmodifiable(...)`.
 - Prohibited: Heavy functional packages like `dartz`.
 
 ## 4. Business Logic & Determinism

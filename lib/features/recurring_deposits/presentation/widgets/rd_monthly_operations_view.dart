@@ -71,9 +71,9 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
     }
 
     double currentMorphRange() {
-      final textScale = MediaQuery.textScalerOf(
-        context,
-      ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
+      final textScale = MediaQuery.textScalerOf(context)
+          .scale(1.0)
+          .clamp(1.0, AppDimensions.largeTextScale);
       final availableWidth = viewportWidthRef.value > 0
           ? viewportWidthRef.value
           : MediaQuery.sizeOf(context).width;

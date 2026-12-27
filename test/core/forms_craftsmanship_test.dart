@@ -69,21 +69,18 @@ void main() {
       return val;
     }
 
-    test(
-      'NameInputFormatters blocks digits, leading spaces, double spaces; keeps Unicode/dots/apostrophes',
-      () {
-        expect(
-          runAll(NameInputFormatters.list, 'K. S. O\'Brien-Rao').text,
-          "K. S. O'Brien-Rao",
-        );
-        expect(runAll(NameInputFormatters.list, 'Ramesh123').text, 'Ramesh');
-        expect(runAll(NameInputFormatters.list, '   Ramesh').text, 'Ramesh');
-        expect(
-          runAll(NameInputFormatters.list, 'Ramesh  Rao').text,
-          'Ramesh Rao',
-        );
-      },
-    );
+    test('NameInputFormatters blocks digits, leading spaces, double spaces; keeps Unicode/dots/apostrophes', () {
+      expect(
+        runAll(NameInputFormatters.list, 'K. S. O\'Brien-Rao').text,
+        "K. S. O'Brien-Rao",
+      );
+      expect(runAll(NameInputFormatters.list, 'Ramesh123').text, 'Ramesh');
+      expect(runAll(NameInputFormatters.list, '   Ramesh').text, 'Ramesh');
+      expect(
+        runAll(NameInputFormatters.list, 'Ramesh  Rao').text,
+        'Ramesh Rao',
+      );
+    });
 
     test(
       'PanInputFormatters uppercases, strips punctuation, and caps at 10 chars',

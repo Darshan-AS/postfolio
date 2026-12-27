@@ -133,48 +133,49 @@ void main() {
 
   group('one-time deposit header', () {
     for (final deposit in source.oneTimeDeposits) {
-      testWidgets('${deposit.accountNo} says when it matures, under the scheme', (
-        tester,
-      ) async {
-        await pumpScreen(
-          tester,
-          OneTimeDepositDetailScreen(depositId: deposit.id),
-        );
+      testWidgets(
+        '${deposit.accountNo} says when it matures, under the scheme',
+        (tester) async {
+          await pumpScreen(
+            tester,
+            OneTimeDepositDetailScreen(depositId: deposit.id),
+          );
 
-        // The model decides whether it has matured; the header only words and colours it.
-        final today = DateTime(2026, 4, 20);
-        final urgency = deposit.maturityUrgencyAt(today);
-        final date = deposit.maturityDate.toAppFormat();
-        final header = find.byType(EntityDetailHeader);
-        final line = find.descendant(
-          of: header,
-          matching: find.text(
-            urgency == MaturityUrgency.matured
-                ? t.common.maturedOn(date: date)
-                : t.common.maturesOn(date: date),
-          ),
-        );
-        expect(line, findsOneWidget);
+          // The model decides whether it has matured; the header only words and colours it.
+          final today = DateTime(2026, 4, 20);
+          final urgency = deposit.maturityUrgencyAt(today);
+          final date = deposit.maturityDate.toAppFormat();
+          final header = find.byType(EntityDetailHeader);
+          final line = find.descendant(
+            of: header,
+            matching: find.text(
+              urgency == MaturityUrgency.matured
+                  ? t.common.maturedOn(date: date)
+                  : t.common.maturesOn(date: date),
+            ),
+          );
+          expect(line, findsOneWidget);
 
-        final lineContext = tester.element(line);
-        final scheme = Theme.of(lineContext).colorScheme;
-        final financial = AppFinancialColors.of(lineContext);
-        expect(tester.widget<Text>(line).style?.color, switch (urgency) {
-          MaturityUrgency.matured => financial.overdue.onContainer,
-          MaturityUrgency.maturingSoon => financial.warning.onContainer,
-          _ => scheme.onSurfaceVariant,
-        });
+          final lineContext = tester.element(line);
+          final scheme = Theme.of(lineContext).colorScheme;
+          final financial = AppFinancialColors.of(lineContext);
+          expect(tester.widget<Text>(line).style?.color, switch (urgency) {
+            MaturityUrgency.matured => financial.overdue.onContainer,
+            MaturityUrgency.maturingSoon => financial.warning.onContainer,
+            _ => scheme.onSurfaceVariant,
+          });
 
-        final name = find.descendant(
-          of: header,
-          matching: find.text(deposit.schemeType.displayName),
-        );
-        expect(
-          tester.getRect(line).top,
-          greaterThanOrEqualTo(tester.getRect(name).bottom),
-        );
-        expect(tester.getRect(line).left, tester.getRect(name).left);
-      });
+          final name = find.descendant(
+            of: header,
+            matching: find.text(deposit.schemeType.displayName),
+          );
+          expect(
+            tester.getRect(line).top,
+            greaterThanOrEqualTo(tester.getRect(name).bottom),
+          );
+          expect(tester.getRect(line).left, tester.getRect(name).left);
+        },
+      );
     }
   });
 

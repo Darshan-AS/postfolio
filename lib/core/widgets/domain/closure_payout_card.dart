@@ -242,16 +242,14 @@ class ClosurePayoutCard extends StatelessWidget {
             appliedRatePercent: p.appliedRatePercent,
             penaltyPercent: p.penaltyPercent,
           ),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: secondaryTextColor),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: secondaryTextColor),
         ),
         AppSpacings.gapXxs,
         Text(
           strings.estimateDisclaimer,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: secondaryTextColor),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: secondaryTextColor),
         ),
       ],
     );

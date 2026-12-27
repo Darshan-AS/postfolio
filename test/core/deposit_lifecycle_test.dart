@@ -325,102 +325,96 @@ void main() {
   group('RDLedgerProjector lifecycle freeze & revival', () {
     const projector = RDLedgerProjector();
 
-    test(
-      'discontinued RD freezes fees and marks post-cutoff unpaid months stopped',
-      () {
-        final discontinuedOn = DateTime(2025, 3, 1);
-        final wallClockNow = DateTime(2026, 6, 1);
-        final rd = _rd(
-          startDate: DateTime(2025, 1, 10),
-          initialPaid:
-              1, // Jan 2025 baseline; Feb 2025 due Feb 15; Mar 2025 due Mar 15
-          status: RecurringDepositStatus.discontinued,
-          discontinuedAt: discontinuedOn,
-        );
+    test('discontinued RD freezes fees and marks post-cutoff unpaid months stopped', () {
+      final discontinuedOn = DateTime(2025, 3, 1);
+      final wallClockNow = DateTime(2026, 6, 1);
+      final rd = _rd(
+        startDate: DateTime(2025, 1, 10),
+        initialPaid:
+            1, // Jan 2025 baseline; Feb 2025 due Feb 15; Mar 2025 due Mar 15
+        status: RecurringDepositStatus.discontinued,
+        discontinuedAt: discontinuedOn,
+      );
 
-        final projection = projector.project(
-          RDLedgerFacts(deposit: rd),
-          asOf: wallClockNow,
-        );
+      final projection = projector.project(
+        RDLedgerFacts(deposit: rd),
+        asOf: wallClockNow,
+      );
 
-        expect(projection.asOf, discontinuedOn);
+      expect(projection.asOf, discontinuedOn);
 
-        // Month 2 (due Feb 15, 2025 < Mar 1, 2025): missed before discontinuation, fee frozen at Mar 1
-        final month2 = projection.byNo(2)!;
-        expect(
-          month2.displayStatusAt(wallClockNow),
-          RDInstallmentDisplayStatus.overdue,
-        );
-        expect(month2.defaultedMonthsAt(wallClockNow), 1);
+      // Month 2 (due Feb 15, 2025 < Mar 1, 2025): missed before discontinuation, fee frozen at Mar 1
+      final month2 = projection.byNo(2)!;
+      expect(
+        month2.displayStatusAt(wallClockNow),
+        RDInstallmentDisplayStatus.overdue,
+      );
+      expect(month2.defaultedMonthsAt(wallClockNow), 1);
 
-        // Month 3 (due Mar 15, 2025 > Mar 1, 2025): stopped, NOT overdue, zero fee
-        final month3 = projection.byNo(3)!;
-        expect(month3.isStopped, isTrue);
-        expect(month3.isOverdueAt(wallClockNow), isFalse);
-        expect(month3.lateFee, 0.0);
-        expect(month3.poLateFee, 0.0);
-        expect(
-          month3.displayStatusAt(wallClockNow),
-          RDInstallmentDisplayStatus.stopped,
-        );
+      // Month 3 (due Mar 15, 2025 > Mar 1, 2025): stopped, NOT overdue, zero fee
+      final month3 = projection.byNo(3)!;
+      expect(month3.isStopped, isTrue);
+      expect(month3.isOverdueAt(wallClockNow), isFalse);
+      expect(month3.lateFee, 0.0);
+      expect(month3.poLateFee, 0.0);
+      expect(
+        month3.displayStatusAt(wallClockNow),
+        RDInstallmentDisplayStatus.stopped,
+      );
 
-        // Only month 2 is counted in arrears
-        expect(projection.summary.arrearsCount, 1);
+      // Only month 2 is counted in arrears
+      expect(projection.summary.arrearsCount, 1);
 
-        // Revival restores active evaluation at wallClockNow
-        final revived = rd.copyWith(
-          status: RecurringDepositStatus.active,
-          discontinuedAt: null,
-        );
-        final revivedProjection = projector.project(
-          RDLedgerFacts(deposit: revived),
-          asOf: wallClockNow,
-        );
-        expect(revivedProjection.asOf, wallClockNow);
-        expect(
-          revivedProjection.byNo(3)!.displayStatusAt(wallClockNow),
-          RDInstallmentDisplayStatus.overdue,
-        );
-        expect(revivedProjection.byNo(3)!.lateFee, greaterThan(0));
-        expect(revivedProjection.summary.arrearsCount, greaterThan(1));
-      },
-    );
+      // Revival restores active evaluation at wallClockNow
+      final revived = rd.copyWith(
+        status: RecurringDepositStatus.active,
+        discontinuedAt: null,
+      );
+      final revivedProjection = projector.project(
+        RDLedgerFacts(deposit: revived),
+        asOf: wallClockNow,
+      );
+      expect(revivedProjection.asOf, wallClockNow);
+      expect(
+        revivedProjection.byNo(3)!.displayStatusAt(wallClockNow),
+        RDInstallmentDisplayStatus.overdue,
+      );
+      expect(revivedProjection.byNo(3)!.lateFee, greaterThan(0));
+      expect(revivedProjection.summary.arrearsCount, greaterThan(1));
+    });
 
-    test(
-      'closed RD freezes at closedAt and legacy closed RD falls back to maturityDate',
-      () {
-        final wallClockNow = DateTime(2030, 1, 1);
-        final closedRd = _rd(
-          startDate: DateTime(2024, 1, 10),
-          initialPaid: 12,
-          status: RecurringDepositStatus.closed,
-          closedAt: DateTime(2025, 1, 1),
-          closureReason: ClosureReason.premature,
-        );
-        final closedProj = projector.project(
-          RDLedgerFacts(deposit: closedRd),
-          asOf: wallClockNow,
-        );
-        expect(closedProj.asOf, DateTime(2025, 1, 1));
-        expect(
-          closedProj.byNo(13)!.displayStatusAt(wallClockNow),
-          RDInstallmentDisplayStatus.stopped,
-        );
-        expect(closedProj.summary.arrearsCount, 0);
+    test('closed RD freezes at closedAt and legacy closed RD falls back to maturityDate', () {
+      final wallClockNow = DateTime(2030, 1, 1);
+      final closedRd = _rd(
+        startDate: DateTime(2024, 1, 10),
+        initialPaid: 12,
+        status: RecurringDepositStatus.closed,
+        closedAt: DateTime(2025, 1, 1),
+        closureReason: ClosureReason.premature,
+      );
+      final closedProj = projector.project(
+        RDLedgerFacts(deposit: closedRd),
+        asOf: wallClockNow,
+      );
+      expect(closedProj.asOf, DateTime(2025, 1, 1));
+      expect(
+        closedProj.byNo(13)!.displayStatusAt(wallClockNow),
+        RDInstallmentDisplayStatus.stopped,
+      );
+      expect(closedProj.summary.arrearsCount, 0);
 
-        // Legacy closed RD with null closedAt falls back to maturityDate
-        final legacyClosed = _rd(
-          startDate: DateTime(2020, 1, 10), // matures 2025-01-10
-          initialPaid: 60,
-          status: RecurringDepositStatus.closed,
-        );
-        final legacyProj = projector.project(
-          RDLedgerFacts(deposit: legacyClosed),
-          asOf: wallClockNow,
-        );
-        expect(legacyProj.asOf, legacyClosed.maturityDate);
-      },
-    );
+      // Legacy closed RD with null closedAt falls back to maturityDate
+      final legacyClosed = _rd(
+        startDate: DateTime(2020, 1, 10), // matures 2025-01-10
+        initialPaid: 60,
+        status: RecurringDepositStatus.closed,
+      );
+      final legacyProj = projector.project(
+        RDLedgerFacts(deposit: legacyClosed),
+        asOf: wallClockNow,
+      );
+      expect(legacyProj.asOf, legacyClosed.maturityDate);
+    });
   });
 
   group('RDScheduleFactory.calculateInitialPaidInstallments', () {
@@ -475,175 +469,165 @@ void main() {
   });
 
   group('DashboardCalculator with discontinued RDs', () {
-    test(
-      'excludes discontinued RDs from active book & progress but counts customer active',
-      () {
-        final now = DateTime(2026, 4, 15);
-        final customers = [
-          const Customer(id: 'c-active', name: 'Active Customer'),
-          const Customer(id: 'c-disc', name: 'Discontinued Customer'),
-          const Customer(id: 'c-closed', name: 'Closed Customer'),
-        ];
-        final rds = [
-          _rd(
-            id: 'rd-active',
-            customerId: 'c-active',
-            installmentAmount: 2000,
-            startDate: DateTime(2025, 1, 10),
-            status: RecurringDepositStatus.active,
-          ),
-          _rd(
-            id: 'rd-disc',
-            customerId: 'c-disc',
-            installmentAmount: 5000,
-            startDate: DateTime(2025, 1, 10),
-            status: RecurringDepositStatus.discontinued,
-            discontinuedAt: DateTime(2026, 1, 10),
-          ),
-          _rd(
-            id: 'rd-closed',
-            customerId: 'c-closed',
-            installmentAmount: 3000,
-            startDate: DateTime(2020, 1, 10),
-            status: RecurringDepositStatus.closed,
-            closedAt: DateTime(2025, 1, 10),
-            closureReason: ClosureReason.matured,
-          ),
-        ];
+    test('excludes discontinued RDs from active book & progress but counts customer active', () {
+      final now = DateTime(2026, 4, 15);
+      final customers = [
+        const Customer(id: 'c-active', name: 'Active Customer'),
+        const Customer(id: 'c-disc', name: 'Discontinued Customer'),
+        const Customer(id: 'c-closed', name: 'Closed Customer'),
+      ];
+      final rds = [
+        _rd(
+          id: 'rd-active',
+          customerId: 'c-active',
+          installmentAmount: 2000,
+          startDate: DateTime(2025, 1, 10),
+          status: RecurringDepositStatus.active,
+        ),
+        _rd(
+          id: 'rd-disc',
+          customerId: 'c-disc',
+          installmentAmount: 5000,
+          startDate: DateTime(2025, 1, 10),
+          status: RecurringDepositStatus.discontinued,
+          discontinuedAt: DateTime(2026, 1, 10),
+        ),
+        _rd(
+          id: 'rd-closed',
+          customerId: 'c-closed',
+          installmentAmount: 3000,
+          startDate: DateTime(2020, 1, 10),
+          status: RecurringDepositStatus.closed,
+          closedAt: DateTime(2025, 1, 10),
+          closureReason: ClosureReason.matured,
+        ),
+      ];
 
-        final metrics = DashboardCalculator.computeMetrics(
-          customers: customers,
-          otds: const [],
-          rds: rds,
-        );
-        expect(metrics.totalRds, 3);
-        expect(metrics.activeRds, 1);
-        expect(metrics.activeRdMonthlyInstallment, 2000.0);
-        expect(metrics.activeRdTotalCommitted, 2000.0 * 60);
-        expect(metrics.activeCustomers, 2); // c-active + c-disc
+      final metrics = DashboardCalculator.computeMetrics(
+        customers: customers,
+        otds: const [],
+        rds: rds,
+      );
+      expect(metrics.totalRds, 3);
+      expect(metrics.activeRds, 1);
+      expect(metrics.activeRdMonthlyInstallment, 2000.0);
+      expect(metrics.activeRdTotalCommitted, 2000.0 * 60);
+      expect(metrics.activeCustomers, 2); // c-active + c-disc
 
-        final progress = DashboardCalculator.computeCurrentMonthRdProgress(
-          rds: rds,
-          summaries: const {},
-          now: now,
-        );
-        expect(progress.totalCount, 1);
-      },
-    );
+      final progress = DashboardCalculator.computeCurrentMonthRdProgress(
+        rds: rds,
+        summaries: const {},
+        now: now,
+      );
+      expect(progress.totalCount, 1);
+    });
   });
 
   group('StorageService v2 RD status filter default', () {
-    test(
-      'ignores legacy rd_status_filters key and persists under rd_status_filters_v2',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'rd_status_filters': ['active'],
-        });
-        final prefs = await SharedPreferences.getInstance();
-        final storage = StorageService(prefs);
+    test('ignores legacy rd_status_filters key and persists under rd_status_filters_v2', () async {
+      SharedPreferences.setMockInitialValues({
+        'rd_status_filters': ['active'],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
 
-        // Legacy key is ignored so existing users get the new RDSearchCriteria default
-        expect(storage.getRDStatusFilters(), isNull);
-        expect(const RDSearchCriteria().statusFilters, [
-          RecurringDepositStatus.active,
-          RecurringDepositStatus.discontinued,
-        ]);
+      // Legacy key is ignored so existing users get the new RDSearchCriteria default
+      expect(storage.getRDStatusFilters(), isNull);
+      expect(const RDSearchCriteria().statusFilters, [
+        RecurringDepositStatus.active,
+        RecurringDepositStatus.discontinued,
+      ]);
 
-        await storage.setRDStatusFilters([
-          RecurringDepositStatus.discontinued,
-          RecurringDepositStatus.closed,
-        ]);
-        expect(prefs.getStringList('rd_status_filters_v2'), [
-          'discontinued',
-          'closed',
-        ]);
-        expect(storage.getRDStatusFilters(), [
-          RecurringDepositStatus.discontinued,
-          RecurringDepositStatus.closed,
-        ]);
+      await storage.setRDStatusFilters([
+        RecurringDepositStatus.discontinued,
+        RecurringDepositStatus.closed,
+      ]);
+      expect(prefs.getStringList('rd_status_filters_v2'), [
+        'discontinued',
+        'closed',
+      ]);
+      expect(storage.getRDStatusFilters(), [
+        RecurringDepositStatus.discontinued,
+        RecurringDepositStatus.closed,
+      ]);
 
-        await storage.clearListCriteria();
-        expect(prefs.containsKey('rd_status_filters_v2'), isFalse);
-        expect(prefs.containsKey('rd_status_filters'), isFalse);
-      },
-    );
+      await storage.clearListCriteria();
+      expect(prefs.containsKey('rd_status_filters_v2'), isFalse);
+      expect(prefs.containsKey('rd_status_filters'), isFalse);
+    });
   });
 
   group('RecurringDeposit.update lifecycle metadata', () {
-    test(
-      'preserves closure metadata when remaining closed and clears when reopened',
-      () {
-        final closed = _rd(
-          startDate: DateTime(2020, 1, 10),
-          status: RecurringDepositStatus.closed,
-          discontinuedAt: DateTime(2023, 5, 1),
-          closedAt: DateTime(2025, 1, 10),
-          closureReason: ClosureReason.matured,
-          closureNotes: 'Withdrawn at branch',
-        );
+    test('preserves closure metadata when remaining closed and clears when reopened', () {
+      final closed = _rd(
+        startDate: DateTime(2020, 1, 10),
+        status: RecurringDepositStatus.closed,
+        discontinuedAt: DateTime(2023, 5, 1),
+        closedAt: DateTime(2025, 1, 10),
+        closureReason: ClosureReason.matured,
+        closureNotes: 'Withdrawn at branch',
+      );
 
-        final stillClosed = RecurringDeposit.update(
-          existing: closed,
-          serialNo: closed.serialNo,
-          accountNo: closed.accountNo,
-          installmentAmount: closed.installmentAmount,
-          termYears: closed.termYears,
-          termMonths: closed.termMonths,
-          interestRate: closed.interestRate,
-          customerId: closed.customerId,
-          schemeType: closed.schemeType,
-          startDate: closed.startDate,
-          hasPayments: false,
-          status: RecurringDepositStatus.closed,
-        );
-        expect(stillClosed, isA<Success<RecurringDeposit, String>>());
-        final kept = (stillClosed as Success<RecurringDeposit, String>).value;
-        expect(kept.closedAt, DateTime(2025, 1, 10));
-        expect(kept.closureReason, ClosureReason.matured);
-        expect(kept.closureNotes, 'Withdrawn at branch');
-        expect(kept.discontinuedAt, DateTime(2023, 5, 1));
+      final stillClosed = RecurringDeposit.update(
+        existing: closed,
+        serialNo: closed.serialNo,
+        accountNo: closed.accountNo,
+        installmentAmount: closed.installmentAmount,
+        termYears: closed.termYears,
+        termMonths: closed.termMonths,
+        interestRate: closed.interestRate,
+        customerId: closed.customerId,
+        schemeType: closed.schemeType,
+        startDate: closed.startDate,
+        hasPayments: false,
+        status: RecurringDepositStatus.closed,
+      );
+      expect(stillClosed, isA<Success<RecurringDeposit, String>>());
+      final kept = (stillClosed as Success<RecurringDeposit, String>).value;
+      expect(kept.closedAt, DateTime(2025, 1, 10));
+      expect(kept.closureReason, ClosureReason.matured);
+      expect(kept.closureNotes, 'Withdrawn at branch');
+      expect(kept.discontinuedAt, DateTime(2023, 5, 1));
 
-        final toDiscontinued = RecurringDeposit.update(
-          existing: closed,
-          serialNo: closed.serialNo,
-          accountNo: closed.accountNo,
-          installmentAmount: closed.installmentAmount,
-          termYears: closed.termYears,
-          termMonths: closed.termMonths,
-          interestRate: closed.interestRate,
-          customerId: closed.customerId,
-          schemeType: closed.schemeType,
-          startDate: closed.startDate,
-          hasPayments: false,
-          status: RecurringDepositStatus.discontinued,
-        );
-        final disc =
-            (toDiscontinued as Success<RecurringDeposit, String>).value;
-        expect(disc.discontinuedAt, DateTime(2023, 5, 1));
-        expect(disc.closedAt, isNull);
-        expect(disc.closureReason, isNull);
-        expect(disc.closureNotes, isNull);
+      final toDiscontinued = RecurringDeposit.update(
+        existing: closed,
+        serialNo: closed.serialNo,
+        accountNo: closed.accountNo,
+        installmentAmount: closed.installmentAmount,
+        termYears: closed.termYears,
+        termMonths: closed.termMonths,
+        interestRate: closed.interestRate,
+        customerId: closed.customerId,
+        schemeType: closed.schemeType,
+        startDate: closed.startDate,
+        hasPayments: false,
+        status: RecurringDepositStatus.discontinued,
+      );
+      final disc = (toDiscontinued as Success<RecurringDeposit, String>).value;
+      expect(disc.discontinuedAt, DateTime(2023, 5, 1));
+      expect(disc.closedAt, isNull);
+      expect(disc.closureReason, isNull);
+      expect(disc.closureNotes, isNull);
 
-        final toActive = RecurringDeposit.update(
-          existing: closed,
-          serialNo: closed.serialNo,
-          accountNo: closed.accountNo,
-          installmentAmount: closed.installmentAmount,
-          termYears: closed.termYears,
-          termMonths: closed.termMonths,
-          interestRate: closed.interestRate,
-          customerId: closed.customerId,
-          schemeType: closed.schemeType,
-          startDate: closed.startDate,
-          hasPayments: false,
-          status: RecurringDepositStatus.active,
-        );
-        final reopened = (toActive as Success<RecurringDeposit, String>).value;
-        expect(reopened.discontinuedAt, isNull);
-        expect(reopened.closedAt, isNull);
-        expect(reopened.closureReason, isNull);
-        expect(reopened.closureNotes, isNull);
-      },
-    );
+      final toActive = RecurringDeposit.update(
+        existing: closed,
+        serialNo: closed.serialNo,
+        accountNo: closed.accountNo,
+        installmentAmount: closed.installmentAmount,
+        termYears: closed.termYears,
+        termMonths: closed.termMonths,
+        interestRate: closed.interestRate,
+        customerId: closed.customerId,
+        schemeType: closed.schemeType,
+        startDate: closed.startDate,
+        hasPayments: false,
+        status: RecurringDepositStatus.active,
+      );
+      final reopened = (toActive as Success<RecurringDeposit, String>).value;
+      expect(reopened.discontinuedAt, isNull);
+      expect(reopened.closedAt, isNull);
+      expect(reopened.closureReason, isNull);
+      expect(reopened.closureNotes, isNull);
+    });
   });
 }

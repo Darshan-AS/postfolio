@@ -1212,20 +1212,20 @@ class FakeDataSource {
       dob: DateTime(1997, 6, 29),
     );
 
-    customers = List.unmodifiable(customerList);
-    oneTimeDeposits = List.unmodifiable(otdList);
-    recurringDeposits = List.unmodifiable(rdList);
-    rdTransactions = Map<String, List<RDTransaction>>.unmodifiable({
+    customers = List.unmodifiableOf(customerList);
+    oneTimeDeposits = List.unmodifiableOf(otdList);
+    recurringDeposits = List.unmodifiableOf(rdList);
+    rdTransactions = Map<String, List<RDTransaction>>.unmodifiableOf({
       for (final e in txByRdId.entries)
-        e.key: List<RDTransaction>.unmodifiable(e.value),
+        e.key: List<RDTransaction>.unmodifiableOf(e.value),
     });
-    rdPoDeposits = Map<String, List<RDPoDeposit>>.unmodifiable({
+    rdPoDeposits = Map<String, List<RDPoDeposit>>.unmodifiableOf({
       for (final e in poByRdId.entries)
-        e.key: List<RDPoDeposit>.unmodifiable(e.value),
+        e.key: List<RDPoDeposit>.unmodifiableOf(e.value),
     });
-    rdFeeAbsorptions = Map<String, List<RDFeeAbsorption>>.unmodifiable({
+    rdFeeAbsorptions = Map<String, List<RDFeeAbsorption>>.unmodifiableOf({
       for (final e in absByRdId.entries)
-        e.key: List<RDFeeAbsorption>.unmodifiable(e.value),
+        e.key: List<RDFeeAbsorption>.unmodifiableOf(e.value),
     });
   }
 }

@@ -366,9 +366,9 @@ class _ProfileForm extends HookConsumerWidget {
                           t.settings.demoProfileNotice,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                           textAlign: TextAlign.center,
                         ),

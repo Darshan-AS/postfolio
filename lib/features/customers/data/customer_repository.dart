@@ -75,7 +75,7 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<Result<void, String>> createCustomer(Customer customer) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     _customers.add(customer);
     _emit();
     return const Success(null);
@@ -83,7 +83,7 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<Result<void, String>> updateCustomer(Customer customer) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     final index = _customers.indexWhere((u) => u.id == customer.id);
     if (index != -1) {
       _customers[index] = customer;
@@ -95,7 +95,7 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<Result<void, String>> deleteCustomer(String id) async {
-    if (delay > Duration.zero) await Future.delayed(delay);
+    if (delay > Duration.zero) await Future.pause(delay);
     if (hasLinkedDeposits?.call(id) ?? false) {
       return Failure(t.errors.linkedRecordsDeleteBlocked);
     }

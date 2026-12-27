@@ -93,9 +93,9 @@ void main() {
         expect(sheet, findsOneWidget);
         final context = tester.element(sheet);
         final scheme = Theme.of(context).colorScheme;
-        final receivable = AppFinancialColors.of(
-          context,
-        ).receivable.onContainer;
+        final receivable = AppFinancialColors.of(context)
+            .receivable
+            .onContainer;
 
         final colours = [
           for (final text in tester.widgetList<Text>(

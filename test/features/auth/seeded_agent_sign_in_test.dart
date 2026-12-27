@@ -73,7 +73,7 @@ void main() {
       final result = await container
           .read(authControllerProvider.notifier)
           .signInAsSeededAgent();
-      await Future<void>.delayed(Duration.zero);
+      await Future.pause(Duration.zero);
 
       expect(result, isA<Success<void, String>>());
       expect(auth.passwordSignIns, [
@@ -102,26 +102,23 @@ void main() {
       );
     });
 
-    test(
-      'is refused, and sends nothing, in a build that is not on the local stack',
-      () async {
-        // The provider as shipped: a test run passes no config, like a production build.
-        final (:container, :auth) = await harness(localBackend: null);
-        expect(container.read(seededAgentSignInAvailableProvider), isFalse);
-        await Future<void>.delayed(Duration.zero);
+    test('is refused, and sends nothing, in a build that is not on the local stack', () async {
+      // The provider as shipped: a test run passes no config, like a production build.
+      final (:container, :auth) = await harness(localBackend: null);
+      expect(container.read(seededAgentSignInAvailableProvider), isFalse);
+      await Future.pause(Duration.zero);
 
-        final result = await container
-            .read(authControllerProvider.notifier)
-            .signInAsSeededAgent();
+      final result = await container
+          .read(authControllerProvider.notifier)
+          .signInAsSeededAgent();
 
-        expect(result, isA<Failure<void, String>>());
-        expect(auth.passwordSignIns, isEmpty);
-        expect(
-          container.read(authControllerProvider),
-          const AuthState.unauthenticated(),
-        );
-      },
-    );
+      expect(result, isA<Failure<void, String>>());
+      expect(auth.passwordSignIns, isEmpty);
+      expect(
+        container.read(authControllerProvider),
+        const AuthState.unauthenticated(),
+      );
+    });
   });
 
   group('LoginScreen', () {

@@ -20,7 +20,7 @@ abstract final class AppSnackOverlay {
 
   /// Active snacks currently visible in the overlay (oldest first, newest last).
   static List<String> get activeMessages =>
-      List.unmodifiable(_items.map((e) => e.message));
+      List.unmodifiableOf(_items.map((e) => e.message));
 
   /// Dismisses all snacks and removes the overlay entry cleanly.
   static void clearAll() {
@@ -161,9 +161,8 @@ class AppSnackCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     message,
-                    style: AppTypography.emphasizedOf(
-                      context,
-                    ).bodyMedium?.copyWith(color: foregroundColor),
+                    style: AppTypography.emphasizedOf(context).bodyMedium
+                        ?.copyWith(color: foregroundColor),
                   ),
                 ),
                 if (actionLabel != null && onAction != null) ...[

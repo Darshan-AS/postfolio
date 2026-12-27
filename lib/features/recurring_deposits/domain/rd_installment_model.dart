@@ -161,9 +161,9 @@ sealed class RDInstallment with _$RDInstallment {
 
   int overdueDaysAt(DateTime evaluationDate) {
     if (isStopped) return 0;
-    final diff = _effectiveDate(
-      evaluationDate,
-    ).difference(dueDate.toDateOnly()).inDays;
+    final diff = _effectiveDate(evaluationDate)
+        .difference(dueDate.toDateOnly())
+        .inDays;
     return diff > 0 ? diff : 0;
   }
 

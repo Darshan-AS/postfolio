@@ -40,9 +40,8 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: child,
@@ -199,75 +198,76 @@ void main() {
       expect(transactions.top, greaterThan(passbook.bottom));
     });
 
-    testWidgets('an icon-only segment is found, and announced, by its tooltip', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      String? chosen;
-      await pumpOnPhone(
-        tester,
-        Scaffold(
-          appBar: AppBar(
-            title: const Text('Recurring Deposits'),
-            actions: [
-              AppButtonGroup<String>(
-                expand: false,
-                selected: 'accounts',
-                onChanged: (v) => chosen = v,
-                segments: const [
-                  AppSegment(
-                    value: 'accounts',
-                    tooltip: 'Accounts',
-                    icon: HugeIcons.strokeRoundedFolder01,
-                  ),
-                  AppSegment(
-                    value: 'hub',
-                    tooltip: 'Monthly Hub',
-                    icon: HugeIcons.strokeRoundedCalendar03,
-                  ),
-                ],
-              ),
-            ],
+    testWidgets(
+      'an icon-only segment is found, and announced, by its tooltip',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        String? chosen;
+        await pumpOnPhone(
+          tester,
+          Scaffold(
+            appBar: AppBar(
+              title: const Text('Recurring Deposits'),
+              actions: [
+                AppButtonGroup<String>(
+                  expand: false,
+                  selected: 'accounts',
+                  onChanged: (v) => chosen = v,
+                  segments: const [
+                    AppSegment(
+                      value: 'accounts',
+                      tooltip: 'Accounts',
+                      icon: HugeIcons.strokeRoundedFolder01,
+                    ),
+                    AppSegment(
+                      value: 'hub',
+                      tooltip: 'Monthly Hub',
+                      icon: HugeIcons.strokeRoundedCalendar03,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-
-      expect(find.byTooltip('Monthly Hub'), findsOneWidget);
-
-      // One semantics node per segment carries the name, the button role, the selected
-      // state and the tap action. Unmerged, the community button puts "selected" on one
-      // node and an unnamed button on another.
-      for (final (tooltip, isSelected) in [
-        ('Accounts', true),
-        ('Monthly Hub', false),
-      ]) {
-        final data = tester
-            .getSemantics(find.byTooltip(tooltip))
-            .getSemanticsData();
-        // Named by its tooltip, exactly like the official IconButton.
-        expect(data.tooltip, tooltip);
-        expect(
-          data.label,
-          isEmpty,
-          reason: 'the name must not be announced twice',
         );
-        expect(data.flagsCollection.isButton, isTrue);
-        expect(
-          data.flagsCollection.isSelected,
-          isSelected ? Tristate.isTrue : Tristate.isFalse,
-        );
-        expect(data.hasAction(SemanticsAction.tap), isTrue);
-      }
-      expect(
-        tester.getSize(find.byTooltip('Monthly Hub')).height,
-        greaterThanOrEqualTo(AppDimensions.minTapTarget),
-      );
 
-      await tester.tap(find.byTooltip('Monthly Hub'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(chosen, 'hub');
-      semantics.dispose();
-    });
+        expect(find.byTooltip('Monthly Hub'), findsOneWidget);
+
+        // One semantics node per segment carries the name, the button role, the selected
+        // state and the tap action. Unmerged, the community button puts "selected" on one
+        // node and an unnamed button on another.
+        for (final (tooltip, isSelected) in [
+          ('Accounts', true),
+          ('Monthly Hub', false),
+        ]) {
+          final data = tester
+              .getSemantics(find.byTooltip(tooltip))
+              .getSemanticsData();
+          // Named by its tooltip, exactly like the official IconButton.
+          expect(data.tooltip, tooltip);
+          expect(
+            data.label,
+            isEmpty,
+            reason: 'the name must not be announced twice',
+          );
+          expect(data.flagsCollection.isButton, isTrue);
+          expect(
+            data.flagsCollection.isSelected,
+            isSelected ? Tristate.isTrue : Tristate.isFalse,
+          );
+          expect(data.hasAction(SemanticsAction.tap), isTrue);
+        }
+        expect(
+          tester.getSize(find.byTooltip('Monthly Hub')).height,
+          greaterThanOrEqualTo(AppDimensions.minTapTarget),
+        );
+
+        await tester.tap(find.byTooltip('Monthly Hub'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(chosen, 'hub');
+        semantics.dispose();
+      },
+    );
   });
 
   group('AppButton', () {
@@ -437,9 +437,8 @@ void main() {
       builder: (context) {
         final fab = useAppExtendedFabController(resetOn: query);
         return MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(disableAnimations: disableAnimations),
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
           child: Scaffold(
             body: AppExtendedFabScrollArea(
               controller: fab,
@@ -838,70 +837,64 @@ void main() {
   });
 
   group('Phase 3 M3E theme, motion, and adaptive contracts', () {
-    test(
-      'AppTypography wires RobotoFlex variable axes, optical tracking, and Switch/Checkbox themes',
-      () {
-        for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
-          expect(AppTypography.fontFamily, 'RobotoFlex');
-          expect(
-            theme.textTheme.bodyMedium?.fontFamily,
-            AppTypography.fontFamily,
-          );
-          expect(
-            theme.textTheme.bodyMedium?.fontVariations,
-            containsAll(const [
-              FontVariation('wght', 400),
-              FontVariation('opsz', 14),
-            ]),
-          );
-          expect(
-            theme.textTheme.displayLarge?.fontVariations,
-            containsAll(const [
-              FontVariation('wght', 400),
-              FontVariation('opsz', 57),
-            ]),
-          );
-          final emphasized = AppTypography.emphasized(theme.textTheme);
-          expect(
-            emphasized.titleMedium?.fontVariations,
-            containsAll(const [
-              FontVariation('wght', 600),
-              FontVariation('opsz', 16),
-            ]),
-          );
-          expect(theme.textTheme.displayLarge?.letterSpacing, -0.25);
-          expect(theme.textTheme.headlineMedium?.letterSpacing, -0.15);
-          expect(
-            theme.textTheme.bodyMedium?.fontFeatures,
-            contains(const FontFeature.tabularFigures()),
-          );
-          expect(theme.switchTheme.thumbColor, isNotNull);
-          expect(
-            theme.checkboxTheme.shape,
-            AppShapes.rounded(AppShapes.extraSmall),
-          );
-        }
-        expect(AppDimensions.bottomSheetHandleWidth, 32.0);
-      },
-    );
+    test('AppTypography wires RobotoFlex variable axes, optical tracking, and Switch/Checkbox themes', () {
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        expect(AppTypography.fontFamily, 'RobotoFlex');
+        expect(
+          theme.textTheme.bodyMedium?.fontFamily,
+          AppTypography.fontFamily,
+        );
+        expect(
+          theme.textTheme.bodyMedium?.fontVariations,
+          containsAll(const [
+            FontVariation('wght', 400),
+            FontVariation('opsz', 14),
+          ]),
+        );
+        expect(
+          theme.textTheme.displayLarge?.fontVariations,
+          containsAll(const [
+            FontVariation('wght', 400),
+            FontVariation('opsz', 57),
+          ]),
+        );
+        final emphasized = AppTypography.emphasized(theme.textTheme);
+        expect(
+          emphasized.titleMedium?.fontVariations,
+          containsAll(const [
+            FontVariation('wght', 600),
+            FontVariation('opsz', 16),
+          ]),
+        );
+        expect(theme.textTheme.displayLarge?.letterSpacing, -0.25);
+        expect(theme.textTheme.headlineMedium?.letterSpacing, -0.15);
+        expect(
+          theme.textTheme.bodyMedium?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(theme.switchTheme.thumbColor, isNotNull);
+        expect(
+          theme.checkboxTheme.shape,
+          AppShapes.rounded(AppShapes.extraSmall),
+        );
+      }
+      expect(AppDimensions.bottomSheetHandleWidth, 32.0);
+    });
 
-    test(
-      'SpringCurve stays bounded on effects curves and deterministically evaluates endpoints',
-      () {
-        for (final curve in [
-          AppMotion.effectsCurve,
-          AppMotion.effectsFastCurve,
-          AppMotion.effectsSlowCurve,
-        ]) {
-          expect(curve.transform(0.0), closeTo(0.0, 0.001));
-          expect(curve.transform(1.0), closeTo(1.0, 0.001));
-          for (var i = 1; i < 10; i++) {
-            final sample = curve.transform(i / 10);
-            expect(sample, inInclusiveRange(0.0, 1.0));
-          }
+    test('SpringCurve stays bounded on effects curves and deterministically evaluates endpoints', () {
+      for (final curve in [
+        AppMotion.effectsCurve,
+        AppMotion.effectsFastCurve,
+        AppMotion.effectsSlowCurve,
+      ]) {
+        expect(curve.transform(0.0), closeTo(0.0, 0.001));
+        expect(curve.transform(1.0), closeTo(1.0, 0.001));
+        for (var i = 1; i < 10; i++) {
+          final sample = curve.transform(i / 10);
+          expect(sample, inInclusiveRange(0.0, 1.0));
         }
-      },
-    );
+      }
+    });
 
     testWidgets(
       'AppGroupTile morphs selected shape, AppExpressiveTheme mounts M3ETheme, and expandable rail renders without overflow',

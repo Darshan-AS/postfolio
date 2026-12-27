@@ -314,9 +314,8 @@ class AppSegmentedButtonField<T> extends StatelessWidget {
                         ),
                     ],
                   ),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
             ],

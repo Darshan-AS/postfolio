@@ -18,7 +18,7 @@ class FakeAgentCashTransferRepository implements AgentCashTransferRepository {
   final _changes = StreamController<List<AgentCashTransfer>>.broadcast();
 
   List<AgentCashTransfer> _snapshot() =>
-      List<AgentCashTransfer>.unmodifiable(_items.values);
+      List<AgentCashTransfer>.unmodifiableOf(_items.values);
 
   void _emit() {
     if (!_changes.isClosed) {

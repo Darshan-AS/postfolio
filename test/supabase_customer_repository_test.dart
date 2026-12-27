@@ -138,15 +138,12 @@ void main() {
       // Deleting a customer who owns an OTD/RD deposit must fail cleanly via ON DELETE NO ACTION (23503),
       // and the refusal must leave their savings account in place.
       final custWithDepositId = const Uuid().v7();
-      final custWithDeposit =
-          (Customer.create(
-                    id: custWithDepositId,
-                    name: 'Protected Customer',
-                    phone: '9876500000',
-                    savingsAccountNumber: 'SB-PROTECT-1',
-                  )
-                  as Success<Customer, String>)
-              .value;
+      final custWithDeposit = (Customer.create(
+        id: custWithDepositId,
+        name: 'Protected Customer',
+        phone: '9876500000',
+        savingsAccountNumber: 'SB-PROTECT-1',
+      ) as Success<Customer, String>).value;
       expect(
         await repository.createCustomer(custWithDeposit),
         isA<Success<void, String>>(),

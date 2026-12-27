@@ -1,13 +1,5 @@
-sealed class Result<S, F> {
-  const Result();
-}
+sealed class const Result<S, F>();
 
-class Success<S, F> extends Result<S, F> {
-  final S value;
-  const Success(this.value);
-}
+class const Success<S, F>(final S value) extends Result<S, F>;
 
-class Failure<S, F> extends Result<S, F> {
-  final F error;
-  const Failure(this.error);
-}
+class const Failure<S, F>(final F error) extends Result<S, F>;

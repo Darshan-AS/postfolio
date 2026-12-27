@@ -211,9 +211,8 @@ class RDSheetSectionLabel extends StatelessWidget {
     final color = Theme.of(context).colorScheme.onSurfaceVariant;
     final label = Text(
       text,
-      style: AppTypography.emphasizedOf(
-        context,
-      ).titleSmall?.copyWith(color: color),
+      style: AppTypography.emphasizedOf(context).titleSmall
+          ?.copyWith(color: color),
     );
     if (icon == null) return label;
     return Row(

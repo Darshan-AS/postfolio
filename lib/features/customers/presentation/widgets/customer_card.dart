@@ -56,9 +56,8 @@ class _CustomerCardView extends StatelessWidget {
         part: EntityHeroPart.subtitle,
         child: Text(
           hasPhone ? phone!.toPhoneFormat() : t.common.notProvided,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
       onTap: onTap,

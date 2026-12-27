@@ -102,40 +102,34 @@ void main() {
     final footer = find.byKey(footerKey);
     final header = find.byType(EntityDetailHeader);
 
-    testWidgets(
-      'the name and its supporting line sit beside the avatar, the badge at the '
-      'end of that row',
-      (tester) async {
-        await pumpHeader(tester);
-        final avatarRect = tester.getRect(avatar);
-        final headerRect = tester.getRect(header);
+    testWidgets('the name and its supporting line sit beside the avatar, the badge at the '
+        'end of that row', (tester) async {
+      await pumpHeader(tester);
+      final avatarRect = tester.getRect(avatar);
+      final headerRect = tester.getRect(header);
 
-        expect(avatarRect.size, const Size.square(AppDimensions.avatarLg));
-        expect(avatarRect.left, headerRect.left);
-        for (final beside in [title, subtitle]) {
-          final rect = tester.getRect(beside);
-          expect(rect.left, greaterThan(avatarRect.right));
-          expect(rect.top, greaterThanOrEqualTo(avatarRect.top));
-          expect(rect.bottom, lessThanOrEqualTo(avatarRect.bottom));
-        }
-        expect(tester.getRect(subtitle).left, tester.getRect(title).left);
-        expect(
-          tester.getRect(subtitle).top,
-          greaterThanOrEqualTo(tester.getRect(title).bottom),
-        );
+      expect(avatarRect.size, const Size.square(AppDimensions.avatarLg));
+      expect(avatarRect.left, headerRect.left);
+      for (final beside in [title, subtitle]) {
+        final rect = tester.getRect(beside);
+        expect(rect.left, greaterThan(avatarRect.right));
+        expect(rect.top, greaterThanOrEqualTo(avatarRect.top));
+        expect(rect.bottom, lessThanOrEqualTo(avatarRect.bottom));
+      }
+      expect(tester.getRect(subtitle).left, tester.getRect(title).left);
+      expect(
+        tester.getRect(subtitle).top,
+        greaterThanOrEqualTo(tester.getRect(title).bottom),
+      );
 
-        final badgeRect = tester.getRect(badge);
-        expect(
-          badgeRect.left,
-          greaterThanOrEqualTo(tester.getRect(title).right),
-        );
-        expect(badgeRect.right, headerRect.right);
-        expect(
-          badgeRect.center.dy,
-          moreOrLessEquals(avatarRect.center.dy, epsilon: 1),
-        );
-      },
-    );
+      final badgeRect = tester.getRect(badge);
+      expect(badgeRect.left, greaterThanOrEqualTo(tester.getRect(title).right));
+      expect(badgeRect.right, headerRect.right);
+      expect(
+        badgeRect.center.dy,
+        moreOrLessEquals(avatarRect.center.dy, epsilon: 1),
+      );
+    });
 
     testWidgets(
       'the block and the actions follow under the row, from the start edge',

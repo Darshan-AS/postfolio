@@ -209,144 +209,145 @@ void main() {
   });
 
   group('AsyncEntityBuilder & AsyncSingleEntityBuilder', () {
-    testWidgets('renders null-id, loading, skeleton, error/retry, and not-found', (
-      tester,
-    ) async {
-      var retried = 0;
+    testWidgets(
+      'renders null-id, loading, skeleton, error/retry, and not-found',
+      (tester) async {
+        var retried = 0;
 
-      Widget wrap(Widget child) =>
-          MaterialApp(theme: AppTheme.lightTheme, home: child);
+        Widget wrap(Widget child) =>
+            MaterialApp(theme: AppTheme.lightTheme, home: child);
 
-      // 1. entityId == null builds immediately with null entity.
-      await tester.pumpWidget(
-        wrap(
-          AsyncEntityBuilder<String>(
-            state: const AsyncLoading(),
-            entityId: null,
-            idSelector: (s) => s,
-            notFoundMessage: 'Missing item',
-            onRetry: () {},
-            builder: (entity) => Text('built:${entity ?? "new"}'),
+        // 1. entityId == null builds immediately with null entity.
+        await tester.pumpWidget(
+          wrap(
+            AsyncEntityBuilder<String>(
+              state: const AsyncLoading(),
+              entityId: null,
+              idSelector: (s) => s,
+              notFoundMessage: 'Missing item',
+              onRetry: () {},
+              builder: (entity) => Text('built:${entity ?? "new"}'),
+            ),
           ),
-        ),
-      );
-      expect(find.text('built:new'), findsOneWidget);
+        );
+        expect(find.text('built:new'), findsOneWidget);
 
-      // 2. Loading with dummyEntity uses Skeletonizer, without dummy shows indicator.
-      await tester.pumpWidget(
-        wrap(
-          AsyncEntityBuilder<String>(
-            state: const AsyncLoading(),
-            entityId: '1',
-            idSelector: (s) => s,
-            dummyEntity: 'Placeholder',
-            notFoundMessage: 'Missing item',
-            onRetry: () {},
-            builder: (entity) => Scaffold(body: Text(entity ?? '')),
+        // 2. Loading with dummyEntity uses Skeletonizer, without dummy shows indicator.
+        await tester.pumpWidget(
+          wrap(
+            AsyncEntityBuilder<String>(
+              state: const AsyncLoading(),
+              entityId: '1',
+              idSelector: (s) => s,
+              dummyEntity: 'Placeholder',
+              notFoundMessage: 'Missing item',
+              onRetry: () {},
+              builder: (entity) => Scaffold(body: Text(entity ?? '')),
+            ),
           ),
-        ),
-      );
-      expect(find.text('Placeholder'), findsOneWidget);
+        );
+        expect(find.text('Placeholder'), findsOneWidget);
 
-      await tester.pumpWidget(
-        wrap(
-          AsyncEntityBuilder<String>(
-            state: const AsyncLoading(),
-            entityId: '1',
-            idSelector: (s) => s,
-            wrapWithScaffold: false,
-            notFoundMessage: 'Missing item',
-            onRetry: () {},
-            builder: (entity) => Text(entity ?? ''),
+        await tester.pumpWidget(
+          wrap(
+            AsyncEntityBuilder<String>(
+              state: const AsyncLoading(),
+              entityId: '1',
+              idSelector: (s) => s,
+              wrapWithScaffold: false,
+              notFoundMessage: 'Missing item',
+              onRetry: () {},
+              builder: (entity) => Text(entity ?? ''),
+            ),
           ),
-        ),
-      );
-      expect(find.byType(Scaffold), findsNothing);
+        );
+        expect(find.byType(Scaffold), findsNothing);
 
-      // 3. Data missing item renders notFoundMessage.
-      await tester.pumpWidget(
-        wrap(
-          AsyncEntityBuilder<String>(
-            state: const AsyncData(['2']),
-            entityId: '1',
-            idSelector: (s) => s,
-            notFoundMessage: 'Missing item',
-            onRetry: () {},
-            builder: (entity) => Text(entity ?? ''),
+        // 3. Data missing item renders notFoundMessage.
+        await tester.pumpWidget(
+          wrap(
+            AsyncEntityBuilder<String>(
+              state: const AsyncData(['2']),
+              entityId: '1',
+              idSelector: (s) => s,
+              notFoundMessage: 'Missing item',
+              onRetry: () {},
+              builder: (entity) => Text(entity ?? ''),
+            ),
           ),
-        ),
-      );
-      expect(find.text('Missing item'), findsOneWidget);
+        );
+        expect(find.text('Missing item'), findsOneWidget);
 
-      // 4. Error state renders message and triggers onRetry.
-      await tester.pumpWidget(
-        wrap(
-          AsyncEntityBuilder<String>(
-            state: AsyncError('boom', StackTrace.empty),
-            entityId: '1',
-            idSelector: (s) => s,
-            notFoundMessage: 'Missing item',
-            onRetry: () => retried++,
-            builder: (entity) => Text(entity ?? ''),
+        // 4. Error state renders message and triggers onRetry.
+        await tester.pumpWidget(
+          wrap(
+            AsyncEntityBuilder<String>(
+              state: AsyncError('boom', StackTrace.empty),
+              entityId: '1',
+              idSelector: (s) => s,
+              notFoundMessage: 'Missing item',
+              onRetry: () => retried++,
+              builder: (entity) => Text(entity ?? ''),
+            ),
           ),
-        ),
-      );
-      expect(find.text('boom'), findsOneWidget);
-      await tester.tap(find.text(t.common.retry));
-      expect(retried, 1);
+        );
+        expect(find.text('boom'), findsOneWidget);
+        await tester.tap(find.text(t.common.retry));
+        expect(retried, 1);
 
-      // 5. AsyncSingleEntityBuilder covers seed, dummyEntity, loading, and error.
-      await tester.pumpWidget(
-        wrap(
-          AsyncSingleEntityBuilder<String>(
-            state: const AsyncLoading(),
-            seed: 'Seed value',
-            notFoundMessage: 'Missing',
-            onRetry: () {},
-            builder: (entity) => Text('single:$entity'),
+        // 5. AsyncSingleEntityBuilder covers seed, dummyEntity, loading, and error.
+        await tester.pumpWidget(
+          wrap(
+            AsyncSingleEntityBuilder<String>(
+              state: const AsyncLoading(),
+              seed: 'Seed value',
+              notFoundMessage: 'Missing',
+              onRetry: () {},
+              builder: (entity) => Text('single:$entity'),
+            ),
           ),
-        ),
-      );
-      expect(find.text('single:Seed value'), findsOneWidget);
+        );
+        expect(find.text('single:Seed value'), findsOneWidget);
 
-      await tester.pumpWidget(
-        wrap(
-          AsyncSingleEntityBuilder<String>(
-            state: const AsyncLoading(),
-            dummyEntity: 'Dummy single',
-            notFoundMessage: 'Missing',
-            onRetry: () {},
-            builder: (entity) => Scaffold(body: Text('single:$entity')),
+        await tester.pumpWidget(
+          wrap(
+            AsyncSingleEntityBuilder<String>(
+              state: const AsyncLoading(),
+              dummyEntity: 'Dummy single',
+              notFoundMessage: 'Missing',
+              onRetry: () {},
+              builder: (entity) => Scaffold(body: Text('single:$entity')),
+            ),
           ),
-        ),
-      );
-      expect(find.text('single:Dummy single'), findsOneWidget);
+        );
+        expect(find.text('single:Dummy single'), findsOneWidget);
 
-      await tester.pumpWidget(
-        wrap(
-          AsyncSingleEntityBuilder<String>(
-            state: const AsyncLoading(),
-            notFoundMessage: 'Missing',
-            onRetry: () {},
-            builder: (entity) => Text('single:$entity'),
+        await tester.pumpWidget(
+          wrap(
+            AsyncSingleEntityBuilder<String>(
+              state: const AsyncLoading(),
+              notFoundMessage: 'Missing',
+              onRetry: () {},
+              builder: (entity) => Text('single:$entity'),
+            ),
           ),
-        ),
-      );
-      expect(find.text(t.common.loading), findsOneWidget);
+        );
+        expect(find.text(t.common.loading), findsOneWidget);
 
-      await tester.pumpWidget(
-        wrap(
-          AsyncSingleEntityBuilder<String>(
-            state: AsyncError('single-err', StackTrace.empty),
-            notFoundMessage: 'Missing',
-            onRetry: () => retried++,
-            builder: (entity) => Text('single:$entity'),
+        await tester.pumpWidget(
+          wrap(
+            AsyncSingleEntityBuilder<String>(
+              state: AsyncError('single-err', StackTrace.empty),
+              notFoundMessage: 'Missing',
+              onRetry: () => retried++,
+              builder: (entity) => Text('single:$entity'),
+            ),
           ),
-        ),
-      );
-      await tester.tap(find.text(t.common.retry));
-      expect(retried, 2);
-      await tester.pumpAndSettle();
-    });
+        );
+        await tester.tap(find.text(t.common.retry));
+        expect(retried, 2);
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

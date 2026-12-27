@@ -444,9 +444,8 @@ class RDFinancialCheckLoadingBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 t.lifecycle.rdWarnings.checkingBalances,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],

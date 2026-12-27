@@ -34,7 +34,7 @@ void main() {
       final sub = repo.watchTransactions(rdId).listen((r) {
         if (r case Success(:final value)) emissions.add(value.length);
       });
-      await Future<void>.delayed(Duration.zero);
+      await Future.pause(Duration.zero);
       expect(await repo.addTransaction(tx('a')), isA<Success<void, String>>());
       expect(await repo.addTransaction(tx('b')), isA<Success<void, String>>());
       expect(
@@ -45,62 +45,55 @@ void main() {
         ),
         isA<Success<void, String>>(),
       );
-      await Future<void>.delayed(Duration.zero);
+      await Future.pause(Duration.zero);
       expect(emissions, [0, 1, 2, 1]);
       await sub.cancel();
     });
 
-    test(
-      'a re-sent payment replaces the stored one; a re-sent PO event changes nothing',
-      () async {
-        await repo.addTransaction(tx('a'));
-        expect(
-          await repo.addTransaction(tx('a', amount: 1500)),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          repo.transactionsOf(rdId).single.amount,
-          1500,
-          reason: 'payments are upserts by id',
-        );
+    test('a re-sent payment replaces the stored one; a re-sent PO event changes nothing', () async {
+      await repo.addTransaction(tx('a'));
+      expect(
+        await repo.addTransaction(tx('a', amount: 1500)),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        repo.transactionsOf(rdId).single.amount,
+        1500,
+        reason: 'payments are upserts by id',
+      );
 
-        final d = RDPoDeposit(
-          id: 'e1',
-          rdId: rdId,
-          depositedOn: DateTime(2026, 3, 1),
-          installmentCount: 2,
-        );
-        expect(await repo.addPoDeposit(d), isA<Success<void, String>>());
-        expect(
-          await repo.addPoDeposit(d.copyWith(installmentCount: 5)),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          repo.poDepositsOf(rdId).single.installmentCount,
-          2,
-          reason: 'a PO event is a fact: an id that exists is left alone',
-        );
+      final d = RDPoDeposit(
+        id: 'e1',
+        rdId: rdId,
+        depositedOn: DateTime(2026, 3, 1),
+        installmentCount: 2,
+      );
+      expect(await repo.addPoDeposit(d), isA<Success<void, String>>());
+      expect(
+        await repo.addPoDeposit(d.copyWith(installmentCount: 5)),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        repo.poDepositsOf(rdId).single.installmentCount,
+        2,
+        reason: 'a PO event is a fact: an id that exists is left alone',
+      );
 
-        expect(
-          await repo.applyChange(
-            const RDLedgerChange(
-              deletePoDeposits: [(rdId: rdId, eventId: 'e1')],
-            ),
-          ),
-          isA<Success<void, String>>(),
-        );
-        expect(repo.poDepositsOf(rdId), isEmpty);
-        expect(
-          await repo.applyChange(
-            const RDLedgerChange(
-              deletePoDeposits: [(rdId: rdId, eventId: 'e1')],
-            ),
-          ),
-          isA<Success<void, String>>(),
-          reason: 'deleting something already gone is not an error',
-        );
-      },
-    );
+      expect(
+        await repo.applyChange(
+          const RDLedgerChange(deletePoDeposits: [(rdId: rdId, eventId: 'e1')]),
+        ),
+        isA<Success<void, String>>(),
+      );
+      expect(repo.poDepositsOf(rdId), isEmpty);
+      expect(
+        await repo.applyChange(
+          const RDLedgerChange(deletePoDeposits: [(rdId: rdId, eventId: 'e1')]),
+        ),
+        isA<Success<void, String>>(),
+        reason: 'deleting something already gone is not an error',
+      );
+    });
 
     test('fee absorptions upsert per month and remove', () async {
       final a = RDFeeAbsorption(
@@ -126,43 +119,40 @@ void main() {
       expect(repo.absorptionsOf(rdId), isEmpty);
     });
 
-    test(
-      'fetchPoDepositsByBatch returns every event of one visit, across accounts',
-      () async {
-        await repo.addPoDeposit(
-          RDPoDeposit(
-            id: 'b1',
-            rdId: 'rd-1',
-            depositedOn: DateTime(2026, 3, 1),
-            installmentCount: 1,
-            batchId: 'batch-1',
-          ),
-        );
-        await repo.addPoDeposit(
-          RDPoDeposit(
-            id: 'b2',
-            rdId: 'rd-2',
-            depositedOn: DateTime(2026, 3, 1),
-            installmentCount: 1,
-            batchId: 'batch-1',
-          ),
-        );
-        await repo.addPoDeposit(
-          RDPoDeposit(
-            id: 'later',
-            rdId: 'rd-2',
-            depositedOn: DateTime(2026, 3, 15),
-            installmentCount: 1,
-          ),
-        );
+    test('fetchPoDepositsByBatch returns every event of one visit, across accounts', () async {
+      await repo.addPoDeposit(
+        RDPoDeposit(
+          id: 'b1',
+          rdId: 'rd-1',
+          depositedOn: DateTime(2026, 3, 1),
+          installmentCount: 1,
+          batchId: 'batch-1',
+        ),
+      );
+      await repo.addPoDeposit(
+        RDPoDeposit(
+          id: 'b2',
+          rdId: 'rd-2',
+          depositedOn: DateTime(2026, 3, 1),
+          installmentCount: 1,
+          batchId: 'batch-1',
+        ),
+      );
+      await repo.addPoDeposit(
+        RDPoDeposit(
+          id: 'later',
+          rdId: 'rd-2',
+          depositedOn: DateTime(2026, 3, 15),
+          installmentCount: 1,
+        ),
+      );
 
-        final events = await repo.fetchPoDepositsByBatch('batch-1');
-        expect(
-          (events as Success<List<RDPoDeposit>, String>).value.map((e) => e.id),
-          {'b1', 'b2'},
-        );
-      },
-    );
+      final events = await repo.fetchPoDepositsByBatch('batch-1');
+      expect(
+        (events as Success<List<RDPoDeposit>, String>).value.map((e) => e.id),
+        {'b1', 'b2'},
+      );
+    });
 
     test(
       'a change and its summaries are stored together or not at all',

@@ -524,9 +524,8 @@ class _HeaderStatusPill extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
-            style: AppTypography.emphasizedOf(
-              context,
-            ).labelSmall?.copyWith(color: foregroundColor),
+            style: AppTypography.emphasizedOf(context).labelSmall
+                ?.copyWith(color: foregroundColor),
           ),
         ),
       ),

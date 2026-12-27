@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -495,14 +497,12 @@ void main() {
           boundaryKey: const ValueKey('store_panoramic_root'),
           slices: const [
             (
-              relativePath:
-                  '../../docs/store_assets/phone_screenshots/01_customer_profile.png',
+              relativePath: '../../docs/store_assets/phone_screenshots/01_customer_profile.png',
               cropX: 0,
               cropWidth: 1080,
             ),
             (
-              relativePath:
-                  '../../docs/store_assets/phone_screenshots/02_one_time_deposits.png',
+              relativePath: '../../docs/store_assets/phone_screenshots/02_one_time_deposits.png',
               cropX: 1080,
               cropWidth: 1080,
             ),
@@ -625,8 +625,7 @@ void main() {
         subtitle: 'Roomy collection ledger built for larger screens',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet7Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_7_screenshots/01_tablet7_monthly_hub.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/01_tablet7_monthly_hub.png',
       );
     });
 
@@ -639,8 +638,7 @@ void main() {
         subtitle: 'Track maturities & payout schedules on 7-inch tablets',
         style: SlideBackdropStyle.softIce,
         screenLogicalSize: tablet7Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_7_screenshots/02_tablet7_one_time_deposits.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/02_tablet7_one_time_deposits.png',
       );
     });
 
@@ -653,8 +651,7 @@ void main() {
         subtitle: 'Complete customer records in a responsive split workspace',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet7Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_7_screenshots/03_tablet7_customer_profile.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/03_tablet7_customer_profile.png',
       );
     });
 
@@ -669,8 +666,7 @@ void main() {
         theme: AppTheme.darkTheme,
         statusBarBrightness: Brightness.dark,
         screenLogicalSize: tablet7Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_7_screenshots/04_tablet7_dashboard_dark.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/04_tablet7_dashboard_dark.png',
       );
     });
   });
@@ -687,8 +683,7 @@ void main() {
         subtitle: 'Track installments, cash in hand & arrears side by side',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet10Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_10_screenshots/01_tablet10_monthly_hub.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/01_tablet10_monthly_hub.png',
       );
     });
 
@@ -701,8 +696,7 @@ void main() {
         subtitle: 'Maturity alerts & scheme filtering on 10-inch displays',
         style: SlideBackdropStyle.softIce,
         screenLogicalSize: tablet10Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_10_screenshots/02_tablet10_one_time_deposits.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/02_tablet10_one_time_deposits.png',
       );
     });
 
@@ -715,8 +709,7 @@ void main() {
         subtitle: 'Month-by-month installments, default fees & audit trail',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet10Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_10_screenshots/03_tablet10_rd_passbook.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/03_tablet10_rd_passbook.png',
       );
     });
 
@@ -731,8 +724,7 @@ void main() {
         theme: AppTheme.darkTheme,
         statusBarBrightness: Brightness.dark,
         screenLogicalSize: tablet10Viewport,
-        relativeGoldenPath:
-            '../../docs/store_assets/tablet_10_screenshots/04_tablet10_dashboard_dark.png',
+        relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/04_tablet10_dashboard_dark.png',
       );
     });
   });
@@ -844,8 +836,7 @@ void main() {
         await _saveOrVerifyGolden(
           tester,
           boundaryKey: const ValueKey('store_landscape_root'),
-          relativeGoldenPath:
-              '../../docs/store_assets/landscape_screenshots/01_overview_landscape.png',
+          relativeGoldenPath: '../../docs/store_assets/landscape_screenshots/01_overview_landscape.png',
         );
       } finally {
         debugDefaultTargetPlatformOverride = null;

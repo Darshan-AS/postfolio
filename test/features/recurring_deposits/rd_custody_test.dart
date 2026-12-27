@@ -143,130 +143,127 @@ void main() {
   group('RDLedgerProjector + RDCustodySummary cross-funding & transfers', () {
     const projector = RDLedgerProjector.standard;
 
-    test(
-      '5-day walkthrough: Cash + UPI, PO cross-funding from bag, rounded ATM withdrawal',
-      () {
-        final rdA = _rd(id: 'rd-a', amount: 2000, startDate: start);
-        final rdB = _rd(id: 'rd-b', amount: 1250, startDate: start);
-        final rdC = _rd(id: 'rd-c', amount: 1500, startDate: start);
+    test('5-day walkthrough: Cash + UPI, PO cross-funding from bag, rounded ATM withdrawal', () {
+      final rdA = _rd(id: 'rd-a', amount: 2000, startDate: start);
+      final rdB = _rd(id: 'rd-b', amount: 1250, startDate: start);
+      final rdC = _rd(id: 'rd-c', amount: 1500, startDate: start);
 
-        // Day 1: Cust A pays 2000 Cash, Cust B pays 1250 UPI.
-        final sumA = projector
-            .project(
-              RDLedgerFacts(
-                deposit: rdA,
-                transactions: [
-                  RDTransaction(
-                    id: 'tx-a1',
-                    rdId: rdA.id,
-                    paidDate: DateTime(2026, 12, 10),
-                    amount: 2000,
-                    paymentMode: RDPaymentMode.cash,
-                  ),
-                ],
-              ),
-              asOf: today,
-            )
-            .summary;
+      // Day 1: Cust A pays 2000 Cash, Cust B pays 1250 UPI.
+      final sumA = projector
+          .project(
+            RDLedgerFacts(
+              deposit: rdA,
+              transactions: [
+                RDTransaction(
+                  id: 'tx-a1',
+                  rdId: rdA.id,
+                  paidDate: DateTime(2026, 12, 10),
+                  amount: 2000,
+                  paymentMode: RDPaymentMode.cash,
+                ),
+              ],
+            ),
+            asOf: today,
+          )
+          .summary;
 
-        // Day 2: Cust B (UPI) is deposited at PO using Cash from the bag (cross-funding).
-        final sumB = projector
-            .project(
-              RDLedgerFacts(
-                deposit: rdB,
-                transactions: [
-                  RDTransaction(
-                    id: 'tx-b1',
-                    rdId: rdB.id,
-                    paidDate: DateTime(2026, 12, 10),
-                    amount: 1250,
-                    paymentMode: RDPaymentMode.upi,
-                  ),
-                ],
-                poDeposits: [
-                  RDPoDeposit(
-                    id: 'po-b1',
-                    rdId: rdB.id,
-                    depositedOn: DateTime(2026, 12, 11),
-                    installmentCount: 1,
-                    amount: 1250,
-                    paymentMode: RDPaymentMode.cash,
-                  ),
-                ],
-              ),
-              asOf: today,
-            )
-            .summary;
+      // Day 2: Cust B (UPI) is deposited at PO using Cash from the bag (cross-funding).
+      final sumB = projector
+          .project(
+            RDLedgerFacts(
+              deposit: rdB,
+              transactions: [
+                RDTransaction(
+                  id: 'tx-b1',
+                  rdId: rdB.id,
+                  paidDate: DateTime(2026, 12, 10),
+                  amount: 1250,
+                  paymentMode: RDPaymentMode.upi,
+                ),
+              ],
+              poDeposits: [
+                RDPoDeposit(
+                  id: 'po-b1',
+                  rdId: rdB.id,
+                  depositedOn: DateTime(2026, 12, 11),
+                  installmentCount: 1,
+                  amount: 1250,
+                  paymentMode: RDPaymentMode.cash,
+                ),
+              ],
+            ),
+            asOf: today,
+          )
+          .summary;
 
-        expect(sumB.cashInHand, 0);
-        expect(sumB.custodyDeltaCash, -1250);
-        expect(sumB.custodyDeltaBank, 1250);
-        expect(sumB.custodyDeltaCheque, 0);
+      expect(sumB.cashInHand, 0);
+      expect(sumB.custodyDeltaCash, -1250);
+      expect(sumB.custodyDeltaBank, 1250);
+      expect(sumB.custodyDeltaCheque, 0);
 
-        // Day 3: Cust C pays 1500 UPI.
-        final sumC = projector
-            .project(
-              RDLedgerFacts(
-                deposit: rdC,
-                transactions: [
-                  RDTransaction(
-                    id: 'tx-c1',
-                    rdId: rdC.id,
-                    paidDate: DateTime(2026, 12, 12),
-                    amount: 1500,
-                    paymentMode: RDPaymentMode.upi,
-                  ),
-                ],
-              ),
-              asOf: today,
-            )
-            .summary;
+      // Day 3: Cust C pays 1500 UPI.
+      final sumC = projector
+          .project(
+            RDLedgerFacts(
+              deposit: rdC,
+              transactions: [
+                RDTransaction(
+                  id: 'tx-c1',
+                  rdId: rdC.id,
+                  paidDate: DateTime(2026, 12, 12),
+                  amount: 1500,
+                  paymentMode: RDPaymentMode.upi,
+                ),
+              ],
+            ),
+            asOf: today,
+          )
+          .summary;
 
-        final beforeAtm = RDCustodySummary.compute(
-          summaries: [sumA, sumB, sumC],
-          transfers: const [],
-        );
-        expect(beforeAtm.cashBag, 750);
-        expect(beforeAtm.inBank, 2750);
-        expect(beforeAtm.cheques, 0);
-        expect(beforeAtm.total, 3500);
-        expect(RDCustodySummary.roundDownAtmSuggestion(beforeAtm.inBank), 2500);
+      final beforeAtm = RDCustodySummary.compute(
+        summaries: [sumA, sumB, sumC],
+        transfers: const [],
+      );
+      expect(beforeAtm.cashBag, 750);
+      expect(beforeAtm.inBank, 2750);
+      expect(beforeAtm.cheques, 0);
+      expect(beforeAtm.total, 3500);
+      expect(RDCustodySummary.roundDownAtmSuggestion(beforeAtm.inBank), 2500);
 
-        // Day 5: Agent withdraws 2500 (₹500 ATM multiple) from Bank -> Cash bag.
-        final withdrawal = AgentCashTransfer(
-          id: 'tr-1',
-          fromBucket: RDCustodyBucket.bank,
-          toBucket: RDCustodyBucket.cash,
-          amount: 2500,
-          transferredOn: DateTime(2026, 12, 14),
-          notes: 'ATM',
-        );
+      // Day 5: Agent withdraws 2500 (₹500 ATM multiple) from Bank -> Cash bag.
+      final withdrawal = AgentCashTransfer(
+        id: 'tr-1',
+        fromBucket: RDCustodyBucket.bank,
+        toBucket: RDCustodyBucket.cash,
+        amount: 2500,
+        transferredOn: DateTime(2026, 12, 14),
+        notes: 'ATM',
+      );
 
-        final afterAtm = RDCustodySummary.compute(
-          summaries: [sumA, sumB, sumC],
-          transfers: [withdrawal],
-        );
-        expect(afterAtm.cashBag, 3250);
-        expect(afterAtm.inBank, 250);
-        expect(afterAtm.total, 3500);
+      final afterAtm = RDCustodySummary.compute(
+        summaries: [sumA, sumB, sumC],
+        transfers: [withdrawal],
+      );
+      expect(afterAtm.cashBag, 3250);
+      expect(afterAtm.inBank, 250);
+      expect(afterAtm.total, 3500);
 
-        // Bidirectional swap: friend asks for 1000 cash and sends UPI (Cash -> Bank).
-        final swap = AgentCashTransfer(
-          id: 'tr-2',
-          fromBucket: RDCustodyBucket.cash,
-          toBucket: RDCustodyBucket.bank,
-          amount: 1000,
-          transferredOn: DateTime(2026, 12, 15),
-        );
-        final afterSwap = RDCustodySummary.compute(
-          summaries: [sumA, sumB, sumC],
-          transfers: [withdrawal, swap],
-        );
-        expect(afterSwap.cashBag, 2250);
-        expect(afterSwap.inBank, 1250);
-        expect(afterSwap.total, 3500);
-      },
-    );
+      // Bidirectional swap: friend asks for 1000 cash and sends UPI (Cash -> Bank).
+      final swap = AgentCashTransfer(
+        id: 'tr-2',
+        fromBucket: RDCustodyBucket.cash,
+        toBucket: RDCustodyBucket.bank,
+        amount: 1000,
+        transferredOn: DateTime(2026, 12, 15),
+      );
+      final afterSwap = RDCustodySummary.compute(
+        summaries: [sumA, sumB, sumC],
+        transfers: [withdrawal, swap],
+      );
+      expect(afterSwap.cashBag, 2250);
+      expect(afterSwap.inBank, 1250);
+      expect(afterSwap.total, 3500);
+    });
 
     test(
       'legacy PO deposit with null paymentMode creates zero custody drift',
@@ -305,43 +302,40 @@ void main() {
       },
     );
 
-    test(
-      'repayment of fronted-from-pocket month after PO deposit does not alter custody',
-      () {
-        final rd = _rd(id: 'rd-front', amount: 1000, startDate: start);
-        final sum = projector
-            .project(
-              RDLedgerFacts(
-                deposit: rd,
-                poDeposits: [
-                  RDPoDeposit(
-                    id: 'po-front',
-                    rdId: rd.id,
-                    depositedOn: DateTime(2026, 12, 10),
-                    installmentCount: 1,
-                    amount: 1000,
-                    paymentMode: RDPaymentMode.cash,
-                  ),
-                ],
-                transactions: [
-                  RDTransaction(
-                    id: 'tx-repay',
-                    rdId: rd.id,
-                    paidDate: DateTime(2026, 12, 15),
-                    amount: 1000,
-                    paymentMode: RDPaymentMode.upi,
-                  ),
-                ],
-              ),
-              asOf: today,
-            )
-            .summary;
+    test('repayment of fronted-from-pocket month after PO deposit does not alter custody', () {
+      final rd = _rd(id: 'rd-front', amount: 1000, startDate: start);
+      final sum = projector
+          .project(
+            RDLedgerFacts(
+              deposit: rd,
+              poDeposits: [
+                RDPoDeposit(
+                  id: 'po-front',
+                  rdId: rd.id,
+                  depositedOn: DateTime(2026, 12, 10),
+                  installmentCount: 1,
+                  amount: 1000,
+                  paymentMode: RDPaymentMode.cash,
+                ),
+              ],
+              transactions: [
+                RDTransaction(
+                  id: 'tx-repay',
+                  rdId: rd.id,
+                  paidDate: DateTime(2026, 12, 15),
+                  amount: 1000,
+                  paymentMode: RDPaymentMode.upi,
+                ),
+              ],
+            ),
+            asOf: today,
+          )
+          .summary;
 
-        expect(sum.custodyDeltaCash, 0);
-        expect(sum.custodyDeltaBank, 0);
-        expect(sum.custodyDeltaCheque, 0);
-      },
-    );
+      expect(sum.custodyDeltaCash, 0);
+      expect(sum.custodyDeltaBank, 0);
+      expect(sum.custodyDeltaCheque, 0);
+    });
 
     test(
       'over-withdrawal produces signed negative inBank while preserving total',
@@ -414,9 +408,8 @@ void main() {
               child: MaterialApp(
                 theme: AppTheme.lightTheme,
                 builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: const TextScaler.linear(2.0)),
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(2.0)),
                   child: AppExpressiveTheme(child: child!),
                 ),
                 home: Scaffold(

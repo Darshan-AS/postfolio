@@ -3,18 +3,12 @@
 ///
 /// Carries the row's id and the original [cause], so the failure can be traced to one record
 /// instead of surfacing as an anonymous "something went wrong".
-class RowDecodeException implements Exception {
-  const RowDecodeException({
-    required this.rowId,
-    required this.cause,
-    this.stackTrace,
-  });
-
+class const RowDecodeException({
   /// Primary key of the row that failed, when the row has one.
-  final String? rowId;
-  final Object cause;
-  final StackTrace? stackTrace;
-
+  required final String? rowId,
+  required final Object cause,
+  final StackTrace? stackTrace,
+}) implements Exception {
   @override
   String toString() =>
       'RowDecodeException(row ${rowId ?? 'without id'}): $cause';

@@ -286,23 +286,21 @@ void main() {
           interestRate: 6.7,
         );
 
-        final expected78Projection =
-            ProjectionCalculator.calculateTD(
-                  principal: td.principalAmount,
-                  startDate: td.startDate,
-                  termYears: td.termYears,
-                  interestRate: td.interestRate,
-                  extensions: [
-                    DepositExtension(
-                      id: 'draft',
-                      extensionNo: 1,
-                      extendedFromDate: td.maturityDate,
-                      addedYears: 5,
-                      interestRate: 7.8,
-                    ),
-                  ],
-                )
-                as IncomeGeneration;
+        final expected78Projection = ProjectionCalculator.calculateTD(
+          principal: td.principalAmount,
+          startDate: td.startDate,
+          termYears: td.termYears,
+          interestRate: td.interestRate,
+          extensions: [
+            DepositExtension(
+              id: 'draft',
+              extensionNo: 1,
+              extendedFromDate: td.maturityDate,
+              addedYears: 5,
+              interestRate: 7.8,
+            ),
+          ],
+        ) as IncomeGeneration;
 
         final harness = await pumpHarness(
           tester,

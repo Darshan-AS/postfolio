@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,16 +45,14 @@ void main() {
   });
 
   test('the Android manifest opts the app in to predictive back', () {
-    final manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
 
     // Without the flag, Android 13 to 15 send a plain back key and never the gesture.
     // From Android 16 an app that targets API 36 is opted in by default.
     expect(
-      RegExp(
-        r'<application\b[^>]*android:enableOnBackInvokedCallback="true"',
-      ).hasMatch(manifest),
+      RegExp(r'<application\b[^>]*android:enableOnBackInvokedCallback="true"')
+          .hasMatch(manifest),
       isTrue,
     );
   });

@@ -165,41 +165,44 @@ void main() {
     expect(checkedDomainFiles, greaterThan(0));
   });
 
-  test('UI code does not override fontWeight directly on RobotoFlex styles', () {
-    // Excluded: `app_typography.dart` defines the theme roles; `launch_failure_app.dart`
-    // uses the system fallback font when fonts fail to load; `app_friendly_error_view.dart`
-    // pairs `fontWeight` with explicit `FontVariation('wght', ...)` in its error boundary.
-    const allowedPaths = {
-      'lib/core/theme/app_typography.dart',
-      'lib/core/bootstrap/launch_failure_app.dart',
-      'lib/core/widgets/feedback/app_friendly_error_view.dart',
-    };
-    final offenders = <String>[];
-    var checkedFiles = 0;
+  test(
+    'UI code does not override fontWeight directly on RobotoFlex styles',
+    () {
+      // Excluded: `app_typography.dart` defines the theme roles; `launch_failure_app.dart`
+      // uses the system fallback font when fonts fail to load; `app_friendly_error_view.dart`
+      // pairs `fontWeight` with explicit `FontVariation('wght', ...)` in its error boundary.
+      const allowedPaths = {
+        'lib/core/theme/app_typography.dart',
+        'lib/core/bootstrap/launch_failure_app.dart',
+        'lib/core/widgets/feedback/app_friendly_error_view.dart',
+      };
+      final offenders = <String>[];
+      var checkedFiles = 0;
 
-    for (final file in handWrittenDartFiles('lib')) {
-      final path = file.path.replaceAll(r'\', '/');
-      if (allowedPaths.contains(path)) continue;
-      checkedFiles++;
+      for (final file in handWrittenDartFiles('lib')) {
+        final path = file.path.replaceAll(r'\', '/');
+        if (allowedPaths.contains(path)) continue;
+        checkedFiles++;
 
-      final lines = file.readAsLinesSync();
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (isCommentLine(line) || !line.contains('fontWeight:')) continue;
-        offenders.add('$path:${i + 1}: ${line.trim()}');
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (isCommentLine(line) || !line.contains('fontWeight:')) continue;
+          offenders.add('$path:${i + 1}: ${line.trim()}');
+        }
       }
-    }
 
-    expect(
-      offenders,
-      isEmpty,
-      reason:
-          'RobotoFlex binds explicit FontVariation(wght) per role, so '
-          '.copyWith(fontWeight: ...) is silently ignored. Use '
-          'AppTypography.emphasizedOf(context) instead (.agents/rules/ui.md §3).',
-    );
-    expect(checkedFiles, greaterThan(0));
-  });
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'RobotoFlex binds explicit FontVariation(wght) per role, so '
+            '.copyWith(fontWeight: ...) is silently ignored. Use '
+            'AppTypography.emphasizedOf(context) instead (.agents/rules/ui.md §3).',
+      );
+      expect(checkedFiles, greaterThan(0));
+    },
+  );
 
   test('feature UI contains no hardcoded Text(...) string literals', () {
     final textLiteral = RegExp(r'''\bText\(\s*(['"])([^'"]{2,})\1''');
@@ -234,46 +237,9 @@ void main() {
     expect(checkedFiles, greaterThan(0));
   });
 
-  test(
-    'feature UI uses design tokens instead of raw numeric EdgeInsets/SizedBox/BorderRadius',
-    () {
-      final rawNumericSpacing = RegExp(
-        r'(?:EdgeInsets\.\w+|SizedBox|BorderRadius\.circular)\([^)]*\b(?:[2-9]|[1-9][0-9]+)(?:\.\d+)?\b',
-      );
-      final offenders = <String>[];
-      var checkedFiles = 0;
-
-      for (final file in handWrittenDartFiles('lib/features')) {
-        final path = file.path.replaceAll(r'\', '/');
-        checkedFiles++;
-        final lines = file.readAsLinesSync();
-        for (var i = 0; i < lines.length; i++) {
-          final line = lines[i];
-          if (isCommentLine(line)) continue;
-          if (!rawNumericSpacing.hasMatch(line)) continue;
-          if (line.contains('AppDimensions') ||
-              line.contains('AppShapes') ||
-              line.contains('AppSpacings')) {
-            continue;
-          }
-          offenders.add('$path:${i + 1}: ${line.trim()}');
-        }
-      }
-
-      expect(
-        offenders,
-        isEmpty,
-        reason:
-            'Use AppDimensions, AppSpacings, or AppShapes tokens instead of raw '
-            'numeric spacing/radii in lib/features/ (.agents/rules/ui.md §3).',
-      );
-      expect(checkedFiles, greaterThan(0));
-    },
-  );
-
-  test('feature UI uses App* wrappers instead of bypassed Material primitives', () {
-    final bypassedPrimitive = RegExp(
-      r'\b(?:Card|ListTile|ExpansionTile|Divider|showDialog|showModalBottomSheet|AlertDialog|MenuAnchor|PopupMenuButton)\(',
+  test('feature UI uses design tokens instead of raw numeric EdgeInsets/SizedBox/BorderRadius', () {
+    final rawNumericSpacing = RegExp(
+      r'(?:EdgeInsets\.\w+|SizedBox|BorderRadius\.circular)\([^)]*\b(?:[2-9]|[1-9][0-9]+)(?:\.\d+)?\b',
     );
     final offenders = <String>[];
     var checkedFiles = 0;
@@ -285,7 +251,12 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         if (isCommentLine(line)) continue;
-        if (!bypassedPrimitive.hasMatch(line)) continue;
+        if (!rawNumericSpacing.hasMatch(line)) continue;
+        if (line.contains('AppDimensions') ||
+            line.contains('AppShapes') ||
+            line.contains('AppSpacings')) {
+          continue;
+        }
         offenders.add('$path:${i + 1}: ${line.trim()}');
       }
     }
@@ -294,72 +265,30 @@ void main() {
       offenders,
       isEmpty,
       reason:
-          'Use AppGroup/AppGroupTile, AppDialogs, AppAdaptiveSheet, and AppMenu '
-          'instead of raw Material primitives in lib/features/ '
-          '(.agents/rules/ui.md §3–§5).',
+          'Use AppDimensions, AppSpacings, or AppShapes tokens instead of raw '
+          'numeric spacing/radii in lib/features/ (.agents/rules/ui.md §3).',
     );
     expect(checkedFiles, greaterThan(0));
   });
 
   test(
-    'async @riverpod providers do not call ref.watch(...) after await without a ref.mounted guard',
+    'feature UI uses App* wrappers instead of bypassed Material primitives',
     () {
+      final bypassedPrimitive = RegExp(
+        r'\b(?:Card|ListTile|ExpansionTile|Divider|showDialog|showModalBottomSheet|AlertDialog|MenuAnchor|PopupMenuButton)\(',
+      );
       final offenders = <String>[];
       var checkedFiles = 0;
 
-      for (final file in handWrittenDartFiles('lib')) {
+      for (final file in handWrittenDartFiles('lib/features')) {
         final path = file.path.replaceAll(r'\', '/');
-        final content = file.readAsStringSync();
-        if (!content.contains('@riverpod') && !content.contains('@Riverpod')) {
-          continue;
-        }
         checkedFiles++;
-
-        final lines = content.split('\n');
-        var inAsyncFn = false;
-        var braceDepth = 0;
-        var seenAwait = false;
-        var guardedSinceAwait = false;
-
+        final lines = file.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i];
-          final trimmed = line.trim();
           if (isCommentLine(line)) continue;
-
-          if (!inAsyncFn &&
-              trimmed.endsWith('async {') &&
-              !trimmed.startsWith('if ')) {
-            inAsyncFn = true;
-            braceDepth =
-                '{'.allMatches(line).length - '}'.allMatches(line).length;
-            seenAwait = false;
-            guardedSinceAwait = false;
-            continue;
-          }
-
-          if (inAsyncFn) {
-            if (trimmed.contains('ref.mounted')) {
-              guardedSinceAwait = true;
-            }
-            if (trimmed.contains('await ')) {
-              if (seenAwait &&
-                  !guardedSinceAwait &&
-                  trimmed.contains('ref.watch(')) {
-                offenders.add('$path:${i + 1}: $trimmed');
-              }
-              seenAwait = true;
-              guardedSinceAwait = false;
-            } else if (seenAwait &&
-                !guardedSinceAwait &&
-                trimmed.contains('ref.watch(')) {
-              offenders.add('$path:${i + 1}: $trimmed');
-            }
-            braceDepth +=
-                '{'.allMatches(line).length - '}'.allMatches(line).length;
-            if (braceDepth <= 0) {
-              inAsyncFn = false;
-            }
-          }
+          if (!bypassedPrimitive.hasMatch(line)) continue;
+          offenders.add('$path:${i + 1}: ${line.trim()}');
         }
       }
 
@@ -367,12 +296,83 @@ void main() {
         offenders,
         isEmpty,
         reason:
-            'Capture unconditional ref.watch(...) calls before the first await '
-            'and guard conditional post-await ref.watch(...) with `if (!ref.mounted)` '
-            'to prevent Riverpod 3 UnmountedRefException '
-            '(.agents/rules/architecture.md §1).',
+            'Use AppGroup/AppGroupTile, AppDialogs, AppAdaptiveSheet, and AppMenu '
+            'instead of raw Material primitives in lib/features/ '
+            '(.agents/rules/ui.md §3–§5).',
       );
       expect(checkedFiles, greaterThan(0));
     },
   );
+
+  test('async @riverpod providers do not call ref.watch(...) after await without a ref.mounted guard', () {
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib')) {
+      final path = file.path.replaceAll(r'\', '/');
+      final content = file.readAsStringSync();
+      if (!content.contains('@riverpod') && !content.contains('@Riverpod')) {
+        continue;
+      }
+      checkedFiles++;
+
+      final lines = content.split('\n');
+      var inAsyncFn = false;
+      var braceDepth = 0;
+      var seenAwait = false;
+      var guardedSinceAwait = false;
+
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final trimmed = line.trim();
+        if (isCommentLine(line)) continue;
+
+        if (!inAsyncFn &&
+            trimmed.endsWith('async {') &&
+            !trimmed.startsWith('if ')) {
+          inAsyncFn = true;
+          braceDepth =
+              '{'.allMatches(line).length - '}'.allMatches(line).length;
+          seenAwait = false;
+          guardedSinceAwait = false;
+          continue;
+        }
+
+        if (inAsyncFn) {
+          if (trimmed.contains('ref.mounted')) {
+            guardedSinceAwait = true;
+          }
+          if (trimmed.contains('await ')) {
+            if (seenAwait &&
+                !guardedSinceAwait &&
+                trimmed.contains('ref.watch(')) {
+              offenders.add('$path:${i + 1}: $trimmed');
+            }
+            seenAwait = true;
+            guardedSinceAwait = false;
+          } else if (seenAwait &&
+              !guardedSinceAwait &&
+              trimmed.contains('ref.watch(')) {
+            offenders.add('$path:${i + 1}: $trimmed');
+          }
+          braceDepth +=
+              '{'.allMatches(line).length - '}'.allMatches(line).length;
+          if (braceDepth <= 0) {
+            inAsyncFn = false;
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Capture unconditional ref.watch(...) calls before the first await '
+          'and guard conditional post-await ref.watch(...) with `if (!ref.mounted)` '
+          'to prevent Riverpod 3 UnmountedRefException '
+          '(.agents/rules/architecture.md §1).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
 }

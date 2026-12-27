@@ -315,7 +315,7 @@ class SupabaseRDLedgerRepository
   static Result<List<T>, String> _mapRows<T>(
     List<Map<String, dynamic>> rows,
     T Function(Map<String, dynamic>) fromJson,
-  ) => Success(List<T>.unmodifiable(decodeRows(rows, fromJson)));
+  ) => Success(List<T>.unmodifiableOf(decodeRows(rows, fromJson)));
 
   static Future<Result<void, String>> _guard(Future<void> Function() op) =>
       guardSupabaseCall(op, fallback: t.errors.ledgerUpdateFailed);

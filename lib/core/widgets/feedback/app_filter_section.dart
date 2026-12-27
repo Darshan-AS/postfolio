@@ -32,9 +32,8 @@ class AppFilterSection<T> extends StatelessWidget {
       children: [
         Text(
           title,
-          style: AppTypography.emphasizedOf(context).titleSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: AppTypography.emphasizedOf(context).titleSmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         AppSpacings.gapXs,
         AppButtonGroup<T>.multi(
