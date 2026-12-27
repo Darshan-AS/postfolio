@@ -486,6 +486,8 @@ recurringDeposits:
       bucketBank: "Bank (${count})"
       bucketCheque: "Chq (${count})"
       sort: "Sort"
+      searchAndFilter: "Search and filter"
+      closeSearch: "Close search"
       sortBySerial: "Serial number"
       sortByOverdue: "Overdue first"
       sortByName: "Customer name"

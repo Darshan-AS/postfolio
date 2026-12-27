@@ -4,11 +4,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
@@ -30,19 +32,26 @@ part 'hub_header/rd_hero_in_hand_card.dart';
 part 'hub_header/rd_live_cluster_tiles.dart';
 part 'hub_header/rd_paid_to_po_strip.dart';
 
-/// Sliver host for the Monthly Hub's 5 live KPIs (`In hand`, `Due`, `Overdue`, `Receivable`,
-/// `Settled`).
+/// Sliver host for the Monthly Hub's live KPIs (`In hand`, `Custody`, `Due`, `Overdue`,
+/// `Receivable`, `Settled`) plus the condensed `🔍` Search & filters toggle.
 ///
 /// * At normal/medium text scales (`<= AppDimensions.largeTextScale`), pins a
-///   [SliverPersistentHeader] that continuously morphs the exact 5 live KPI tiles into a
-///   **2-Row Micro-Dock** on mobile/tablet (slim full-width `In hand` over 1×4 cluster) or
-///   a **1-Row 5-Tile Dock** on wide desktop (`>= AppDimensions.breakpointExpanded`).
+///   [SliverPersistentHeader] that continuously morphs the tiles into a **2-Row Micro-Dock**
+///   on mobile/tablet (Row 1: `In hand | Cash bag & In bank › | 🔍`, Row 2: 1×4 cluster) or
+///   a **1-Row 7-Tile Dock** on wide desktop (`>= AppDimensions.breakpointExpanded`).
 /// * Above `AppDimensions.largeTextScale` (`2.0x` accessibility text), gracefully falls back
 ///   to a non-pinned vertical [SliverToBoxAdapter] so large text never clips or crowds the list.
 class RDHubHeaderSliver extends StatelessWidget {
   final Key? fallbackHeaderKey;
+  final bool isSearchDrawerOpen;
+  final VoidCallback? onToggleSearch;
 
-  const RDHubHeaderSliver({super.key, this.fallbackHeaderKey});
+  const RDHubHeaderSliver({
+    super.key,
+    this.fallbackHeaderKey,
+    this.isSearchDrawerOpen = false,
+    this.onToggleSearch,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +71,8 @@ class RDHubHeaderSliver extends StatelessWidget {
           delegate: _RDHubHeaderSliverDelegate(
             textScale: textScale,
             isExpandedWide: isExpandedWide,
+            isSearchDrawerOpen: isSearchDrawerOpen,
+            onToggleSearch: onToggleSearch,
           ),
         );
       },
@@ -72,12 +83,16 @@ class RDHubHeaderSliver extends StatelessWidget {
 class _RDHubHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   final double textScale;
   final bool isExpandedWide;
+  final bool isSearchDrawerOpen;
+  final VoidCallback? onToggleSearch;
   final double _maxExtent;
   final double _minExtent;
 
   _RDHubHeaderSliverDelegate({
     required this.textScale,
     required this.isExpandedWide,
+    required this.isSearchDrawerOpen,
+    required this.onToggleSearch,
   }) : _maxExtent = RDHubDockGeometry.extents(
          textScale: textScale,
          isExpandedWide: isExpandedWide,
@@ -105,22 +120,28 @@ class _RDHubHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
       progress: progress,
       textScale: textScale,
       isExpandedWide: isExpandedWide,
+      isSearchDrawerOpen: isSearchDrawerOpen,
+      onToggleSearch: onToggleSearch,
     );
   }
 
   @override
   bool shouldRebuild(covariant _RDHubHeaderSliverDelegate oldDelegate) =>
       oldDelegate.textScale != textScale ||
-      oldDelegate.isExpandedWide != isExpandedWide;
+      oldDelegate.isExpandedWide != isExpandedWide ||
+      oldDelegate.isSearchDrawerOpen != isSearchDrawerOpen ||
+      oldDelegate.onToggleSearch != onToggleSearch;
 }
 
 /// Live operational KPI header of the Monthly Hub:
-/// 1. Hero `In hand` (`✓ | ○`) live float card with proportional Cash / UPI / Bank / Cheque bar.
+/// 1. Hero `In hand` (`✓ | ○`) account filter tile connected to the physical `Custody`
+///    (`Cash bag` / `In bank` / `Move ›`) strip.
 /// 2. 2×2 M3E grouped live cluster (`Due`, `Overdue`, `Receivable`, `Settled`).
 ///
-/// When [progress] is provided (by [RDHubHeaderSliver]), interpolates all 5 live tiles
-/// continuously from expanded (`0.0`) to condensed (`1.0`). When [progress] is `null`
-/// (large-text fallback or direct standalone render), renders the static vertical layout.
+/// When [progress] is provided (by [RDHubHeaderSliver]), continuously hero-morphs all live
+/// tiles from expanded (`0.0`) to condensed (`1.0`) and reveals the trailing `🔍` Search &
+/// filters toggle tile during Phase 2. When [progress] is `null` (large-text fallback or
+/// direct standalone render), renders the static vertical layout.
 ///
 /// Rebuilds only on KPI or status-filter changes — never on a search keystroke or
 /// `Paid to PO` month step.
@@ -128,12 +149,16 @@ class RDHubHeader extends ConsumerWidget {
   final double? progress;
   final double textScale;
   final bool? isExpandedWide;
+  final bool isSearchDrawerOpen;
+  final VoidCallback? onToggleSearch;
 
   const RDHubHeader({
     super.key,
     this.progress,
     this.textScale = 1.0,
     this.isExpandedWide,
+    this.isSearchDrawerOpen = false,
+    this.onToggleSearch,
   });
 
   @override
@@ -155,7 +180,9 @@ class RDHubHeader extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSpacings.gapSm,
-              _HeroInHandCard(),
+              _HeroInHandTile(),
+              SizedBox(height: AppShapes.groupGap),
+              _CustodyStripTile(),
               AppSpacings.gapSm,
               _LiveCluster(),
               AppSpacings.gapXs,
@@ -193,11 +220,28 @@ class RDHubHeader extends ConsumerWidget {
                 children: [
                   Positioned.fromRect(
                     rect: geometry.inHand.rect,
-                    child: _HeroInHandCard(
+                    child: _HeroInHandTile(
                       geometry: geometry,
                       slot: geometry.inHand,
                     ),
                   ),
+                  Positioned.fromRect(
+                    rect: geometry.custody.rect,
+                    child: _CustodyStripTile(
+                      geometry: geometry,
+                      slot: geometry.custody,
+                    ),
+                  ),
+                  if (geometry.searchActionReveal > 0)
+                    Positioned.fromRect(
+                      rect: geometry.searchAction.rect,
+                      child: _DockSearchToggleTile(
+                        slot: geometry.searchAction,
+                        reveal: geometry.searchActionReveal,
+                        isOpen: isSearchDrawerOpen,
+                        onTap: onToggleSearch,
+                      ),
+                    ),
                   Positioned.fromRect(
                     rect: geometry.due.rect,
                     child: _LiveClusterTileHost(
