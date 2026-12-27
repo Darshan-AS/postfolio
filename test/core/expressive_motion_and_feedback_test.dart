@@ -1,6 +1,7 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:motor/motor.dart' show TrackBuilder;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
@@ -154,6 +155,85 @@ void main() {
         expect(AppSnackOverlay.activeMessages, isEmpty);
       },
     );
+
+    testWidgets(
+      'promotes a buried duplicate snack, runs shake track, and auto-dismisses cleanly',
+      (tester) async {
+        late BuildContext captured;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Builder(
+              builder: (context) {
+                captured = context;
+                return const Scaffold(body: SizedBox.shrink());
+              },
+            ),
+          ),
+        );
+
+        AppFeedback.showInfo(captured, 'First');
+        await tester.pump();
+        AppFeedback.showInfo(captured, 'Second');
+        await tester.pump();
+        expect(AppSnackOverlay.activeMessages, ['First', 'Second']);
+
+        // Promote mounted 'First' to front and exercise shakeAndRestartTimer() +
+        // multi-pill TrackBuilder retargeting.
+        AppFeedback.showInfo(captured, 'First');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(AppSnackOverlay.activeMessages, ['Second', 'First']);
+        expect(find.byType(AppSnackCard), findsNWidgets(2));
+        final frontTransforms = tester.widgetList<Transform>(
+          find.ancestor(
+            of: find.text('First'),
+            matching: find.byType(Transform),
+          ),
+        );
+        expect(
+          frontTransforms.any((t) => t.transform.getTranslation().x.abs() > 0),
+          isTrue,
+        );
+
+        // Let both auto-dismiss timers expire cleanly.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(AppSnackOverlay.activeMessages, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'renders snacks without ticking when disableAnimations is true',
+      (tester) async {
+        late BuildContext captured;
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) {
+                  captured = context;
+                  return const Scaffold(body: SizedBox.shrink());
+                },
+              ),
+            ),
+          ),
+        );
+
+        AppFeedback.showSuccess(captured, 'Reduced motion');
+        await tester.pump();
+        expect(find.text('Reduced motion'), findsOneWidget);
+        expect(find.byType(TrackBuilder), findsNothing);
+
+        AppFeedback.clearAll();
+        await tester.pump();
+        expect(AppSnackOverlay.activeMessages, isEmpty);
+      },
+    );
   });
 
   group('AppHaptics', () {
@@ -225,8 +305,95 @@ void main() {
       );
 
       await tester.tap(find.text('Remove'));
+      // Sample mid-Beat 1: pop shrinks/fades while slot heightFactor is still held at 1.0
+      // by TrackStep.sync until Beat 1 settles.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final midOpacity = tester.widget<Opacity>(
+        find.descendant(
+          of: find.byType(AppRemovalCollapse),
+          matching: find.byType(Opacity),
+        ),
+      );
+      final midAlign = tester.widget<Align>(
+        find.descendant(
+          of: find.byType(AppRemovalCollapse),
+          matching: find.byType(Align),
+        ),
+      );
+      expect(midOpacity.opacity, lessThan(1.0));
+      expect(midAlign.heightFactor, equals(1.0));
+      expect(removed, isFalse);
+
       await tester.pumpAndSettle();
       expect(removed, isTrue);
+    });
+
+    testWidgets(
+      'AppRemovalCollapse handles initial removing=true under disableAnimations and re-removal after revert',
+      (tester) async {
+        var initialRemovedCount = 0;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MaterialApp(
+              home: Scaffold(
+                body: AppRemovalCollapse(
+                  removing: true,
+                  onRemoved: () => initialRemovedCount++,
+                  child: const SizedBox(height: 60, child: Text('Initial')),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(initialRemovedCount, 1);
+
+        // Verify removing: false -> true -> false -> true invokes onRemoved again.
+        var removedCount = 0;
+        var removing = false;
+        late StateSetter updateState;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                updateState = setState;
+                return Scaffold(
+                  body: AppRemovalCollapse(
+                    removing: removing,
+                    onRemoved: () => removedCount++,
+                    child: const SizedBox(height: 60, child: Text('Reusable')),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        updateState(() => removing = true);
+        await tester.pumpAndSettle();
+        expect(removedCount, 1);
+
+        updateState(() => removing = false);
+        await tester.pumpAndSettle();
+
+        updateState(() => removing = true);
+        await tester.pumpAndSettle();
+        expect(removedCount, 2);
+      },
+    );
+
+    test('AppTheme.skeletonizerConfig memoizes identical color schemes', () {
+      final light = AppTheme.lightTheme.colorScheme;
+      final dark = AppTheme.darkTheme.colorScheme;
+      final first = AppTheme.skeletonizerConfig(light);
+      final second = AppTheme.skeletonizerConfig(light);
+      final darkConfig = AppTheme.skeletonizerConfig(dark);
+      expect(identical(first, second), isTrue);
+      expect(identical(first, darkConfig), isFalse);
+      expect(first.brightness, Brightness.light);
+      expect(darkConfig.brightness, Brightness.dark);
     });
   });
 

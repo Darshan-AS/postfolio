@@ -547,7 +547,7 @@ class RDLedgerController extends _$RDLedgerController {
         if (rdIds.contains(d.id)) d.id: d,
     };
 
-    if (ref.exists(recurringDepositsControllerProvider)) {
+    if (ref.read(recurringDepositsControllerProvider.exists)) {
       final loaded = ref.read(recurringDepositsControllerProvider).value;
       if (loaded != null) return pick(loaded);
     }

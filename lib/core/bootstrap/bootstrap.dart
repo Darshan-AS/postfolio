@@ -52,6 +52,9 @@ abstract final class Bootstrap {
     await Supabase.initialize(
       url: Env.supabaseUrl,
       publishableKey: Env.supabasePublishableKey,
+      realtimeLifecycleOptions: const RealtimeLifecycleOptions(
+        disconnectAfterPause: Duration(seconds: 45),
+      ),
     );
 
     if (_supportsCrashlytics) {

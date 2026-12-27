@@ -9,3 +9,6 @@ targets:
         options:
           map: false
           when: false
+      go_router_builder:
+        options:
+          duplicate_route_paths: error

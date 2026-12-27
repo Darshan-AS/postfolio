@@ -24,8 +24,34 @@ class AppRemovalCollapse extends StatefulWidget {
 }
 
 class _AppRemovalCollapseState extends State<AppRemovalCollapse> {
-  bool _collapsing = false;
+  static const Object _afterPop = Object();
+
+  static final _popTrack = Track<double>(
+    MotionConverter.single,
+    initial: 0.0,
+    motion: const MaterialSpringMotion.standardSpatialFast(),
+    debugLabel: 'removalPop',
+  );
+
+  static final _collapseTrack = Track<double>(
+    MotionConverter.single,
+    initial: 0.0,
+    motion: const MaterialSpringMotion.expressiveSpatialDefault(),
+    debugLabel: 'removalCollapse',
+  );
+
+  static final List<TrackAnimation> _removingAnimations = [
+    _popTrack(const [TrackStep.to(1.0), TrackStep.sync(token: _afterPop)]),
+    _collapseTrack(const [TrackStep.sync(token: _afterPop), TrackStep.to(1.0)]),
+  ];
+
+  static final List<TrackAnimation> _idleAnimations = [
+    _popTrack(const [TrackStep.to(0.0)]),
+    _collapseTrack(const [TrackStep.to(0.0)]),
+  ];
+
   bool _notified = false;
+  bool _postFrameScheduled = false;
 
   void _notifyOnce() {
     if (_notified) return;
@@ -33,16 +59,30 @@ class _AppRemovalCollapseState extends State<AppRemovalCollapse> {
     widget.onRemoved?.call();
   }
 
+  void _scheduleImmediateRemovalIfNeeded() {
+    if (!widget.removing || _notified || _postFrameScheduled) return;
+    if (!MediaQuery.disableAnimationsOf(context)) return;
+    _postFrameScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _postFrameScheduled = false;
+      if (mounted && widget.removing) _notifyOnce();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleImmediateRemovalIfNeeded();
+  }
+
   @override
   void didUpdateWidget(covariant AppRemovalCollapse oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.removing && widget.removing) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _notifyOnce();
-        });
-      }
+    if (!widget.removing) {
+      _notified = false;
+      return;
     }
+    _scheduleImmediateRemovalIfNeeded();
   }
 
   @override
@@ -51,42 +91,28 @@ class _AppRemovalCollapseState extends State<AppRemovalCollapse> {
       return widget.removing ? const SizedBox.shrink() : widget.child;
     }
 
-    return SingleMotionBuilder(
-      value: _collapsing ? 0 : 1,
-      motion: const MaterialSpringMotion.expressiveSpatialDefault(),
+    return TrackBuilder(
+      animations: widget.removing ? _removingAnimations : _idleAnimations,
       onAnimationStatusChanged: (status) {
-        if (status == AnimationStatus.completed && _collapsing) {
+        if (status == AnimationStatus.completed && widget.removing) {
           _notifyOnce();
         }
       },
-      builder: (context, slot, child) {
+      builder: (context, values, child) {
+        final pop = (1.0 - values(_popTrack)).clamp(0.0, 1.0);
+        final slot = (1.0 - values(_collapseTrack)).clamp(0.0, 1.0);
         return ClipRect(
           child: Align(
             alignment: Alignment.center,
-            heightFactor: slot < 0 ? 0.0 : slot,
-            child: child,
+            heightFactor: slot,
+            child: Opacity(
+              opacity: pop,
+              child: Transform.scale(scale: pop, child: child),
+            ),
           ),
         );
       },
-      child: SingleMotionBuilder(
-        value: widget.removing ? 0 : 1,
-        motion: const MaterialSpringMotion.standardSpatialFast(),
-        onAnimationStatusChanged: (status) {
-          if (status == AnimationStatus.completed &&
-              widget.removing &&
-              !_collapsing) {
-            setState(() => _collapsing = true);
-          }
-        },
-        builder: (context, pop, child) {
-          final t = pop.clamp(0.0, 1.0);
-          return Opacity(
-            opacity: t,
-            child: Transform.scale(scale: t, child: child),
-          );
-        },
-        child: widget.child,
-      ),
+      child: widget.child,
     );
   }
 }

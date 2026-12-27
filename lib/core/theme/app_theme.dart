@@ -77,15 +77,27 @@ class AppTheme {
 
   static final PageTransitionsTheme _pageTransitions = pageTransitionsTheme();
 
+  static final Map<(Brightness, Color, Color), SkeletonizerConfigData>
+  _skeletonizerConfigCache = {};
+
   /// Derives shimmer colors directly from the active [ColorScheme] so Dark Mode and Accessible
   /// Mode skeletons never fall back to light `ThemeData.fallback()` bones.
+  ///
+  /// Memoized by `(brightness, baseColor, highlightColor)` so `effectResolver` closure
+  /// identity never forces unnecessary `SkeletonizerConfig` descendant rebuilds.
   static SkeletonizerConfigData skeletonizerConfig(ColorScheme colorScheme) {
-    return SkeletonizerConfigData(
-      effect: ShimmerEffect(
-        baseColor: colorScheme.surfaceContainerHighest,
-        highlightColor: colorScheme.surfaceContainerLow,
-      ),
+    final key = (
+      colorScheme.brightness,
+      colorScheme.surfaceContainerHighest,
+      colorScheme.surfaceContainerLow,
     );
+    return _skeletonizerConfigCache.putIfAbsent(key, () {
+      final shimmer = ShimmerEffect(baseColor: key.$2, highlightColor: key.$3);
+      return SkeletonizerConfigData(
+        brightness: key.$1,
+        effectResolver: (_) => shimmer,
+      );
+    });
   }
 
   static ThemeData buildTheme(
