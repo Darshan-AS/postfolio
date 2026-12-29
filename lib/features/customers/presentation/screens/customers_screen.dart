@@ -57,63 +57,72 @@ class CustomersScreen extends HookConsumerWidget {
         WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
 
     Widget buildListPane(BuildContext context, bool isTwoPane) {
-      final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
+      final listHorizontalPadding = isTwoPane
+          ? AppDimensions.paddingNone
+          : null;
+      final listEndPadding = isTwoPane ? AppDimensions.paddingMd : null;
       final content = Column(
         children: [
           AppSpacings.gapSm,
-          AppSearchBar(
-            query: criteria.searchQuery,
-            hintText: t.customers.searchHint,
-            horizontalPadding: listHorizontalPadding,
-            onChanged: (val) => ref
-                .read(customerListCriteriaProvider.notifier)
-                .updateSearch(val),
-            trailing: [
-              IconButton(
-                tooltip: t.sorting.title,
-                icon: Badge(
-                  isLabelVisible:
-                      criteria.sortField != CustomerSortField.name ||
-                      criteria.sortDirection != SortDirection.asc,
-                  smallSize: AppDimensions.badgeSizeSm,
-                  child: const AppIcon(
-                    HugeIcons.strokeRoundedSorting01,
-                    size: AppDimensions.iconMd,
-                  ),
-                ),
-                onPressed: () {
-                  AppSortBottomSheet.show(
-                    context: context,
-                    builder: (context) => Consumer(
-                      builder: (context, ref, _) {
-                        final criteria = ref.watch(
-                          customerListCriteriaProvider,
-                        );
-                        return AppSortBottomSheet<CustomerSortField>(
-                          title: t.sorting.title,
-                          fields: CustomerSortField.values,
-                          selectedField: criteria.sortField,
-                          selectedDirection: criteria.sortDirection,
-                          fieldLabelBuilder: (f) => f.label,
-                          directionLabelBuilder: (f, d) => f.directionLabel(d),
-                          onSelected: (field, direction) {
-                            ref
-                                .read(customerListCriteriaProvider.notifier)
-                                .updateSortField(field);
-                            ref
-                                .read(customerListCriteriaProvider.notifier)
-                                .updateSortDirection(direction);
-                          },
-                          onReset: () => ref
-                              .read(customerListCriteriaProvider.notifier)
-                              .clearSort(),
-                        );
-                      },
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              end: listEndPadding ?? AppDimensions.paddingNone,
+            ),
+            child: AppSearchBar(
+              query: criteria.searchQuery,
+              hintText: t.customers.searchHint,
+              horizontalPadding: listHorizontalPadding,
+              onChanged: (val) => ref
+                  .read(customerListCriteriaProvider.notifier)
+                  .updateSearch(val),
+              trailing: [
+                IconButton(
+                  tooltip: t.sorting.title,
+                  icon: Badge(
+                    isLabelVisible:
+                        criteria.sortField != CustomerSortField.name ||
+                        criteria.sortDirection != SortDirection.asc,
+                    smallSize: AppDimensions.badgeSizeSm,
+                    child: const AppIcon(
+                      HugeIcons.strokeRoundedSorting01,
+                      size: AppDimensions.iconMd,
                     ),
-                  );
-                },
-              ),
-            ],
+                  ),
+                  onPressed: () {
+                    AppSortBottomSheet.show(
+                      context: context,
+                      builder: (context) => Consumer(
+                        builder: (context, ref, _) {
+                          final criteria = ref.watch(
+                            customerListCriteriaProvider,
+                          );
+                          return AppSortBottomSheet<CustomerSortField>(
+                            title: t.sorting.title,
+                            fields: CustomerSortField.values,
+                            selectedField: criteria.sortField,
+                            selectedDirection: criteria.sortDirection,
+                            fieldLabelBuilder: (f) => f.label,
+                            directionLabelBuilder: (f, d) =>
+                                f.directionLabel(d),
+                            onSelected: (field, direction) {
+                              ref
+                                  .read(customerListCriteriaProvider.notifier)
+                                  .updateSortField(field);
+                              ref
+                                  .read(customerListCriteriaProvider.notifier)
+                                  .updateSortDirection(direction);
+                            },
+                            onReset: () => ref
+                                .read(customerListCriteriaProvider.notifier)
+                                .clearSort(),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
           AppSpacings.gapMd,
           Expanded(
@@ -125,6 +134,7 @@ class CustomersScreen extends HookConsumerWidget {
                   state: customersState,
                   scrollController: scrollController,
                   horizontalPadding: listHorizontalPadding,
+                  endPadding: listEndPadding,
                   emptyMessage: t.customers.noCustomersFound,
                   hasActiveFilters: criteria.searchQuery.isNotEmpty,
                   onClearFilters: () => ref

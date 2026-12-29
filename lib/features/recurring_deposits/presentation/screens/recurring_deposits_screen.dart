@@ -180,10 +180,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                 message: t.recurringDeposits.noDepositsFound,
               ),
             )
-          : const AppPageContainer(
-              width: AppPageWidth.expanded,
-              child: RDMonthlyOperationsView(),
-            ),
+          : const RDMonthlyOperationsView(),
     );
   }
 
@@ -200,111 +197,121 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     required bool showHeaderCreate,
     required String? effectiveSelectedId,
   }) {
-    final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
+    final listHorizontalPadding = isTwoPane ? AppDimensions.paddingNone : null;
+    final listEndPadding = isTwoPane ? AppDimensions.paddingMd : null;
     final content = Column(
       children: [
         AppSpacings.gapSm,
-        AppSearchBar(
-          query: criteria.searchQuery,
-          hintText: t.recurringDeposits.searchHint,
-          horizontalPadding: listHorizontalPadding,
-          onChanged: (val) => ref
-              .read(recurringListCriteriaProvider.notifier)
-              .updateSearch(val),
-          trailing: [
-            IconButton(
-              tooltip: t.sorting.title,
-              icon: Badge(
-                isLabelVisible:
-                    criteria.sortField != RDSortField.serialNo ||
-                    criteria.sortDirection != SortDirection.asc,
-                smallSize: AppDimensions.badgeSizeSm,
-                child: const AppIcon(
-                  HugeIcons.strokeRoundedSorting01,
-                  size: AppDimensions.iconMd,
-                ),
-              ),
-              onPressed: () {
-                AppSortBottomSheet.show(
-                  context: context,
-                  builder: (context) => Consumer(
-                    builder: (context, ref, _) {
-                      final criteria = ref.watch(recurringListCriteriaProvider);
-                      return AppSortBottomSheet<RDSortField>(
-                        title: t.sorting.title,
-                        fields: RDSortField.values,
-                        selectedField: criteria.sortField,
-                        selectedDirection: criteria.sortDirection,
-                        fieldLabelBuilder: (f) => f.label,
-                        directionLabelBuilder: (f, d) => f.directionLabel(d),
-                        onSelected: (field, direction) {
-                          ref
-                              .read(recurringListCriteriaProvider.notifier)
-                              .updateSortField(field);
-                          ref
-                              .read(recurringListCriteriaProvider.notifier)
-                              .updateSortDirection(direction);
-                        },
-                        onReset: () => ref
-                            .read(recurringListCriteriaProvider.notifier)
-                            .clearSort(),
-                      );
-                    },
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            end: listEndPadding ?? AppDimensions.paddingNone,
+          ),
+          child: AppSearchBar(
+            query: criteria.searchQuery,
+            hintText: t.recurringDeposits.searchHint,
+            horizontalPadding: listHorizontalPadding,
+            onChanged: (val) => ref
+                .read(recurringListCriteriaProvider.notifier)
+                .updateSearch(val),
+            trailing: [
+              IconButton(
+                tooltip: t.sorting.title,
+                icon: Badge(
+                  isLabelVisible:
+                      criteria.sortField != RDSortField.serialNo ||
+                      criteria.sortDirection != SortDirection.asc,
+                  smallSize: AppDimensions.badgeSizeSm,
+                  child: const AppIcon(
+                    HugeIcons.strokeRoundedSorting01,
+                    size: AppDimensions.iconMd,
                   ),
-                );
-              },
-            ),
-            IconButton(
-              tooltip: t.filters.title,
-              icon: Badge(
-                isLabelVisible: activeFilterCount > 0,
-                label: Text('$activeFilterCount'),
-                child: const AppIcon(
-                  HugeIcons.strokeRoundedFilter,
-                  size: AppDimensions.iconMd,
                 ),
+                onPressed: () {
+                  AppSortBottomSheet.show(
+                    context: context,
+                    builder: (context) => Consumer(
+                      builder: (context, ref, _) {
+                        final criteria = ref.watch(
+                          recurringListCriteriaProvider,
+                        );
+                        return AppSortBottomSheet<RDSortField>(
+                          title: t.sorting.title,
+                          fields: RDSortField.values,
+                          selectedField: criteria.sortField,
+                          selectedDirection: criteria.sortDirection,
+                          fieldLabelBuilder: (f) => f.label,
+                          directionLabelBuilder: (f, d) => f.directionLabel(d),
+                          onSelected: (field, direction) {
+                            ref
+                                .read(recurringListCriteriaProvider.notifier)
+                                .updateSortField(field);
+                            ref
+                                .read(recurringListCriteriaProvider.notifier)
+                                .updateSortDirection(direction);
+                          },
+                          onReset: () => ref
+                              .read(recurringListCriteriaProvider.notifier)
+                              .clearSort(),
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
-              onPressed: () {
-                AppFilterBottomSheet.show(
-                  context: context,
-                  builder: (context) => Consumer(
-                    builder: (context, ref, child) {
-                      final criteria = ref.watch(recurringListCriteriaProvider);
-                      return AppFilterBottomSheet(
-                        title: t.filters.title,
-                        onClearAll: () => ref
-                            .read(recurringListCriteriaProvider.notifier)
-                            .clearFilters(),
-                        filterSections: [
-                          AppFilterSection<MaturityUrgency>(
-                            title: t.filters.sections.urgency,
-                            options: const [
-                              MaturityUrgency.matured,
-                              MaturityUrgency.maturingSoon,
-                            ],
-                            selectedOptions: criteria.urgencyFilters,
-                            labelBuilder: (urgency) => urgency.displayName,
-                            onSelected: (urgency) => ref
-                                .read(recurringListCriteriaProvider.notifier)
-                                .toggleUrgencyFilter(urgency),
-                          ),
-                          AppFilterSection<RecurringDepositStatus>(
-                            title: t.filters.sections.status,
-                            options: RecurringDepositStatus.values,
-                            selectedOptions: criteria.statusFilters,
-                            labelBuilder: (status) => status.displayName,
-                            onSelected: (status) => ref
-                                .read(recurringListCriteriaProvider.notifier)
-                                .toggleFilter(status),
-                          ),
-                        ],
-                      );
-                    },
+              IconButton(
+                tooltip: t.filters.title,
+                icon: Badge(
+                  isLabelVisible: activeFilterCount > 0,
+                  label: Text('$activeFilterCount'),
+                  child: const AppIcon(
+                    HugeIcons.strokeRoundedFilter,
+                    size: AppDimensions.iconMd,
                   ),
-                );
-              },
-            ),
-          ],
+                ),
+                onPressed: () {
+                  AppFilterBottomSheet.show(
+                    context: context,
+                    builder: (context) => Consumer(
+                      builder: (context, ref, child) {
+                        final criteria = ref.watch(
+                          recurringListCriteriaProvider,
+                        );
+                        return AppFilterBottomSheet(
+                          title: t.filters.title,
+                          onClearAll: () => ref
+                              .read(recurringListCriteriaProvider.notifier)
+                              .clearFilters(),
+                          filterSections: [
+                            AppFilterSection<MaturityUrgency>(
+                              title: t.filters.sections.urgency,
+                              options: const [
+                                MaturityUrgency.matured,
+                                MaturityUrgency.maturingSoon,
+                              ],
+                              selectedOptions: criteria.urgencyFilters,
+                              labelBuilder: (urgency) => urgency.displayName,
+                              onSelected: (urgency) => ref
+                                  .read(recurringListCriteriaProvider.notifier)
+                                  .toggleUrgencyFilter(urgency),
+                            ),
+                            AppFilterSection<RecurringDepositStatus>(
+                              title: t.filters.sections.status,
+                              options: RecurringDepositStatus.values,
+                              selectedOptions: criteria.statusFilters,
+                              labelBuilder: (status) => status.displayName,
+                              onSelected: (status) => ref
+                                  .read(recurringListCriteriaProvider.notifier)
+                                  .toggleFilter(status),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
         AppSpacings.gapMd,
         Expanded(
@@ -316,6 +323,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                 state: depositsState,
                 scrollController: scrollController,
                 horizontalPadding: listHorizontalPadding,
+                endPadding: listEndPadding,
                 listKey: PageStorageKey<String>(
                   'rd_accounts_scroll_$sessionKey',
                 ),

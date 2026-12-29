@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -61,43 +62,71 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final hasRail = ShellLayoutScope.hasRailOf(context);
     final effectiveTrailing = hasRail
         ? null
         : (trailing ?? ShellLayoutScope.trailingActionOf(context));
     final pageMargin = WindowLayout.pageMarginOf(context);
-    // The 32dp avatar sits 8dp inside its 48dp IconButton, so 8dp trailing inset
-    // aligns its outer edge on the 16dp compact page margin; when no trailing
-    // avatar is present, align actions flush with the full responsive pageMargin.
+    // The 32dp avatar sits 8dp inside its 48dp IconButton, so subtracting 8dp from
+    // pageMargin aligns its outer visual edge flush with pageMargin on every width
+    // class (`8dp` compact, `16dp` medium+).
     final endPadding = effectiveTrailing != null
-        ? AppDimensions.paddingSm
+        ? (pageMargin - AppDimensions.paddingSm).clamp(0.0, pageMargin)
         : pageMargin;
+    final namesRoute =
+        defaultTargetPlatform != TargetPlatform.iOS &&
+        defaultTargetPlatform != TargetPlatform.macOS;
 
-    final titleWidget = titleControl == null
-        ? AppBarTitle(title)
-        : Semantics(
-            container: true,
-            label: title,
-            // Chrome of a fixed height: its labels stop growing where the navigation
-            // bar's do, and the control shrinks rather than push the actions out.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: AppDimensions.largeTextScale,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: titleControl,
+    final titleWidget = Semantics(
+      header: true,
+      namesRoute: namesRoute,
+      child: titleControl == null
+          ? AppBarTitle(title)
+          : Semantics(
+              container: true,
+              label: title,
+              // Chrome of a fixed height: its labels stop growing where the navigation
+              // bar's do, and the control shrinks rather than push the actions out.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: AppDimensions.largeTextScale,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: titleControl,
+                ),
               ),
             ),
-          );
+    );
+
+    final actionsIconTheme =
+        theme.appBarTheme.actionsIconTheme ??
+        IconThemeData(color: theme.colorScheme.onSurfaceVariant);
+
+    final trailingControls =
+        (actions != null && actions!.isNotEmpty) || effectiveTrailing != null
+        ? DefaultTextStyle(
+            style: theme.textTheme.bodyMedium ?? const TextStyle(),
+            child: IconTheme.merge(
+              data: actionsIconTheme,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (actions != null && actions!.isNotEmpty) ...[
+                    AppSpacings.gapSm,
+                    ...actions!,
+                  ],
+                  ?effectiveTrailing,
+                ],
+              ),
+            ),
+          )
+        : null;
 
     final row = Row(
       children: [
         Expanded(child: titleWidget),
-        if (actions != null && actions!.isNotEmpty) ...[
-          AppSpacings.gapSm,
-          ...actions!,
-        ],
-        ?effectiveTrailing,
+        ?trailingControls,
       ],
     );
 
@@ -112,6 +141,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       automaticallyImplyLeading: false,
+      excludeHeaderSemantics: true,
       titleSpacing: AppDimensions.paddingNone,
       title: Padding(
         padding: EdgeInsetsDirectional.only(start: pageMargin, end: endPadding),

@@ -73,120 +73,133 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
         WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
 
     Widget buildListPane(BuildContext context, bool isTwoPane) {
-      final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
+      final listHorizontalPadding = isTwoPane
+          ? AppDimensions.paddingNone
+          : null;
+      final listEndPadding = isTwoPane ? AppDimensions.paddingMd : null;
       final content = Column(
         children: [
           AppSpacings.gapSm,
-          AppSearchBar(
-            query: criteria.searchQuery,
-            hintText: t.oneTimeDeposits.searchHint,
-            horizontalPadding: listHorizontalPadding,
-            onChanged: (val) => ref
-                .read(oneTimeListCriteriaProvider.notifier)
-                .updateSearch(val),
-            trailing: [
-              IconButton(
-                tooltip: t.sorting.title,
-                icon: Badge(
-                  isLabelVisible:
-                      criteria.sortField != OTDSortField.maturityDate ||
-                      criteria.sortDirection != SortDirection.asc,
-                  smallSize: AppDimensions.badgeSizeSm,
-                  child: const AppIcon(
-                    HugeIcons.strokeRoundedSorting01,
-                    size: AppDimensions.iconMd,
-                  ),
-                ),
-                onPressed: () {
-                  AppSortBottomSheet.show(
-                    context: context,
-                    builder: (context) => Consumer(
-                      builder: (context, ref, _) {
-                        final criteria = ref.watch(oneTimeListCriteriaProvider);
-                        return AppSortBottomSheet<OTDSortField>(
-                          title: t.sorting.title,
-                          fields: OTDSortField.values,
-                          selectedField: criteria.sortField,
-                          selectedDirection: criteria.sortDirection,
-                          fieldLabelBuilder: (f) => f.label,
-                          directionLabelBuilder: (f, d) => f.directionLabel(d),
-                          onSelected: (field, direction) {
-                            ref
-                                .read(oneTimeListCriteriaProvider.notifier)
-                                .updateSortField(field);
-                            ref
-                                .read(oneTimeListCriteriaProvider.notifier)
-                                .updateSortDirection(direction);
-                          },
-                          onReset: () => ref
-                              .read(oneTimeListCriteriaProvider.notifier)
-                              .clearSort(),
-                        );
-                      },
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              end: listEndPadding ?? AppDimensions.paddingNone,
+            ),
+            child: AppSearchBar(
+              query: criteria.searchQuery,
+              hintText: t.oneTimeDeposits.searchHint,
+              horizontalPadding: listHorizontalPadding,
+              onChanged: (val) => ref
+                  .read(oneTimeListCriteriaProvider.notifier)
+                  .updateSearch(val),
+              trailing: [
+                IconButton(
+                  tooltip: t.sorting.title,
+                  icon: Badge(
+                    isLabelVisible:
+                        criteria.sortField != OTDSortField.maturityDate ||
+                        criteria.sortDirection != SortDirection.asc,
+                    smallSize: AppDimensions.badgeSizeSm,
+                    child: const AppIcon(
+                      HugeIcons.strokeRoundedSorting01,
+                      size: AppDimensions.iconMd,
                     ),
-                  );
-                },
-              ),
-              IconButton(
-                tooltip: t.filters.title,
-                icon: Badge(
-                  isLabelVisible: activeFilterCount > 0,
-                  label: Text('$activeFilterCount'),
-                  child: const AppIcon(
-                    HugeIcons.strokeRoundedFilter,
-                    size: AppDimensions.iconMd,
                   ),
+                  onPressed: () {
+                    AppSortBottomSheet.show(
+                      context: context,
+                      builder: (context) => Consumer(
+                        builder: (context, ref, _) {
+                          final criteria = ref.watch(
+                            oneTimeListCriteriaProvider,
+                          );
+                          return AppSortBottomSheet<OTDSortField>(
+                            title: t.sorting.title,
+                            fields: OTDSortField.values,
+                            selectedField: criteria.sortField,
+                            selectedDirection: criteria.sortDirection,
+                            fieldLabelBuilder: (f) => f.label,
+                            directionLabelBuilder: (f, d) =>
+                                f.directionLabel(d),
+                            onSelected: (field, direction) {
+                              ref
+                                  .read(oneTimeListCriteriaProvider.notifier)
+                                  .updateSortField(field);
+                              ref
+                                  .read(oneTimeListCriteriaProvider.notifier)
+                                  .updateSortDirection(direction);
+                            },
+                            onReset: () => ref
+                                .read(oneTimeListCriteriaProvider.notifier)
+                                .clearSort(),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
-                onPressed: () {
-                  AppFilterBottomSheet.show(
-                    context: context,
-                    builder: (context) => Consumer(
-                      builder: (context, ref, child) {
-                        final criteria = ref.watch(oneTimeListCriteriaProvider);
-                        return AppFilterBottomSheet(
-                          title: t.filters.title,
-                          onClearAll: () => ref
-                              .read(oneTimeListCriteriaProvider.notifier)
-                              .clearFilters(),
-                          filterSections: [
-                            AppFilterSection<MaturityUrgency>(
-                              title: t.filters.sections.urgency,
-                              options: const [
-                                MaturityUrgency.matured,
-                                MaturityUrgency.maturingSoon,
-                              ],
-                              selectedOptions: criteria.urgencyFilters,
-                              labelBuilder: (urgency) => urgency.displayName,
-                              onSelected: (urgency) => ref
-                                  .read(oneTimeListCriteriaProvider.notifier)
-                                  .toggleUrgencyFilter(urgency),
-                            ),
-                            AppFilterSection<OneTimeDepositStatus>(
-                              title: t.filters.sections.status,
-                              options: OneTimeDepositStatus.values,
-                              selectedOptions: criteria.statusFilters,
-                              labelBuilder: (status) => status.displayName,
-                              onSelected: (status) => ref
-                                  .read(oneTimeListCriteriaProvider.notifier)
-                                  .toggleStatusFilter(status),
-                            ),
-                            AppFilterSection<OneTimeSchemeType>(
-                              title: t.filters.sections.scheme,
-                              options: OneTimeSchemeType.values,
-                              selectedOptions: criteria.schemeFilters,
-                              labelBuilder: (type) => type.shortName,
-                              onSelected: (type) => ref
-                                  .read(oneTimeListCriteriaProvider.notifier)
-                                  .toggleSchemeFilter(type),
-                            ),
-                          ],
-                        );
-                      },
+                IconButton(
+                  tooltip: t.filters.title,
+                  icon: Badge(
+                    isLabelVisible: activeFilterCount > 0,
+                    label: Text('$activeFilterCount'),
+                    child: const AppIcon(
+                      HugeIcons.strokeRoundedFilter,
+                      size: AppDimensions.iconMd,
                     ),
-                  );
-                },
-              ),
-            ],
+                  ),
+                  onPressed: () {
+                    AppFilterBottomSheet.show(
+                      context: context,
+                      builder: (context) => Consumer(
+                        builder: (context, ref, child) {
+                          final criteria = ref.watch(
+                            oneTimeListCriteriaProvider,
+                          );
+                          return AppFilterBottomSheet(
+                            title: t.filters.title,
+                            onClearAll: () => ref
+                                .read(oneTimeListCriteriaProvider.notifier)
+                                .clearFilters(),
+                            filterSections: [
+                              AppFilterSection<MaturityUrgency>(
+                                title: t.filters.sections.urgency,
+                                options: const [
+                                  MaturityUrgency.matured,
+                                  MaturityUrgency.maturingSoon,
+                                ],
+                                selectedOptions: criteria.urgencyFilters,
+                                labelBuilder: (urgency) => urgency.displayName,
+                                onSelected: (urgency) => ref
+                                    .read(oneTimeListCriteriaProvider.notifier)
+                                    .toggleUrgencyFilter(urgency),
+                              ),
+                              AppFilterSection<OneTimeDepositStatus>(
+                                title: t.filters.sections.status,
+                                options: OneTimeDepositStatus.values,
+                                selectedOptions: criteria.statusFilters,
+                                labelBuilder: (status) => status.displayName,
+                                onSelected: (status) => ref
+                                    .read(oneTimeListCriteriaProvider.notifier)
+                                    .toggleStatusFilter(status),
+                              ),
+                              AppFilterSection<OneTimeSchemeType>(
+                                title: t.filters.sections.scheme,
+                                options: OneTimeSchemeType.values,
+                                selectedOptions: criteria.schemeFilters,
+                                labelBuilder: (type) => type.shortName,
+                                onSelected: (type) => ref
+                                    .read(oneTimeListCriteriaProvider.notifier)
+                                    .toggleSchemeFilter(type),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
           AppSpacings.gapMd,
           Expanded(
@@ -198,6 +211,7 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
                   state: depositsState,
                   scrollController: scrollController,
                   horizontalPadding: listHorizontalPadding,
+                  endPadding: listEndPadding,
                   emptyMessage: t.oneTimeDeposits.noDepositsFound,
                   hasActiveFilters:
                       criteria.searchQuery.isNotEmpty || activeFilterCount > 0,

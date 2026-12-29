@@ -132,6 +132,7 @@ class AppGroupListView extends StatelessWidget {
     this.controller,
     this.listKey,
     this.horizontalPadding,
+    this.endPadding,
     this.bottomPadding = AppDimensions.listBottomPaddingFAB,
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.onDrag,
   });
@@ -146,22 +147,29 @@ class AppGroupListView extends StatelessWidget {
   final ScrollController? controller;
   final Key? listKey;
 
-  /// Horizontal inset on both sides. Defaults to [WindowLayout.pageMarginOf].
+  /// Horizontal inset on both sides (or leading side when [endPadding] is set).
+  /// Defaults to [WindowLayout.pageMarginOf].
   final double? horizontalPadding;
+
+  /// Optional trailing inset overriding [horizontalPadding] (used inside
+  /// two-pane list panes to reserve a scrollbar gutter without indenting the
+  /// leading edge away from [ShellAppBar]).
+  final double? endPadding;
   final double bottomPadding;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
   @override
   Widget build(BuildContext context) {
-    final inset = horizontalPadding ?? WindowLayout.pageMarginOf(context);
+    final startInset = horizontalPadding ?? WindowLayout.pageMarginOf(context);
+    final endInset = endPadding ?? startInset;
     return ListView.builder(
       key: listKey,
       controller: controller,
       keyboardDismissBehavior: keyboardDismissBehavior,
-      padding: EdgeInsets.fromLTRB(
-        inset,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        startInset,
         0,
-        inset,
+        endInset,
         bottomPadding + MediaQuery.viewPaddingOf(context).bottom,
       ),
       itemCount: itemCount,

@@ -989,19 +989,115 @@ void main() {
     );
 
     testWidgets(
-      'ShellAppBar caps ultra-wide header alignment to contentWidth (1280dp / 1440dp)',
+      'ShellAppBar aligns pixel-for-pixel with AppScrollPage and ListDetailScaffold at 1920px, supports RTL, and keeps actions out of header semantics',
       (tester) async {
-        for (final preset in [AppPageWidth.wide, AppPageWidth.expanded]) {
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.extraLargeDesktop,
-            Scaffold(
+        final semantics = tester.ensureSemantics();
+
+        // 1. ShellAppBar(wide 1280dp) vs AppScrollPage(wide 1280dp) + header semantics isolation.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.extraLargeDesktop,
+          Scaffold(
+            appBar: ShellAppBar(
+              title: 'Dashboard',
+              contentWidth: AppPageWidth.wide,
+              actions: [
+                AppButton(
+                  key: const ValueKey('shell_header_cta'),
+                  label: 'New',
+                  size: AppButtonSize.small,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+            body: const AppScrollPage(
+              width: AppPageWidth.wide,
+              child: SizedBox(
+                key: ValueKey('scroll_body_box'),
+                width: double.infinity,
+                height: 120,
+              ),
+            ),
+          ),
+        );
+
+        final dashTitle = tester.getRect(find.text('Dashboard'));
+        final dashCta = tester.getRect(
+          find.byKey(const ValueKey('shell_header_cta')),
+        );
+        final dashBody = tester.getRect(
+          find.byKey(const ValueKey('scroll_body_box')),
+        );
+        expect(dashTitle.left, closeTo(dashBody.left, 1.0));
+        expect(dashCta.right, closeTo(dashBody.right, 1.0));
+        expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('shell_header_cta')))
+              .getSemanticsData()
+              .flagsCollection
+              .isHeader,
+          isFalse,
+        );
+
+        // 2. ShellAppBar(expanded 1440dp) vs ListDetailScaffold(1440dp) edges at 1920px.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.extraLargeDesktop,
+          Scaffold(
+            appBar: ShellAppBar(
+              title: 'Customers',
+              actions: [
+                AppButton(
+                  key: const ValueKey('shell_list_cta'),
+                  label: 'Add Customer',
+                  size: AppButtonSize.small,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+            body: ListDetailScaffold(
+              selectedId: 'a',
+              emptyDetailPlaceholder: const SizedBox.shrink(),
+              listPaneBuilder: (context, isTwoPane) => const SizedBox(
+                key: ValueKey('list_pane_edge'),
+                width: double.infinity,
+                height: 80,
+              ),
+              detailPaneBuilder: (context, id) => const SizedBox(
+                key: ValueKey('detail_pane_edge'),
+                width: double.infinity,
+                height: 80,
+              ),
+            ),
+          ),
+        );
+
+        final listTitle = tester.getRect(find.text('Customers'));
+        final listCta = tester.getRect(
+          find.byKey(const ValueKey('shell_list_cta')),
+        );
+        final listEdge = tester.getRect(
+          find.byKey(const ValueKey('list_pane_edge')),
+        );
+        final detailEdge = tester.getRect(
+          find.byKey(const ValueKey('detail_pane_edge')),
+        );
+        expect(listTitle.left, closeTo(listEdge.left, 1.0));
+        expect(listCta.right, closeTo(detailEdge.right, 1.5));
+
+        // 3. RTL ultra-wide alignment mirrors title to right edge and CTA to left edge.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.extraLargeDesktop,
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
               appBar: ShellAppBar(
                 title: 'Workspace',
-                contentWidth: preset,
+                contentWidth: AppPageWidth.expanded,
                 actions: [
                   AppButton(
-                    key: const ValueKey('shell_header_cta'),
+                    key: const ValueKey('rtl_cta'),
                     label: 'New',
                     size: AppButtonSize.small,
                     onPressed: () {},
@@ -1010,17 +1106,18 @@ void main() {
               ),
               body: const SizedBox.shrink(),
             ),
-          );
-
-          final titleRect = tester.getRect(find.text('Workspace'));
-          final ctaRect = tester.getRect(
-            find.byKey(const ValueKey('shell_header_cta')),
-          );
-          final expectedLeft = (1920.0 - preset.maxWidth) / 2.0;
-          final expectedRight = expectedLeft + preset.maxWidth;
-          expect(titleRect.left, closeTo(expectedLeft, 1.0));
-          expect(ctaRect.right, closeTo(expectedRight, 1.0));
-        }
+          ),
+        );
+        final rtlTitle = tester.getRect(find.text('Workspace'));
+        final rtlCta = tester.getRect(find.byKey(const ValueKey('rtl_cta')));
+        const expectedStart =
+            (1920.0 - AppDimensions.maxExpandedCanvasWidth) / 2.0;
+        expect(rtlCta.left, closeTo(expectedStart, 1.0));
+        expect(
+          rtlTitle.right,
+          closeTo(expectedStart + AppDimensions.maxExpandedCanvasWidth, 1.0),
+        );
+        semantics.dispose();
       },
     );
 

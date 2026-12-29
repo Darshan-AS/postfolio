@@ -106,6 +106,11 @@ class ListDetailScaffold extends StatelessWidget {
               layout: layout,
             );
         final gap = hingeSplit?.gapWidth ?? layout.paneGap;
+        const scrollbarGutter = AppDimensions.paddingMd;
+        final innerGap = hingeSplit != null
+            ? (gap - scrollbarGutter).clamp(0.0, gap)
+            : (gap - scrollbarGutter).clamp(0.0, gap);
+        final absorbedGutter = gap - innerGap;
         final margin = layout.pageMargin;
 
         final scheme = Theme.of(context).colorScheme;
@@ -121,40 +126,68 @@ class ListDetailScaffold extends StatelessWidget {
           detailChild = emptyDetailPlaceholder;
         }
 
+        final detailPane = Expanded(
+          child: PrimaryScrollController.none(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                top: AppDimensions.paddingSm,
+                end: hingeSplit != null ? margin : AppDimensions.paddingNone,
+                bottom: AppDimensions.paddingLg,
+              ),
+              child: Material(
+                color: scheme.page,
+                shape: AppShapes.rounded(
+                  AppShapes.extraLarge,
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(
+                      alpha: AppDimensions.opacityHairline,
+                    ),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: detailChild,
+              ),
+            ),
+          ),
+        );
+
+        if (hingeSplit != null) {
+          return Padding(
+            padding: EdgeInsetsDirectional.only(start: margin),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: (listWidth - margin + absorbedGutter).clamp(
+                    280.0,
+                    constraints.maxWidth,
+                  ),
+                  child: listPaneBuilder(context, true),
+                ),
+                SizedBox(width: innerGap),
+                detailPane,
+              ],
+            ),
+          );
+        }
+
         final row = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: listWidth, child: listPaneBuilder(context, true)),
-            SizedBox(width: gap),
-            Expanded(
-              child: PrimaryScrollController.none(
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    top: AppDimensions.paddingSm,
-                    end: margin,
-                    bottom: AppDimensions.paddingLg,
-                  ),
-                  child: Material(
-                    color: scheme.page,
-                    shape: AppShapes.rounded(
-                      AppShapes.extraLarge,
-                      side: BorderSide(
-                        color: scheme.outlineVariant.withValues(
-                          alpha: AppDimensions.opacityHairline,
-                        ),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: detailChild,
-                  ),
-                ),
-              ),
+            SizedBox(
+              width: listWidth + absorbedGutter,
+              child: listPaneBuilder(context, true),
             ),
+            SizedBox(width: innerGap),
+            detailPane,
           ],
         );
 
-        if (hingeSplit != null) return row;
-        return AppPageContainer(width: AppPageWidth.expanded, child: row);
+        return AppPageContainer(
+          width: AppPageWidth.expanded,
+          applyHorizontalPadding: true,
+          child: row,
+        );
       },
     );
   }

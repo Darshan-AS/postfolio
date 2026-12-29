@@ -488,6 +488,15 @@ void main() {
             reason:
                 '${entry.name} should omit mobile FAB when ShellAppBar Create CTA is shown',
           );
+          if (entry.name == 'CustomersScreen') {
+            // Embedded CustomerDetailScreen inside ListDetailScaffold also
+            // promotes its + Add deposit menu to the detail header with no FAB.
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+            expect(find.byType(AppFabMenu), findsNothing);
+          }
 
           final tiles = find.byType(EntityListTile);
           expect(tiles, findsWidgets);
@@ -710,6 +719,41 @@ void main() {
           RDTransactionsTab.poDeposits,
         );
         expect(tester.takeException(), isNull);
+
+        // Verify compact phone (360x800) and large-text desktop (1280x800 @ 2.0x)
+        // keep AppFabMenu and omit the header Add button.
+        for (final variant in <(Size, double)>[
+          (const Size(360, 800), 1.0),
+          (const Size(1280, 800), 2.0),
+        ]) {
+          tester.view.physicalSize = variant.$1;
+          tester.view.devicePixelRatio = 1.0;
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    disableAnimations: true,
+                    textScaler: TextScaler.linear(variant.$2),
+                  ),
+                  child: child!,
+                ),
+                home: CustomerDetailScreen(
+                  customerId: source.customers.first.id,
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(
+            find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+            findsNothing,
+          );
+          expect(find.byType(AppFabMenu), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });
