@@ -189,42 +189,38 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
-    testWidgets('a dialog on medium and a trailing side sheet on desktop', (
-      tester,
-    ) async {
-      await openSort(tester, size: const Size(768, 800));
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-      // No drag handle in a dialog: the title must not sit on its top edge.
-      final surface = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(Dialog),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(
-        tester.getRect(find.text('Sort By')).top - surface.top,
-        greaterThanOrEqualTo(16),
-      );
+    testWidgets(
+      'a centered 460dp modal dialog on medium and desktop viewports',
+      (tester) async {
+        for (final viewport in [const Size(768, 800), desktop]) {
+          await openSort(tester, size: viewport);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing);
+          // No drag handle in a dialog: the title must not sit on its top edge,
+          // and width stays focused at AppDimensions.dialogMaxWidth (460dp).
+          final surface = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(
+            tester.getRect(find.text('Sort By')).top - surface.top,
+            greaterThanOrEqualTo(16),
+          );
+          expect(
+            surface.width,
+            lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
+          );
 
-      await tester.tap(find.byTooltip(t.common.close));
-      await tester.pumpAndSettle();
-
-      await openSort(tester, size: desktop);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(BottomSheet), findsNothing);
-      final sheetRect = tester.getRect(
-        find
-            .ancestor(of: find.text('Sort By'), matching: find.byType(Material))
-            .first,
-      );
-      expect(sheetRect.right, closeTo(desktop.width, 1));
-      expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1));
-    });
+          await tester.tap(find.byTooltip(t.common.close));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
   });
 
   group('AppFilterBottomSheet', () {
@@ -383,29 +379,32 @@ void main() {
       }
     });
 
-    testWidgets('a dialog on medium and a trailing side sheet on desktop', (
-      tester,
-    ) async {
-      await openFilters(tester, size: const Size(768, 800));
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
+    testWidgets(
+      'a centered 460dp modal dialog on medium and desktop viewports',
+      (tester) async {
+        for (final viewport in [const Size(768, 800), desktop]) {
+          await openFilters(tester, size: viewport);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing);
+          final surface = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(
+            surface.width,
+            lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
+          );
 
-      await tester.tap(find.byTooltip(t.common.close));
-      await tester.pumpAndSettle();
-
-      await openFilters(tester, size: desktop);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(BottomSheet), findsNothing);
-      final sheetRect = tester.getRect(
-        find
-            .ancestor(of: find.text('Filters'), matching: find.byType(Material))
-            .first,
-      );
-      expect(sheetRect.right, closeTo(desktop.width, 1));
-      expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1));
-    });
+          await tester.tap(find.byTooltip(t.common.close));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
   });
 
   group('EntityListTile', () {

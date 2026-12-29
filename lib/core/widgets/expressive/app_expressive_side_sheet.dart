@@ -38,7 +38,7 @@ class AppExpressiveSideSheetRoute<T> extends PopupRoute<T> {
   bool _popped = false;
 
   @override
-  Color? get barrierColor => Colors.black54;
+  Color? get barrierColor => Colors.black26;
 
   @override
   bool get barrierDismissible => isDismissible;

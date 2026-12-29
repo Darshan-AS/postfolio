@@ -1,25 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_sheet.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_side_sheet.dart';
 import 'package:stupid_simple_sheet/stupid_simple_sheet.dart';
 
-/// How [AppAdaptiveSheet.show] presents a sheet on wide screens (`>= 840 dp`).
-enum AppSheetPresentation {
-  /// Centered Material 3 dialog (`560 dp` max width) — best for focused
-  /// transactional actions (Collect, Deposit, Transfer, Close/Extend).
-  dialog,
+/// Semantic role of an adaptive overlay presented via [AppAdaptiveSheet.show].
+///
+/// Keeping overlays grouped into two intent-driven roles ensures consistent UX
+/// across Phone, Tablet, and Desktop without per-screen container branching.
+enum AppSheetRole {
+  /// Focused modal dialog (`460 dp` max width on Medium+, spring bottom sheet
+  /// on Compact phone) — used for Sort, Filter, transactional money/lifecycle
+  /// flows, searchable pickers, and informational sheets.
+  modal,
 
-  /// Trailing Material 3 Expressive modal side sheet (`380 dp` wide) — best for
-  /// contextual overlays (Filters, Sort, RD Month Inspector) so the underlying
-  /// list or passbook stays visible beside the sheet.
-  sideSheet,
+  /// Contextual inspector (`380 dp` trailing M3E side sheet with a light scrim
+  /// on Expanded+, `460 dp` dialog on Medium, spring bottom sheet on Compact
+  /// phone) — keeps the underlying list or passbook visible beside the sheet.
+  inspector,
 }
 
 /// Presents [builder] as a spring-physics modal bottom sheet on compact screens
-/// (`< 600 dp`), a centered dialog on medium screens (`600..839 dp`), and either
-/// a centered dialog or a trailing M3E modal side sheet on expanded+ screens
-/// (`>= 840 dp`) according to [widePresentation].
+/// (`< 600 dp`), a centered `460 dp` dialog on medium screens (`600..839 dp`),
+/// and either a centered `460 dp` dialog ([AppSheetRole.modal]) or a trailing
+/// M3E modal side sheet ([AppSheetRole.inspector]) on expanded+ screens
+/// (`>= 840 dp`).
 ///
 /// Compact non-scrollable sheets use [AppExpressiveSheetRoute]; scrollable
 /// sheets (`isScrollable: true`) use [StupidSimpleSheetRoute] for seamless
@@ -27,8 +34,6 @@ enum AppSheetPresentation {
 /// [BottomSheet] (`enableDrag: false`) so [BottomSheetThemeData] and drag
 /// handle styling remain consistent.
 abstract final class AppAdaptiveSheet {
-  static const double _dialogMaxWidth = 560.0;
-
   /// Standard maximum viewport height fraction (`78%`) for bounded-list sheets
   /// (pickers, changelogs) when presented as a compact bottom sheet or dialog.
   static const double boundedHeightFraction = 0.78;
@@ -57,7 +62,7 @@ abstract final class AppAdaptiveSheet {
     bool isDismissible = true,
     bool isScrollable = false,
     double? maxHeightFraction,
-    AppSheetPresentation widePresentation = AppSheetPresentation.dialog,
+    AppSheetRole role = AppSheetRole.modal,
   }) {
     assert(
       maxHeightFraction == null ||
@@ -122,7 +127,7 @@ abstract final class AppAdaptiveSheet {
       );
     }
 
-    if (widePresentation == AppSheetPresentation.sideSheet &&
+    if (role == AppSheetRole.inspector &&
         widthClass >= WindowWidthClass.expanded) {
       return navigator.push<T>(
         AppExpressiveSideSheetRoute<T>(
@@ -139,15 +144,17 @@ abstract final class AppAdaptiveSheet {
     return showDialog<T>(
       context: context,
       barrierDismissible: isDismissible,
+      barrierColor: Colors.black38,
       builder: (ctx) => Dialog(
         // Same surface as the bottom sheet, so the content looks the same in both
         // containers. On the default dialog surface a text field's tonal fill is the same
         // colour as the dialog and only its outline shows.
         backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerLow,
+        shape: AppShapes.rounded(AppShapes.extraLarge),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: _dialogMaxWidth,
+            maxWidth: AppDimensions.dialogMaxWidth,
             maxHeight: maxHeightFraction != null
                 ? MediaQuery.sizeOf(ctx).height * maxHeightFraction
                 : double.infinity,

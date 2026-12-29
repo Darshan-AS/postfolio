@@ -748,31 +748,32 @@ void main() {
 
   group('AppAdaptiveSheet trailing M3E side sheet & AppNavigationRail expanded', () {
     testWidgets(
-      'AppAdaptiveSheet opens BottomSheet on compact, Dialog on medium, and SideSheet on expanded+',
+      'AppAdaptiveSheet inspector opens BottomSheet on compact, Dialog on medium, and SideSheet on expanded+, while modal stays a 460dp Dialog on wide',
       (tester) async {
-        Widget buildHost() => Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () {
-                AppAdaptiveSheet.show<void>(
-                  context,
-                  widePresentation: AppSheetPresentation.sideSheet,
-                  builder: (_) => const Padding(
-                    padding: EdgeInsets.all(AppDimensions.paddingLg),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppSheetHeader(title: 'Filters'),
-                        Text('Sheet Body'),
-                      ],
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Open'),
-            ),
-          ),
-        );
+        Widget buildHost({AppSheetRole role = AppSheetRole.inspector}) =>
+            Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () {
+                    AppAdaptiveSheet.show<void>(
+                      context,
+                      role: role,
+                      builder: (_) => const Padding(
+                        padding: EdgeInsets.all(AppDimensions.paddingLg),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppSheetHeader(title: 'Inspector'),
+                            Text('Sheet Body'),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            );
 
         // Compact phone -> BottomSheet
         await ViewportMatrix.pumpPreset(
@@ -822,6 +823,31 @@ void main() {
         expect(sheetRect.right, closeTo(1440, 1.0));
         expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
         expect(sheetRect.height, closeTo(900, 1.0));
+        Navigator.of(tester.element(find.text('Sheet Body'))).pop();
+        await tester.pumpAndSettle();
+
+        // Large desktop + AppSheetRole.modal -> centered 460dp Dialog
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          buildHost(role: AppSheetRole.modal),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+        final modalSurface = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(Dialog),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(
+          modalSurface.width,
+          lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
+        );
       },
     );
 

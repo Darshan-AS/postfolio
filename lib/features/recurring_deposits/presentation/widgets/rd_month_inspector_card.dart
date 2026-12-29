@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
@@ -36,7 +37,7 @@ Future<void> showRDMonthInspectorSheet(
 }) {
   return AppAdaptiveSheet.show<void>(
     context,
-    widePresentation: AppSheetPresentation.sideSheet,
+    role: AppSheetRole.inspector,
     builder: (sheetContext) => RDMonthInspectorSheet(
       rdId: rdId,
       installmentNo: installmentNo,
@@ -336,22 +337,40 @@ class _InspectorBody extends ConsumerWidget {
         ),
     ];
 
+    final showCloseButton = !AppAdaptiveSheet.isCompact(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         // Title and status share a line when they fit; the track drops below otherwise.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppDimensions.paddingSm,
-          runSpacing: AppDimensions.paddingXs,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              inst.fullMonthYearLabel,
-              style: AppTypography.emphasizedOf(context).titleLarge,
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppDimensions.paddingSm,
+                runSpacing: AppDimensions.paddingXs,
+                children: [
+                  Text(
+                    inst.fullMonthYearLabel,
+                    style: AppTypography.emphasizedOf(context).titleLarge,
+                  ),
+                  RDHubStageCapsule(track: inst.stepTrackAt(now)),
+                ],
+              ),
             ),
-            RDHubStageCapsule(track: inst.stepTrackAt(now)),
+            if (showCloseButton)
+              IconButton(
+                tooltip: t.common.close,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const AppIcon(
+                  HugeIcons.strokeRoundedCancel01,
+                  size: AppDimensions.iconMd,
+                ),
+              ),
           ],
         ),
         AppSpacings.gapLg,
