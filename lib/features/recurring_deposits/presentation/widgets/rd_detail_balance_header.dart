@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -64,9 +65,11 @@ class RDDetailBalanceHeader extends ConsumerWidget {
         ? (depositedThrough / total).clamp(0.0, 1.0)
         : 0.0;
 
-    final depositedPrincipal = projection?.poDepositedPrincipal ?? 0.0;
     final totalPrincipal =
         projection?.totalScheduledPrincipal ?? deposit.totalScheduledAmount;
+    final depositedPrincipal = isFirstLoad
+        ? totalPrincipal
+        : (projection?.poDepositedPrincipal ?? 0.0);
 
     final owed = summary?.owedByCustomer ?? 0.0;
     final credit = summary?.customerCredit ?? 0.0;
@@ -124,7 +127,13 @@ class RDDetailBalanceHeader extends ConsumerWidget {
     // Deduplicate milestone status: one calm "Through <month>" pill when customer & PO match.
     // Omit Owes when the Collect row displays it, and omit In hand when the Deposit row displays it.
     final pills = <({String text, Color bg, Color fg})>[];
-    if (!isFirstLoad) {
+    if (isFirstLoad) {
+      pills.add((
+        text: tabs.notStartedYet,
+        bg: scheme.inset,
+        fg: scheme.onSurfaceVariant,
+      ));
+    } else {
       if (paidThrough == 0 && depositedThrough == 0) {
         pills.add((
           text: tabs.notStartedYet,
@@ -203,7 +212,7 @@ class RDDetailBalanceHeader extends ConsumerWidget {
     );
     final monthsLabel = Text(
       tabs.monthsProgress(
-        done: depositedThrough.toString(),
+        done: (isFirstLoad ? total : depositedThrough).toString(),
         total: total.toString(),
       ),
       maxLines: 1,
@@ -225,56 +234,74 @@ class RDDetailBalanceHeader extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!isFirstLoad && total > 0) ...[
-              if (stacked) ...[
-                Text(tabs.passbookBalanceLabel, style: metaStyle),
-                heroAmount,
-                Wrap(
-                  spacing: AppDimensions.paddingSm,
-                  runSpacing: AppDimensions.paddingXxs,
-                  children: [ofTotal, monthsLabel],
+            if (total > 0) ...[
+              ExcludeSemantics(
+                excluding: isFirstLoad,
+                child: Skeletonizer(
+                  enabled: isFirstLoad,
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(tabs.passbookBalanceLabel, style: metaStyle),
+                            heroAmount,
+                            Wrap(
+                              spacing: AppDimensions.paddingSm,
+                              runSpacing: AppDimensions.paddingXxs,
+                              children: [ofTotal, monthsLabel],
+                            ),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Flexible(child: heroAmount),
+                                  AppSpacings.gapXs,
+                                  ofTotal,
+                                ],
+                              ),
+                            ),
+                            AppSpacings.gapSm,
+                            monthsLabel,
+                          ],
+                        ),
                 ),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(child: heroAmount),
-                          AppSpacings.gapXs,
-                          ofTotal,
-                        ],
-                      ),
-                    ),
-                    AppSpacings.gapSm,
-                    monthsLabel,
-                  ],
-                ),
+              ),
               AppSpacings.gapXxs,
             ],
             AppLinearProgress(
-              // Wavy indeterminate only while the very first projection is loading.
               value: isFirstLoad ? null : progress,
-              wavy: isFirstLoad,
               semanticsLabel: tabs.passbookBalanceLabel,
             ),
             if (pills.isNotEmpty) ...[
               AppSpacings.gapXs,
-              Wrap(
-                spacing: AppDimensions.paddingXs,
-                runSpacing: AppDimensions.paddingXs,
-                children: [
-                  for (final pill in pills)
-                    _HeaderStatusPill(
-                      label: pill.text,
-                      backgroundColor: pill.bg,
-                      foregroundColor: pill.fg,
-                    ),
-                ],
+              ExcludeSemantics(
+                excluding: isFirstLoad,
+                child: Skeletonizer(
+                  enabled: isFirstLoad,
+                  child: Wrap(
+                    spacing: AppDimensions.paddingXs,
+                    runSpacing: AppDimensions.paddingXs,
+                    children: [
+                      for (final pill in pills)
+                        Skeleton.leaf(
+                          enabled: isFirstLoad,
+                          child: _HeaderStatusPill(
+                            label: pill.text,
+                            backgroundColor: pill.bg,
+                            foregroundColor: pill.fg,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ],

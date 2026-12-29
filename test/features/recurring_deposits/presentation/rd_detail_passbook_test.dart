@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
@@ -11,6 +12,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
@@ -1466,43 +1468,171 @@ void main() {
     );
 
     testWidgets(
-      'RDDetailBalanceHeader shows wavy progress on first load and settles to flat LinearProgressIndicator once loaded',
+      'RDDetailBalanceHeader shows skeletonized summary with flat LinearProgressIndicator on first load and settles without vertical jump',
       (tester) async {
         final projection = const RDLedgerProjector().project(
           RDLedgerFacts(deposit: rd.copyWith(initialPaidInstallments: 12)),
           asOf: today,
         );
 
-        Widget buildHeader(AsyncValue<RDLedgerProjection> projectionAsync) =>
-            ProviderScope(
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Scaffold(
-                  body: RDDetailBalanceHeader(
-                    deposit: rd.copyWith(initialPaidInstallments: 12),
-                    projectionAsync: projectionAsync,
-                    poDeposits: const [],
-                    isBusy: false,
+        Widget buildHeader(
+          AsyncValue<RDLedgerProjection> projectionAsync, {
+          RecurringDeposit? customDeposit,
+          ThemeData? theme,
+          double textScale = 1.0,
+          double width = 412,
+        }) {
+          final effectiveTheme = theme ?? AppTheme.lightTheme;
+          return ProviderScope(
+            child: MaterialApp(
+              theme: effectiveTheme,
+              home: SkeletonizerConfig(
+                data: AppTheme.skeletonizerConfig(effectiveTheme.colorScheme),
+                child: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 800),
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: Scaffold(
+                    body: SizedBox(
+                      width: width,
+                      child: RDDetailBalanceHeader(
+                        deposit:
+                            customDeposit ??
+                            rd.copyWith(initialPaidInstallments: 12),
+                        projectionAsync: projectionAsync,
+                        poDeposits: const [],
+                        isBusy: false,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            );
+            ),
+          );
+        }
+
+        final skeletonizerFinder = find.bySubtype<Skeletonizer>();
+        final skeletonLeafFinder = find.bySubtype<Skeleton>();
+        final excludeSemanticsFinder = find.descendant(
+          of: find.byType(RDDetailBalanceHeader),
+          matching: find.byType(ExcludeSemantics),
+        );
 
         await tester.pumpWidget(buildHeader(const AsyncLoading()));
         await tester.pump(const Duration(milliseconds: 50));
-        expect(
-          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
-          isTrue,
+        final loadingProgress = tester.widget<AppLinearProgress>(
+          find.byType(AppLinearProgress),
         );
-        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(loadingProgress.wavy, isFalse);
+        expect(loadingProgress.value, isNull);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+        final loadingSkeletonizers = tester
+            .widgetList<Skeletonizer>(skeletonizerFinder)
+            .toList();
+        expect(loadingSkeletonizers, hasLength(2));
+        expect(loadingSkeletonizers.every((s) => s.enabled), isTrue);
+
+        final loadingLeaves = tester
+            .widgetList<Skeleton>(skeletonLeafFinder)
+            .toList();
+        expect(loadingLeaves, hasLength(1));
+        expect(loadingLeaves.single.enabled, isTrue);
+
+        final loadingExcludes = tester
+            .widgetList<ExcludeSemantics>(excludeSemanticsFinder)
+            .toList();
+        expect(loadingExcludes, hasLength(2));
+        expect(loadingExcludes.every((e) => e.excluding), isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(ExcludeSemantics),
+            matching: find.byType(AppLinearProgress),
+          ),
+          findsNothing,
+        );
+
+        final loadingTileHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
 
         await tester.pumpWidget(buildHeader(AsyncData(projection)));
         await tester.pumpAndSettle();
-        expect(
-          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
-          isFalse,
+        final loadedProgress = tester.widget<AppLinearProgress>(
+          find.byType(AppLinearProgress),
         );
+        expect(loadedProgress.wavy, isFalse);
+        expect(loadedProgress.value, isNotNull);
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+        final loadedSkeletonizers = tester
+            .widgetList<Skeletonizer>(skeletonizerFinder)
+            .toList();
+        expect(loadedSkeletonizers, hasLength(2));
+        expect(loadedSkeletonizers.every((s) => !s.enabled), isTrue);
+        expect(
+          tester
+              .widgetList<Skeleton>(skeletonLeafFinder)
+              .every((s) => !s.enabled),
+          isTrue,
+        );
+        expect(
+          tester
+              .widgetList<ExcludeSemantics>(excludeSemanticsFinder)
+              .every((e) => !e.excluding),
+          isTrue,
+        );
+
+        final loadedTileHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
+        expect(loadedTileHeight, closeTo(loadingTileHeight, 2.0));
+
+        // Large-text stacked mode (360dp @ 2.0x) holds height cleanly without overflow.
+        await tester.pumpWidget(
+          buildHeader(
+            const AsyncLoading(),
+            theme: AppTheme.darkTheme,
+            textScale: 2.0,
+            width: 360,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        final stackedLoadingHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
+
+        await tester.pumpWidget(
+          buildHeader(
+            AsyncData(projection),
+            theme: AppTheme.darkTheme,
+            textScale: 2.0,
+            width: 360,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(AppGroupTile).first).height,
+          closeTo(stackedLoadingHeight, 16.0),
+        );
+
+        // Edge case: zero-tenure deposit during first load under Accessible Light theme.
+        await tester.pumpWidget(
+          buildHeader(
+            const AsyncLoading(),
+            customDeposit: rd.copyWith(termYears: 0, termMonths: 0),
+            theme: AppTheme.accessibleLightTheme,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.widgetList<Skeletonizer>(skeletonizerFinder),
+          hasLength(1),
+        );
       },
     );
   });
