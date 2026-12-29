@@ -2,16 +2,19 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
 import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
+import 'package:postfolio/core/widgets/expressive/app_menu.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
@@ -106,10 +109,51 @@ class CustomerDetailScreen extends ConsumerWidget {
             CustomerSavingsBankSection(customer: Customer.dummy),
         ];
 
+        final showHeaderAdd =
+            !AppDimensions.isLargeText(context) &&
+            (embedded ||
+                WindowLayout.widthClassOf(context) >= WindowWidthClass.large);
+
         final scaffold = EntityDetailScaffold(
           appBarTitle: t.customers.customerDetails,
           embedded: embedded,
           onExpandFullScreen: onExpandFullScreen,
+          headerActions: [
+            if (showHeaderAdd)
+              Center(
+                child: AppMenu(
+                  entries: [
+                    AppMenuEntry(
+                      label: t.recurringDeposits.newDeposit,
+                      icon: const AppIcon(
+                        HugeIcons.strokeRoundedTransaction,
+                        size: AppDimensions.iconSm,
+                      ),
+                      onPressed: () =>
+                          RecurringDepositCreateRoute(customerId: customerId)
+                              .push(context),
+                    ),
+                    AppMenuEntry(
+                      label: t.oneTimeDeposits.newDeposit,
+                      icon: const AppIcon(
+                        HugeIcons.strokeRoundedMoneyReceiveSquare,
+                        size: AppDimensions.iconSm,
+                      ),
+                      onPressed: () =>
+                          OneTimeDepositCreateRoute(customerId: customerId)
+                              .push(context),
+                    ),
+                  ],
+                  anchorBuilder: (context, open) => AppButton.tonal(
+                    key: const ValueKey('customer_detail_add_deposit_button'),
+                    label: t.common.add,
+                    icon: HugeIcons.strokeRoundedAdd01,
+                    size: AppButtonSize.small,
+                    onPressed: open,
+                  ),
+                ),
+              ),
+          ],
           // The list's record lacks the savings account and its nominees.
           bodyLoading: isBodyLoading,
           onRefresh: () async {
@@ -209,26 +253,28 @@ class CustomerDetailScreen extends ConsumerWidget {
               ],
             ],
           ),
-          floatingActionButton: AppFabMenu(
-            icon: HugeIcons.strokeRoundedAdd01,
-            closeIcon: HugeIcons.strokeRoundedCancel01,
-            actions: [
-              AppFabMenuAction(
-                label: t.recurringDeposits.title,
-                icon: HugeIcons.strokeRoundedTransaction,
-                onPressed: () =>
-                    RecurringDepositCreateRoute(customerId: customerId)
-                        .push(context),
-              ),
-              AppFabMenuAction(
-                label: t.oneTimeDeposits.title,
-                icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
-                onPressed: () =>
-                    OneTimeDepositCreateRoute(customerId: customerId)
-                        .push(context),
-              ),
-            ],
-          ),
+          floatingActionButton: showHeaderAdd
+              ? null
+              : AppFabMenu(
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  closeIcon: HugeIcons.strokeRoundedCancel01,
+                  actions: [
+                    AppFabMenuAction(
+                      label: t.recurringDeposits.title,
+                      icon: HugeIcons.strokeRoundedTransaction,
+                      onPressed: () =>
+                          RecurringDepositCreateRoute(customerId: customerId)
+                              .push(context),
+                    ),
+                    AppFabMenuAction(
+                      label: t.oneTimeDeposits.title,
+                      icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
+                      onPressed: () =>
+                          OneTimeDepositCreateRoute(customerId: customerId)
+                              .push(context),
+                    ),
+                  ],
+                ),
           body: bodySections,
           secondaryBody: hasDeposits
               ? [CustomerDepositsSection(customerId: customerId)]

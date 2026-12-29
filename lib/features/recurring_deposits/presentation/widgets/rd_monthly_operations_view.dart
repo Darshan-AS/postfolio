@@ -247,86 +247,103 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
           final paneGap = WindowLayout.paneGapOf(context);
           const scrollbarGutter = AppDimensions.paddingMd;
           final innerGap = (paneGap - scrollbarGutter).clamp(0.0, paneGap);
-          final endMargin = (pageMargin - scrollbarGutter).clamp(
+          final outerHorizontal = (pageMargin - scrollbarGutter).clamp(
             0.0,
             pageMargin,
           );
           body = Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: pageMargin,
-              end: endMargin,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width:
-                      AppDimensions.supportingPaneWidthLarge + scrollbarGutter,
-                  child: AppRefreshIndicator(
-                    onRefresh: onRefresh,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsetsDirectional.only(
-                        end: scrollbarGutter,
-                        bottom:
-                            AppDimensions.paddingXl +
-                            MediaQuery.viewPaddingOf(context).bottom,
-                      ),
-                      child: const Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          RDHubPaidToPoStrip(horizontalPadding: 0),
-                          RDHubHeader(progress: null, horizontalPadding: 0),
-                        ],
-                      ),
-                    ),
-                  ),
+            padding: EdgeInsets.symmetric(horizontal: outerHorizontal),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth:
+                      AppDimensions.maxExpandedCanvasWidth +
+                      (2 * scrollbarGutter),
                 ),
-                SizedBox(width: innerGap),
-                Expanded(
-                  child: Column(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: scrollbarGutter,
+                  ),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: scrollbarGutter,
-                        ),
-                        child: RDHubToolbar(
-                          searchFocusNode: inlineSearchFocusNode,
-                          horizontalPadding: 0,
-                          inlineRowOnWide: true,
-                        ),
-                      ),
-                      Expanded(
-                        child: PrimaryScrollController(
-                          controller: scrollController,
-                          child: AppRefreshIndicator(
-                            onRefresh: onRefresh,
-                            child: CustomScrollView(
-                              key: PageStorageKey<String>(
-                                'rd_monthly_hub_scroll_$sessionKey',
-                              ),
-                              controller: scrollController,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              slivers: const [
-                                SliverPadding(
-                                  padding: EdgeInsetsDirectional.only(
-                                    end: scrollbarGutter,
-                                  ),
-                                  sliver: RDHubList(horizontalPadding: 0),
+                      SizedBox(
+                        width:
+                            AppDimensions.supportingPaneWidthLarge +
+                            scrollbarGutter,
+                        child: AppRefreshIndicator(
+                          onRefresh: onRefresh,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsetsDirectional.only(
+                              end: scrollbarGutter,
+                              bottom:
+                                  AppDimensions.paddingXl +
+                                  MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                            child: const Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                RDHubPaidToPoStrip(horizontalPadding: 0),
+                                RDHubHeader(
+                                  progress: null,
+                                  horizontalPadding: 0,
                                 ),
                               ],
                             ),
                           ),
                         ),
                       ),
+                      SizedBox(width: innerGap),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: scrollbarGutter,
+                              ),
+                              child: RDHubToolbar(
+                                searchFocusNode: inlineSearchFocusNode,
+                                horizontalPadding: 0,
+                                inlineRowOnWide: true,
+                              ),
+                            ),
+                            Expanded(
+                              child: PrimaryScrollController(
+                                controller: scrollController,
+                                child: AppRefreshIndicator(
+                                  onRefresh: onRefresh,
+                                  child: CustomScrollView(
+                                    key: PageStorageKey<String>(
+                                      'rd_monthly_hub_scroll_$sessionKey',
+                                    ),
+                                    controller: scrollController,
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    slivers: const [
+                                      SliverPadding(
+                                        padding: EdgeInsetsDirectional.only(
+                                          end: scrollbarGutter,
+                                        ),
+                                        sliver: RDHubList(horizontalPadding: 0),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           );
         } else {

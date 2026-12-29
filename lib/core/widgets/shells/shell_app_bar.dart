@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 
 /// Informs [ShellAppBar] whether an enclosing navigation rail already displays the
 /// account/settings controls so tablet and desktop layouts do not duplicate the avatar,
@@ -33,6 +35,10 @@ class ShellLayoutScope extends InheritedWidget {
 /// App bar of the four top-level destinations: the destination's title, the screen's own
 /// actions, then the trailing account action on compact screens (injected via
 /// [ShellLayoutScope] or [trailing]).
+///
+/// Constrains its inner row to [contentWidth] (`AppPageWidth.expanded` `1440 dp` by
+/// default) so titles and desktop header CTAs stay aligned with the workspace canvas on
+/// ultra-wide monitors instead of drifting to the bezel.
 class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
 
@@ -42,6 +48,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? titleControl;
   final List<Widget>? actions;
   final Widget? trailing;
+  final AppPageWidth contentWidth;
 
   const ShellAppBar({
     super.key,
@@ -49,6 +56,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleControl,
     this.actions,
     this.trailing,
+    this.contentWidth = AppPageWidth.expanded,
   });
 
   @override
@@ -57,34 +65,58 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     final effectiveTrailing = hasRail
         ? null
         : (trailing ?? ShellLayoutScope.trailingActionOf(context));
-    final hasTrailingContent =
-        effectiveTrailing != null || (actions != null && actions!.isNotEmpty);
+    final pageMargin = WindowLayout.pageMarginOf(context);
+    // The 32dp avatar sits 8dp inside its 48dp IconButton, so 8dp trailing inset
+    // aligns its outer edge on the 16dp compact page margin; when no trailing
+    // avatar is present, align actions flush with the full responsive pageMargin.
+    final endPadding = effectiveTrailing != null
+        ? AppDimensions.paddingSm
+        : pageMargin;
+
+    final titleWidget = titleControl == null
+        ? AppBarTitle(title)
+        : Semantics(
+            container: true,
+            label: title,
+            // Chrome of a fixed height: its labels stop growing where the navigation
+            // bar's do, and the control shrinks rather than push the actions out.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: AppDimensions.largeTextScale,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: titleControl,
+              ),
+            ),
+          );
+
+    final row = Row(
+      children: [
+        Expanded(child: titleWidget),
+        if (actions != null && actions!.isNotEmpty) ...[
+          AppSpacings.gapSm,
+          ...actions!,
+        ],
+        ?effectiveTrailing,
+      ],
+    );
+
+    final Widget aligned = contentWidth == AppPageWidth.full
+        ? row
+        : Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: contentWidth.maxWidth),
+              child: row,
+            ),
+          );
 
     return AppBar(
       automaticallyImplyLeading: false,
-      title: titleControl == null
-          ? AppBarTitle(title)
-          : Semantics(
-              container: true,
-              label: title,
-              // Chrome of a fixed height: its labels stop growing where the navigation
-              // bar's do, and the control shrinks rather than push the actions out.
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: AppDimensions.largeTextScale,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: titleControl,
-                ),
-              ),
-            ),
-      actions: [
-        ...?actions,
-        ?effectiveTrailing,
-        // The 32dp avatar sits 8dp inside its 48dp button, so 8dp here ends its outer
-        // edge on the 16dp page margin, where the title starts on the other side.
-        if (hasTrailingContent) const SizedBox(width: AppDimensions.paddingSm),
-      ],
+      titleSpacing: AppDimensions.paddingNone,
+      title: Padding(
+        padding: EdgeInsetsDirectional.only(start: pageMargin, end: endPadding),
+        child: aligned,
+      ),
     );
   }
 

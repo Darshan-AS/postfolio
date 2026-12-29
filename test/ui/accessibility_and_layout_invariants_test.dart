@@ -10,6 +10,7 @@ import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_fab.dart';
 import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
@@ -647,6 +648,21 @@ void main() {
           ),
         ]) {
           await pumpDesktop(tester, container, screen);
+          if (screen is CustomerDetailScreen) {
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+            expect(find.byType(AppFabMenu), findsNothing);
+            await tester.tap(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text(t.recurringDeposits.newDeposit), findsOneWidget);
+            expect(find.text(t.oneTimeDeposits.newDeposit), findsOneWidget);
+            await tester.tapAt(Offset.zero);
+            await tester.pumpAndSettle();
+          }
         }
 
         // On wide desktop, RecurringDepositDetailScreen flattens Passbook,

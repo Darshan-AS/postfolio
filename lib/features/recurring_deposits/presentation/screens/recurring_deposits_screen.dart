@@ -123,19 +123,12 @@ class RecurringDepositsScreen extends HookConsumerWidget {
         title: t.recurringDeposits.title,
         actions: [
           if (showHeaderCreate)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppDimensions.paddingLg,
-              ),
-              child: Center(
-                child: AppButton(
-                  label: t.recurringDeposits.newDeposit,
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  size: AppButtonSize.small,
-                  onPressed: () =>
-                      const RecurringDepositCreateRoute().push(context),
-                ),
-              ),
+            AppButton(
+              label: t.recurringDeposits.newDeposit,
+              icon: HugeIcons.strokeRoundedAdd01,
+              size: AppButtonSize.small,
+              onPressed: () =>
+                  const RecurringDepositCreateRoute().push(context),
             ),
         ],
         // The Accounts ⇄ Hub switch is the way into the app's main workflow, so it says

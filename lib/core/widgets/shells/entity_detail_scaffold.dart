@@ -55,6 +55,11 @@ class EntityDetailScaffold extends StatelessWidget {
   /// Actions of the overflow menu, listed above Delete with their labels.
   final List<EntityAction> menuActions;
 
+  /// Optional leading action controls placed before Expand/Edit/More in the
+  /// detail AppBar (used on desktop to promote entity-scoped Create menus out
+  /// of floating FABs so bottom rows are never occluded).
+  final List<Widget> headerActions;
+
   /// Reloads what the screen shows. When set, the body can be pulled down to refresh.
   final Future<void> Function()? onRefresh;
 
@@ -89,6 +94,7 @@ class EntityDetailScaffold extends StatelessWidget {
     this.onBack,
     this.floatingActionButton,
     this.menuActions = const [],
+    this.headerActions = const [],
     this.onRefresh,
     this.bodyLoading = false,
     this.embedded = false,
@@ -152,6 +158,7 @@ class EntityDetailScaffold extends StatelessWidget {
           ? BackButton(onPressed: onBack)
           : null, // Let Scaffold handle default
       actions: [
+        if (headerActions.isNotEmpty) ...[...headerActions, AppSpacings.gapXs],
         if (embedded && onExpandFullScreen != null)
           IconButton(
             key: const ValueKey('entity_detail_expand_button'),

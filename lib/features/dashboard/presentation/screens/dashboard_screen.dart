@@ -142,6 +142,7 @@ class DashboardScreen extends HookConsumerWidget {
       child: Scaffold(
         appBar: ShellAppBar(
           title: t.nav.dashboard,
+          contentWidth: AppPageWidth.wide,
           actions: [_FyBadge(label: now.financialYearLabel)],
         ),
         body: hasBlockingError
@@ -198,25 +199,22 @@ class _FyBadge extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: AppDimensions.paddingXs),
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: AppDimensions.largeTextScale,
-          child: Material(
-            color: scheme.secondaryContainer,
-            shape: AppShapes.pill,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.paddingMd,
-                vertical: AppDimensions.paddingXs,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: AppDimensions.largeTextScale,
+        child: Material(
+          color: scheme.secondaryContainer,
+          shape: AppShapes.pill,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.paddingMd,
+              vertical: AppDimensions.paddingXs,
+            ),
+            child: Text(
+              label,
+              style: emphasized.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
               ),
-              child: Text(
-                label,
-                style: emphasized.labelMedium?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
-                maxLines: 1,
-              ),
+              maxLines: 1,
             ),
           ),
         ),

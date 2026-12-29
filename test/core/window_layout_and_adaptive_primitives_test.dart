@@ -21,6 +21,7 @@ import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/core/widgets/shells/list_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 
 import '../helpers/viewport_matrix.dart';
@@ -984,6 +985,42 @@ void main() {
           supportingRect.left - primaryRect.right,
           closeTo(AppDimensions.paneGapWide, 1.0),
         );
+      },
+    );
+
+    testWidgets(
+      'ShellAppBar caps ultra-wide header alignment to contentWidth (1280dp / 1440dp)',
+      (tester) async {
+        for (final preset in [AppPageWidth.wide, AppPageWidth.expanded]) {
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.extraLargeDesktop,
+            Scaffold(
+              appBar: ShellAppBar(
+                title: 'Workspace',
+                contentWidth: preset,
+                actions: [
+                  AppButton(
+                    key: const ValueKey('shell_header_cta'),
+                    label: 'New',
+                    size: AppButtonSize.small,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              body: const SizedBox.shrink(),
+            ),
+          );
+
+          final titleRect = tester.getRect(find.text('Workspace'));
+          final ctaRect = tester.getRect(
+            find.byKey(const ValueKey('shell_header_cta')),
+          );
+          final expectedLeft = (1920.0 - preset.maxWidth) / 2.0;
+          final expectedRight = expectedLeft + preset.maxWidth;
+          expect(titleRect.left, closeTo(expectedLeft, 1.0));
+          expect(ctaRect.right, closeTo(expectedRight, 1.0));
+        }
       },
     );
 

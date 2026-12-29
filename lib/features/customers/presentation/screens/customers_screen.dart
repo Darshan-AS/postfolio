@@ -174,18 +174,11 @@ class CustomersScreen extends HookConsumerWidget {
         title: t.nav.customers,
         actions: [
           if (showHeaderCreate)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppDimensions.paddingLg,
-              ),
-              child: Center(
-                child: AppButton(
-                  label: t.customers.newCustomer,
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  size: AppButtonSize.small,
-                  onPressed: () => const CustomerCreateRoute().push(context),
-                ),
-              ),
+            AppButton(
+              label: t.customers.newCustomer,
+              icon: HugeIcons.strokeRoundedAdd01,
+              size: AppButtonSize.small,
+              onPressed: () => const CustomerCreateRoute().push(context),
             ),
         ],
       ),
