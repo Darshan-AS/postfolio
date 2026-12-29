@@ -11,6 +11,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
@@ -29,6 +30,7 @@ import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_m
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_form_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_deposit_sheet.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_detail_balance_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_capsule.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_tile.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_month_inspector_card.dart';
@@ -1353,6 +1355,47 @@ void main() {
           find.text(t.recurringDeposits.ledger.inspector.passbookBalance),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'RDDetailBalanceHeader shows wavy progress on first load and settles to flat LinearProgressIndicator once loaded',
+      (tester) async {
+        final projection = const RDLedgerProjector().project(
+          RDLedgerFacts(deposit: rd.copyWith(initialPaidInstallments: 12)),
+          asOf: today,
+        );
+
+        Widget buildHeader(AsyncValue<RDLedgerProjection> projectionAsync) =>
+            ProviderScope(
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                home: Scaffold(
+                  body: RDDetailBalanceHeader(
+                    deposit: rd.copyWith(initialPaidInstallments: 12),
+                    projectionAsync: projectionAsync,
+                    poDeposits: const [],
+                    isBusy: false,
+                  ),
+                ),
+              ),
+            );
+
+        await tester.pumpWidget(buildHeader(const AsyncLoading()));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
+          isTrue,
+        );
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+
+        await tester.pumpWidget(buildHeader(AsyncData(projection)));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
+          isFalse,
+        );
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
       },
     );
   });

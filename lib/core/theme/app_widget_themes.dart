@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
-import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 
@@ -8,9 +7,10 @@ import 'package:postfolio/core/theme/app_surfaces.dart';
 /// look: tonal surfaces instead of outlines, pill buttons that square off when pressed,
 /// larger corner radii, emphasized type on titles and labels.
 ///
-/// `IconButton` and `ElevatedButton` opt into the official Expressive variant. The other
-/// official widgets have no Expressive variant yet (or the spec leaves them unchanged), so
-/// they are styled here with the same tokens.
+/// `IconButton`, `FloatingActionButton`, `ElevatedButton`, `FilledButton`, `OutlinedButton`,
+/// and `TextButton` opt into the official `StyleVariant.material3Expressive` variant.
+/// Other official widgets without an Expressive variant yet are styled here with the same
+/// tokens.
 class AppWidgetThemes {
   AppWidgetThemes._();
 
@@ -46,57 +46,24 @@ class AppWidgetThemes {
   static FloatingActionButtonThemeData floatingActionButtonTheme(
     ColorScheme colorScheme,
   ) => FloatingActionButtonThemeData(
+    variant: StyleVariant.material3Expressive,
     backgroundColor: colorScheme.primaryContainer,
     foregroundColor: colorScheme.onPrimaryContainer,
     elevation: 3,
     shape: AppShapes.rounded(AppShapes.large),
   );
 
-  /// Shared by the official text-style buttons: a pill that pulls its corners in while
-  /// pressed, with an emphasized label.
-  static ButtonStyle _pillStyle(TextTheme emphasized) => ButtonStyle(
-    shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-      (states) => states.contains(WidgetState.pressed)
-          ? AppShapes.rounded(AppShapes.pressed)
-          : AppShapes.pill,
-    ),
-    textStyle: WidgetStatePropertyAll(emphasized.labelLarge),
-    minimumSize: const WidgetStatePropertyAll(
-      Size(AppDimensions.actionButtonSize, AppDimensions.buttonHeightSm),
-    ),
-    animationDuration: AppMotion.effectsDuration,
-  );
+  static ElevatedButtonThemeData elevatedButtonTheme() =>
+      const ElevatedButtonThemeData(variant: StyleVariant.material3Expressive);
 
-  static ElevatedButtonThemeData elevatedButtonTheme(
-    ColorScheme colorScheme,
-    TextTheme emphasized,
-  ) => ElevatedButtonThemeData(
-    variant: StyleVariant.material3Expressive,
-    style: ButtonStyle(
-      textStyle: WidgetStatePropertyAll(emphasized.labelLarge),
-    ),
-  );
+  static FilledButtonThemeData filledButtonTheme() =>
+      const FilledButtonThemeData(variant: StyleVariant.material3Expressive);
 
-  static FilledButtonThemeData filledButtonTheme(
-    ColorScheme colorScheme,
-    TextTheme emphasized,
-  ) => FilledButtonThemeData(style: _pillStyle(emphasized));
+  static OutlinedButtonThemeData outlinedButtonTheme() =>
+      const OutlinedButtonThemeData(variant: StyleVariant.material3Expressive);
 
-  static OutlinedButtonThemeData outlinedButtonTheme(
-    ColorScheme colorScheme,
-    TextTheme emphasized,
-  ) => OutlinedButtonThemeData(
-    style: _pillStyle(emphasized).copyWith(
-      side: WidgetStatePropertyAll(
-        BorderSide(color: colorScheme.outlineVariant),
-      ),
-    ),
-  );
-
-  static TextButtonThemeData textButtonTheme(
-    ColorScheme colorScheme,
-    TextTheme emphasized,
-  ) => TextButtonThemeData(style: _pillStyle(emphasized));
+  static TextButtonThemeData textButtonTheme() =>
+      const TextButtonThemeData(variant: StyleVariant.material3Expressive);
 
   static InputDecorationTheme inputDecorationTheme(ColorScheme colorScheme) {
     UnderlineInputBorder border(Color color, [double width = 0]) =>
@@ -328,6 +295,10 @@ class AppWidgetThemes {
         checkColor: WidgetStatePropertyAll(colorScheme.onPrimary),
         side: BorderSide(color: colorScheme.onSurfaceVariant, width: 2),
       );
+
+  static ProgressIndicatorThemeData progressIndicatorTheme() =>
+      // ignore: deprecated_member_use -- Flutter requires opting into 2024/M3E trackGap & stopIndicator via year2023: false until it becomes the default.
+      const ProgressIndicatorThemeData(year2023: false);
 
   static ScrollbarThemeData scrollbarTheme(ColorScheme colorScheme) =>
       ScrollbarThemeData(

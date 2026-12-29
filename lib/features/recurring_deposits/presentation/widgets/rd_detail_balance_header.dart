@@ -257,8 +257,9 @@ class RDDetailBalanceHeader extends ConsumerWidget {
               AppSpacings.gapXxs,
             ],
             AppLinearProgress(
-              // Indeterminate only while the very first projection is loading.
+              // Wavy indeterminate only while the very first projection is loading.
               value: isFirstLoad ? null : progress,
+              wavy: isFirstLoad,
               semanticsLabel: tabs.passbookBalanceLabel,
             ),
             if (pills.isNotEmpty) ...[

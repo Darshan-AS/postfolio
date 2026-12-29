@@ -10,6 +10,7 @@ import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
@@ -17,6 +18,7 @@ import 'package:postfolio/core/widgets/expressive/app_fab.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
+import 'package:postfolio/core/widgets/previews.dart';
 
 /// What the `App*` wrappers promise on top of the community Material 3 Expressive widgets.
 ///
@@ -820,7 +822,7 @@ void main() {
 
   group('AppLoadingIndicator', () {
     testWidgets(
-      'accepts a size below the 24dp the community widget asserts on',
+      'enforces the 24dp Expressive minimum size on official LoadingIndicator',
       (tester) async {
         await pumpOnPhone(
           tester,
@@ -832,18 +834,338 @@ void main() {
           tester.getSize(find.byType(AppLoadingIndicator)).shortestSide,
           greaterThanOrEqualTo(AppLoadingIndicator.inlineSize),
         );
+        expect(find.byType(LoadingIndicator), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AppButton graduates to official material_ui buttons, resolves disabled/loading colors cleanly, and AppLinearProgress uses year2023: false flat track',
+      (tester) async {
+        const customColor = Color(0xFF1B7A43);
+        const customBg = Color(0xFFE0F2E9);
+        final lightScheme = AppTheme.lightTheme.colorScheme;
+        final disabledFg = lightScheme.onSurface.withValues(alpha: 0.38);
+        final disabledBg = lightScheme.onSurface.withValues(alpha: 0.1);
+
+        await pumpOnPhone(
+          tester,
+          Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  AppButton(label: 'Filled', onPressed: () {}),
+                  AppButton.tonal(label: 'Tonal', onPressed: () {}),
+                  AppButton.outlined(label: 'Outlined', onPressed: () {}),
+                  AppButton.text(label: 'Text', onPressed: () {}),
+                  AppButton.toggle(
+                    label: 'ToggleIcon',
+                    icon: HugeIcons.strokeRoundedTick01,
+                    selected: true,
+                    onPressed: () {},
+                  ),
+                  const AppButton.toggle(
+                    key: ValueKey('disabled-toggle-on'),
+                    label: 'ToggleDisabledOn',
+                    selected: true,
+                    onPressed: null,
+                  ),
+                  const AppButton.toggle(
+                    key: ValueKey('disabled-toggle-off'),
+                    label: 'ToggleDisabledOff',
+                    selected: false,
+                    onPressed: null,
+                  ),
+                  const AppButton(
+                    key: ValueKey('destructive-loading'),
+                    label: 'Deleting',
+                    isDestructive: true,
+                    isLoading: true,
+                    onPressed: null,
+                  ),
+                  const AppButton(
+                    key: ValueKey('destructive-disabled-icon'),
+                    label: 'DeleteDisabled',
+                    icon: HugeIcons.strokeRoundedDelete02,
+                    isDestructive: true,
+                    onPressed: null,
+                  ),
+                  const AppButton.outlined(
+                    key: ValueKey('outlined-custom-disabled'),
+                    label: 'OutlinedDisabled',
+                    icon: HugeIcons.strokeRoundedTick01,
+                    backgroundColor: customBg,
+                    foregroundColor: customColor,
+                    onPressed: null,
+                  ),
+                  const AppButton.text(
+                    key: ValueKey('text-custom-disabled'),
+                    label: 'TextDisabled',
+                    icon: HugeIcons.strokeRoundedTick01,
+                    backgroundColor: customBg,
+                    foregroundColor: customColor,
+                    onPressed: null,
+                  ),
+                  const AppLoadingIndicator(contained: true),
+                  const AppLinearProgress(value: 0.5, color: customColor),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(FilledButton), findsNWidgets(7));
+        expect(find.byType(OutlinedButton), findsNWidgets(2));
+        expect(find.byType(TextButton), findsNWidgets(2));
+        expect(find.byType(LoadingIndicator), findsNWidgets(2));
+
+        // Disabled/loading destructive filled button must resolve spinner and icon to
+        // disabled onSurface@38% rather than invisible white onError on light grey.
+        final destructiveSpinner = tester.widget<LoadingIndicator>(
+          find.descendant(
+            of: find.byKey(const ValueKey('destructive-loading')),
+            matching: find.byType(LoadingIndicator),
+          ),
+        );
+        expect(destructiveSpinner.color, disabledFg);
+
+        for (final key in const [
+          ValueKey('destructive-disabled-icon'),
+          ValueKey('outlined-custom-disabled'),
+          ValueKey('text-custom-disabled'),
+        ]) {
+          final iconContext = tester.element(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(AppIcon),
+            ),
+          );
+          expect(
+            IconTheme.of(iconContext).color,
+            disabledFg,
+            reason: '$key icon must dim to disabled foreground',
+          );
+        }
+
+        // Disabled OutlinedButton/TextButton with custom backgroundColor must dim its
+        // container instead of pinning full-opacity customBg.
+        final outlinedStyle = tester
+            .widget<OutlinedButton>(
+              find.descendant(
+                of: find.byKey(const ValueKey('outlined-custom-disabled')),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
+            .style!;
+        expect(
+          outlinedStyle.backgroundColor?.resolve(const {WidgetState.disabled}),
+          disabledBg,
+        );
+        final textStyle = tester
+            .widget<TextButton>(
+              find.descendant(
+                of: find.byKey(const ValueKey('text-custom-disabled')),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .style!;
+        expect(
+          textStyle.backgroundColor?.resolve(const {WidgetState.disabled}),
+          disabledBg,
+        );
+
+        final progress = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator),
+        );
+        expect(progress.value, closeTo(0.5, 0.05));
+        expect(progress.stopIndicatorColor, customColor);
+
+        // Active wavy progress transitions cleanly to flat track and settles under pumpAndSettle.
+        var wavy = true;
+        late StateSetter setProgressState;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  setProgressState = setState;
+                  return AppLinearProgress(
+                    value: wavy ? null : 0.75,
+                    wavy: wavy,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+
+        setProgressState(() => wavy = false);
+        await tester.pumpAndSettle();
+        final settled = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator),
+        );
+        expect(settled.value, closeTo(0.75, 0.01));
+
+        // Under disableAnimations, even wavy: true falls back to the calm flat track.
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const Scaffold(
+                body: AppLinearProgress(value: null, wavy: true),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
       },
     );
   });
 
   group('Phase 3 M3E theme, motion, and adaptive contracts', () {
-    test('AppTypography wires RobotoFlex variable axes, optical tracking, and Switch/Checkbox themes', () {
-      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+    test('AppTypography wires RobotoFlex variable axes across all 30 roles, optical tracking, and M3E themes', () {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.accessibleLightTheme,
+        AppTheme.accessibleDarkTheme,
+      ]) {
         expect(AppTypography.fontFamily, 'RobotoFlex');
-        expect(
-          theme.textTheme.bodyMedium?.fontFamily,
-          AppTypography.fontFamily,
-        );
+        final localized = theme.typography.englishLike.merge(theme.textTheme);
+        final emphasized = AppTypography.emphasized(localized);
+
+        final rolePairs = <(String, TextStyle?, TextStyle?, TextStyle?)>[
+          (
+            'displayLarge',
+            localized.displayLarge,
+            localized.displayLargeEmphasized,
+            emphasized.displayLarge,
+          ),
+          (
+            'displayMedium',
+            localized.displayMedium,
+            localized.displayMediumEmphasized,
+            emphasized.displayMedium,
+          ),
+          (
+            'displaySmall',
+            localized.displaySmall,
+            localized.displaySmallEmphasized,
+            emphasized.displaySmall,
+          ),
+          (
+            'headlineLarge',
+            localized.headlineLarge,
+            localized.headlineLargeEmphasized,
+            emphasized.headlineLarge,
+          ),
+          (
+            'headlineMedium',
+            localized.headlineMedium,
+            localized.headlineMediumEmphasized,
+            emphasized.headlineMedium,
+          ),
+          (
+            'headlineSmall',
+            localized.headlineSmall,
+            localized.headlineSmallEmphasized,
+            emphasized.headlineSmall,
+          ),
+          (
+            'titleLarge',
+            localized.titleLarge,
+            localized.titleLargeEmphasized,
+            emphasized.titleLarge,
+          ),
+          (
+            'titleMedium',
+            localized.titleMedium,
+            localized.titleMediumEmphasized,
+            emphasized.titleMedium,
+          ),
+          (
+            'titleSmall',
+            localized.titleSmall,
+            localized.titleSmallEmphasized,
+            emphasized.titleSmall,
+          ),
+          (
+            'bodyLarge',
+            localized.bodyLarge,
+            localized.bodyLargeEmphasized,
+            emphasized.bodyLarge,
+          ),
+          (
+            'bodyMedium',
+            localized.bodyMedium,
+            localized.bodyMediumEmphasized,
+            emphasized.bodyMedium,
+          ),
+          (
+            'bodySmall',
+            localized.bodySmall,
+            localized.bodySmallEmphasized,
+            emphasized.bodySmall,
+          ),
+          (
+            'labelLarge',
+            localized.labelLarge,
+            localized.labelLargeEmphasized,
+            emphasized.labelLarge,
+          ),
+          (
+            'labelMedium',
+            localized.labelMedium,
+            localized.labelMediumEmphasized,
+            emphasized.labelMedium,
+          ),
+          (
+            'labelSmall',
+            localized.labelSmall,
+            localized.labelSmallEmphasized,
+            emphasized.labelSmall,
+          ),
+        ];
+
+        for (final (name, baseRole, m3eEmphasized, helperEmphasized)
+            in rolePairs) {
+          expect(baseRole, isNotNull, reason: '$name baseline');
+          expect(m3eEmphasized, isNotNull, reason: '$name *Emphasized');
+          expect(baseRole!.fontFamily, AppTypography.fontFamily, reason: name);
+          expect(
+            m3eEmphasized!.fontFamily,
+            AppTypography.fontFamily,
+            reason: '$name *Emphasized',
+          );
+          expect(baseRole.fontSize, isNotNull, reason: name);
+          expect(m3eEmphasized.fontSize, baseRole.fontSize, reason: name);
+          expect(baseRole.height, isNotNull, reason: name);
+          expect(baseRole.color, isNotNull, reason: name);
+          expect(
+            baseRole.fontFeatures,
+            contains(const FontFeature.tabularFigures()),
+            reason: name,
+          );
+          expect(
+            m3eEmphasized.fontFeatures,
+            contains(const FontFeature.tabularFigures()),
+            reason: '$name *Emphasized',
+          );
+          expect(
+            m3eEmphasized.fontVariations,
+            helperEmphasized?.fontVariations,
+            reason: '$name *Emphasized must match AppTypography.emphasized',
+          );
+          expect(
+            m3eEmphasized.letterSpacing,
+            helperEmphasized?.letterSpacing,
+            reason: '$name *Emphasized tracking',
+          );
+        }
+
         expect(
           theme.textTheme.bodyMedium?.fontVariations,
           containsAll(const [
@@ -858,20 +1180,31 @@ void main() {
             FontVariation('opsz', 57),
           ]),
         );
-        final emphasized = AppTypography.emphasized(theme.textTheme);
         expect(
-          emphasized.titleMedium?.fontVariations,
-          containsAll(const [
-            FontVariation('wght', 600),
-            FontVariation('opsz', 16),
-          ]),
+          theme.filledButtonTheme.variant,
+          StyleVariant.material3Expressive,
+        );
+        expect(
+          theme.outlinedButtonTheme.variant,
+          StyleVariant.material3Expressive,
+        );
+        expect(theme.textButtonTheme.variant, StyleVariant.material3Expressive);
+        expect(
+          theme.elevatedButtonTheme.variant,
+          StyleVariant.material3Expressive,
+        );
+        expect(theme.iconButtonTheme.variant, StyleVariant.material3Expressive);
+        expect(
+          theme.floatingActionButtonTheme.variant,
+          StyleVariant.material3Expressive,
+        );
+        expect(
+          // ignore: deprecated_member_use -- Verifying 2024/M3E linear track opt-in.
+          theme.progressIndicatorTheme.year2023,
+          isFalse,
         );
         expect(theme.textTheme.displayLarge?.letterSpacing, -0.25);
         expect(theme.textTheme.headlineMedium?.letterSpacing, -0.15);
-        expect(
-          theme.textTheme.bodyMedium?.fontFeatures,
-          contains(const FontFeature.tabularFigures()),
-        );
         expect(theme.switchTheme.thumbColor, isNotNull);
         expect(
           theme.checkboxTheme.shape,
@@ -949,6 +1282,43 @@ void main() {
         );
         expect(tileMaterial.shape, AppShapes.rounded(AppShapes.large));
         expect(tileMaterial.animationDuration, AppMotion.effectsDuration);
+      },
+    );
+
+    testWidgets(
+      'Widget Previews render without overflow at 1.5x text scale in Light and Dark themes',
+      (tester) async {
+        for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(1.5)),
+                  child: Scaffold(
+                    body: Column(
+                      children: [
+                        SizedBox(
+                          width: 360,
+                          height: 280,
+                          child: previewAppButtons(),
+                        ),
+                        SizedBox(
+                          width: 360,
+                          height: 200,
+                          child: previewAppIndicators(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

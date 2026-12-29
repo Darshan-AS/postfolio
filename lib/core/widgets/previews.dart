@@ -1,11 +1,14 @@
 import 'package:flutter/widget_previews.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
+import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 
 /// Shared theme configuration for Postfolio widget previews.
 final class PostfolioPreviewTheme extends PreviewThemeData {
@@ -68,7 +71,7 @@ final class PostfolioPreview extends MultiPreview {
 @PostfolioPreview(
   name: 'AppButton Variants',
   group: 'Design System',
-  size: Size(360, 220),
+  size: Size(360, 280),
 )
 Widget previewAppButtons() {
   return Padding(
@@ -92,13 +95,59 @@ Widget previewAppButtons() {
           variant: AppButtonVariant.outlined,
           onPressed: () {},
         ),
+        AppButton.toggle(
+          label: 'Selected',
+          icon: HugeIcons.strokeRoundedTick01,
+          selected: true,
+          onPressed: () {},
+        ),
+        AppButton.toggle(label: 'Off', selected: false, onPressed: () {}),
         AppButton(
-          label: 'Delete',
-          variant: AppButtonVariant.tonal,
+          label: 'Saving',
+          isLoading: true,
           isDestructive: true,
           onPressed: () {},
         ),
+        const AppButton(
+          label: 'Delete',
+          icon: HugeIcons.strokeRoundedDelete02,
+          isDestructive: true,
+          onPressed: null,
+        ),
       ],
+    ),
+  );
+}
+
+@PostfolioPreview(
+  name: 'Indicators & Progress',
+  group: 'Design System',
+  size: Size(360, 200),
+)
+Widget previewAppIndicators() {
+  return Builder(
+    builder: (context) => Padding(
+      padding: const EdgeInsets.all(AppDimensions.paddingLg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              AppLoadingIndicator(),
+              AppLoadingIndicator(contained: true),
+            ],
+          ),
+          AppSpacings.gapLg,
+          const AppLinearProgress(value: 0.65),
+          AppSpacings.gapMd,
+          AppLinearProgress(
+            value: 0.35,
+            color: AppFinancialColors.of(context).settled.accent,
+          ),
+        ],
+      ),
     ),
   );
 }

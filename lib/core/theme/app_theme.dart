@@ -106,6 +106,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: AppTypography.fontFamily,
+      typography: Typography.material2025(colorScheme: colorScheme),
     );
     final effectiveFinancial =
         financialColors ??
@@ -128,19 +129,10 @@ class AppTheme {
       floatingActionButtonTheme: AppWidgetThemes.floatingActionButtonTheme(
         colorScheme,
       ),
-      elevatedButtonTheme: AppWidgetThemes.elevatedButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      filledButtonTheme: AppWidgetThemes.filledButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      outlinedButtonTheme: AppWidgetThemes.outlinedButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      textButtonTheme: AppWidgetThemes.textButtonTheme(colorScheme, emphasized),
+      elevatedButtonTheme: AppWidgetThemes.elevatedButtonTheme(),
+      filledButtonTheme: AppWidgetThemes.filledButtonTheme(),
+      outlinedButtonTheme: AppWidgetThemes.outlinedButtonTheme(),
+      textButtonTheme: AppWidgetThemes.textButtonTheme(),
       inputDecorationTheme: AppWidgetThemes.inputDecorationTheme(colorScheme),
       iconButtonTheme: AppWidgetThemes.iconButtonTheme(colorScheme),
       searchBarTheme: AppWidgetThemes.searchBarTheme(
@@ -161,6 +153,7 @@ class AppTheme {
       switchTheme: AppWidgetThemes.switchTheme(colorScheme),
       checkboxTheme: AppWidgetThemes.checkboxTheme(colorScheme),
       textSelectionTheme: AppWidgetThemes.textSelectionTheme(colorScheme),
+      progressIndicatorTheme: AppWidgetThemes.progressIndicatorTheme(),
       scrollbarTheme: AppWidgetThemes.scrollbarTheme(colorScheme),
     );
   }
