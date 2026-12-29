@@ -1,10 +1,9 @@
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
-import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -103,20 +102,7 @@ class _StateMessage extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.paddingXl),
-        child: MediaQuery.disableAnimationsOf(context)
-            ? column
-            : column
-                  .animate()
-                  .fade(
-                    duration: AppMotion.effectsSlowDuration,
-                    curve: AppMotion.effectsSlowCurve,
-                  )
-                  .scale(
-                    begin: const Offset(0.9, 0.9),
-                    end: const Offset(1, 1),
-                    duration: AppMotion.spatialDuration,
-                    curve: AppMotion.spatialCurve,
-                  ),
+        child: AppEntrance.scale(child: column),
       ),
     );
   }

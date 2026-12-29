@@ -3,7 +3,6 @@
   //   config/local.json  the Supabase stack in Docker on this machine (seed data)
   //   config/prod.json   the hosted project with real customer data (git-ignored; copy
   //                      config/prod.json.example and fill it in)
-  // .env is not consulted by these entries.
   //
   // "Local" entries run tool/ensure_local_stack.sh to auto-start local Supabase if needed,
   // sync migrations/seed data, and (on Android) forward port 54321 via adb reverse.

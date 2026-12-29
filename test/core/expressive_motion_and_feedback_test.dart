@@ -1,11 +1,12 @@
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart' show TrackBuilder;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_removal_collapse.dart';
 import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
@@ -438,7 +439,7 @@ void main() {
     );
 
     testWidgets(
-      'EntityDetailScaffold skips flutter_animate when arriving via Hero and skips spacers without Hero',
+      'EntityDetailScaffold skips AppEntrance when arriving via Hero and skips spacers without Hero',
       (tester) async {
         Widget buildDetail({Object? heroTag}) => MaterialApp(
           theme: AppTheme.lightTheme,
@@ -461,18 +462,176 @@ void main() {
           ),
         );
 
-        // Hero arrival: EntityHeroFollower owns the reveal; zero Animate wrappers.
+        // Hero arrival: EntityHeroFollower owns the reveal; zero AppEntrance wrappers.
         await tester.pumpWidget(
           buildDetail(heroTag: EntityHero.tagFrom(EntityHero.ownList, 'rd-1')),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(Animate), findsNothing);
+        expect(find.byType(AppEntrance), findsNothing);
 
         // Deep-link / non-Hero arrival: only the 2 real sections are staggered,
         // never the header or the spacer SizedBox.
         await tester.pumpWidget(buildDetail(heroTag: null));
         await tester.pumpAndSettle();
-        expect(find.byType(Animate), findsNWidgets(2));
+        expect(find.byType(AppEntrance), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'AppEntrance respects stagger delay, slide/scale/fade transforms, rebuild stability, and disableAnimations bypass',
+      (tester) async {
+        late StateSetter rebuildParent;
+        var counter = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  rebuildParent = setState;
+                  return Column(
+                    children: [
+                      Text('count=$counter'),
+                      const AppEntrance(
+                        delay: Duration(milliseconds: 100),
+                        child: Text('Delayed'),
+                      ),
+                      const AppEntrance.scale(
+                        delay: Duration(milliseconds: 100),
+                        child: Text('Scaled'),
+                      ),
+                      const AppEntrance.fade(child: Text('FadeOnly')),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        // During delay, Delayed and Scaled hold their initial from-values with zero flash.
+        await tester.pump(const Duration(milliseconds: 40));
+        final delayedOpacity = tester.widget<Opacity>(
+          find.ancestor(
+            of: find.text('Delayed'),
+            matching: find.byType(Opacity),
+          ),
+        );
+        expect(delayedOpacity.opacity, 0.0);
+
+        final delayedTransform = tester.widget<Transform>(
+          find.ancestor(
+            of: find.text('Delayed'),
+            matching: find.byType(Transform),
+          ),
+        );
+        expect(
+          delayedTransform.transform.getTranslation().y,
+          closeTo(AppMotion.slideDistance, 0.01),
+        );
+
+        final scaledTransform = tester.widget<Transform>(
+          find.ancestor(
+            of: find.text('Scaled'),
+            matching: find.byType(Transform),
+          ),
+        );
+        expect(
+          scaledTransform.transform.storage[0],
+          closeTo(AppMotion.entranceScaleFrom, 0.01),
+        );
+
+        // AppEntrance.fade applies Opacity only (no Transform wrapper).
+        expect(
+          find.ancestor(
+            of: find.text('FadeOnly'),
+            matching: find.byType(Transform),
+          ),
+          findsNothing,
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(
+                  of: find.text('Delayed'),
+                  matching: find.byType(Opacity),
+                ),
+              )
+              .opacity,
+          1.0,
+        );
+        expect(
+          tester
+              .widget<Transform>(
+                find.ancestor(
+                  of: find.text('Delayed'),
+                  matching: find.byType(Transform),
+                ),
+              )
+              .transform
+              .getTranslation()
+              .y,
+          closeTo(0.0, 0.01),
+        );
+        expect(
+          tester
+              .widget<Transform>(
+                find.ancestor(
+                  of: find.text('Scaled'),
+                  matching: find.byType(Transform),
+                ),
+              )
+              .transform
+              .storage[0],
+          closeTo(1.0, 0.01),
+        );
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(
+                  of: find.text('FadeOnly'),
+                  matching: find.byType(Opacity),
+                ),
+              )
+              .opacity,
+          1.0,
+        );
+
+        // Parent rebuild with unchanged entrance parameters must NOT reset opacity to 0.0.
+        rebuildParent(() => counter++);
+        await tester.pump();
+        expect(find.text('count=1'), findsOneWidget);
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(
+                  of: find.text('Delayed'),
+                  matching: find.byType(Opacity),
+                ),
+              )
+              .opacity,
+          1.0,
+        );
+
+        // Reduced motion short-circuits directly to child with zero TrackBuilder.
+        await tester.pumpWidget(
+          const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: MaterialApp(
+              home: Scaffold(
+                body: AppEntrance(
+                  delay: Duration(milliseconds: 100),
+                  child: Text('Instant'),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Instant'), findsOneWidget);
+        expect(find.byType(TrackBuilder), findsNothing);
       },
     );
   });

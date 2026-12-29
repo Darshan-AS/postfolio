@@ -12,7 +12,7 @@ Ensure all items are checked before finalizing a production release.
 - [ ] `dart format --output=none --set-exit-if-changed lib test tool` passes with zero unformatted files.
 - [ ] `dart analyze --fatal-infos` passes with zero issues.
 - [ ] `flutter test --exclude-tags integration --concurrency 8` passes 100%.
-- [ ] `flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json` and `flutter build web --wasm --web-content-hash --no-deprecated-js-interop` succeed locally before the release PR merges (CI does not build Android).
+- [ ] `flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json` and `flutter build web --wasm --web-content-hash --no-deprecated-js-interop --dart-define-from-file=config/prod.json` succeed locally before the release PR merges (CI does not build Android).
 - [ ] Release entry written in `.agents/progress.md`, `.agents/tasks.md` and the session log inside the release PR.
 - [ ] CI Promotion Gate is green on `main` for the exact release commit (`ci.yml` — analyzer, tests, coverage ratchet, SQL contracts & integration suite) **before** pushing the `v*` tag.
 - [ ] App launches against the local Supabase stack (`supabase start`).

@@ -238,19 +238,37 @@ jobs:
       - name: Set up Gradle Cache
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Generate Environment File
+      - name: Generate Production Config File
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
         run: |
-          cat <<EOF > .env
-          SUPABASE_URL=$SUPABASE_URL
-          SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
-          GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID
-          GOOGLE_IOS_CLIENT_ID=$GOOGLE_IOS_CLIENT_ID
-          EOF
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ] || [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
+            echo "::error::Missing required production secrets (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, or GOOGLE_WEB_CLIENT_ID)."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://localhost*|https://127.0.0.1*)
+              echo "::error::SUPABASE_URL cannot point to localhost/127.0.0.1 in a production release."
+              exit 1
+              ;;
+            https://*) ;;
+            *)
+              echo "::error::SUPABASE_URL must be an https:// URL in a production release."
+              exit 1
+              ;;
+          esac
+          jq -n \
+            --arg appEnv "prod" \
+            --arg url "$SUPABASE_URL" \
+            --arg key "$SUPABASE_PUBLISHABLE_KEY" \
+            --arg web "$GOOGLE_WEB_CLIENT_ID" \
+            --arg ios "$GOOGLE_IOS_CLIENT_ID" \
+            '{APP_ENV: $appEnv, SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key, GOOGLE_WEB_CLIENT_ID: $web, GOOGLE_IOS_CLIENT_ID: $ios}' \
+            > config/prod.json
 
       - name: Run Code Generation
         run: |
@@ -282,7 +300,7 @@ jobs:
           fi
 
       - name: Build Android App Bundle (for Google Play)
-        run: flutter build appbundle --flavor prod --release
+        run: flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json
 
       - name: Export Play Store What's New
         run: dart run tool/export_play_whatsnew.dart whatsnew/whatsnew-en-US
@@ -306,7 +324,7 @@ jobs:
           retention-days: 1
 
       - name: Build Split APKs (for GitHub Release)
-        run: flutter build apk --flavor prod --split-per-abi --release
+        run: flutter build apk --flavor prod --split-per-abi --release --dart-define-from-file=config/prod.json
 
       - name: Upload Split APKs Artifact
         if: needs.preflight.outputs.is_tag == 'true'
@@ -344,19 +362,37 @@ jobs:
       - name: Set up Flutter & Dependencies
         uses: ./.github/actions/setup-flutter
 
-      - name: Generate Environment File
+      - name: Generate Production Config File
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
         run: |
-          cat <<EOF > .env
-          SUPABASE_URL=$SUPABASE_URL
-          SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
-          GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID
-          GOOGLE_IOS_CLIENT_ID=$GOOGLE_IOS_CLIENT_ID
-          EOF
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Missing required production secrets (SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY)."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://localhost*|https://127.0.0.1*)
+              echo "::error::SUPABASE_URL cannot point to localhost/127.0.0.1 in a production release."
+              exit 1
+              ;;
+            https://*) ;;
+            *)
+              echo "::error::SUPABASE_URL must be an https:// URL in a production release."
+              exit 1
+              ;;
+          esac
+          jq -n \
+            --arg appEnv "prod" \
+            --arg url "$SUPABASE_URL" \
+            --arg key "$SUPABASE_PUBLISHABLE_KEY" \
+            --arg web "$GOOGLE_WEB_CLIENT_ID" \
+            --arg ios "$GOOGLE_IOS_CLIENT_ID" \
+            '{APP_ENV: $appEnv, SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key, GOOGLE_WEB_CLIENT_ID: $web, GOOGLE_IOS_CLIENT_ID: $ios}' \
+            > config/prod.json
 
       - name: Run Code Generation
         run: |
@@ -364,7 +400,7 @@ jobs:
           dart run build_runner build
 
       - name: Build Web Release (Wasm + JS Fallback)
-        run: flutter build web --wasm --web-content-hash --no-deprecated-js-interop
+        run: flutter build web --wasm --web-content-hash --no-deprecated-js-interop --dart-define-from-file=config/prod.json
 
       - name: Upload Web Bundle Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

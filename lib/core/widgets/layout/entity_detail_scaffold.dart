@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
@@ -182,18 +182,7 @@ class EntityDetailScaffold extends StatelessWidget {
             );
             if (staggerEntrance) {
               final delay = AppMotion.stagger * staggerIndex++;
-              wrapped = wrapped
-                  .animate(delay: delay)
-                  .fade(
-                    duration: AppMotion.effectsDuration,
-                    curve: AppMotion.effectsCurve,
-                  )
-                  .moveY(
-                    begin: AppMotion.slideDistance,
-                    end: 0,
-                    duration: AppMotion.spatialFastDuration,
-                    curve: AppMotion.spatialFastCurve,
-                  );
+              wrapped = AppEntrance(delay: delay, child: wrapped);
             }
             return wrapped;
           }(),

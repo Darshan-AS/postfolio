@@ -1,4 +1,3 @@
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/models/investment_projection.dart';
@@ -7,6 +6,7 @@ import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/domain/valuation_card_parts.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The live projection under a deposit form: a tonal hero card whose figures follow the
@@ -35,25 +35,12 @@ class InvestmentProjectionCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final onCard = scheme.onPrimaryContainer;
     final valueStyle = emphasized.titleMedium?.copyWith(color: onCard);
 
-    Widget fadeIn(Widget child, {bool slide = false}) {
-      if (disableAnimations) return child;
-      final faded = child.animate().fade(
-        duration: AppMotion.effectsDuration,
-        curve: AppMotion.effectsCurve,
-      );
-      return slide
-          ? faded.moveY(
-              begin: AppMotion.slideDistance / 2,
-              end: 0,
-              duration: AppMotion.spatialFastDuration,
-              curve: AppMotion.spatialFastCurve,
-            )
-          : faded;
-    }
+    Widget fadeIn(Widget child, {bool slide = false}) => slide
+        ? AppEntrance(slideY: AppMotion.slideDistance / 2, child: child)
+        : AppEntrance.fade(child: child);
 
     Widget amountRow(String label, double value, {String prefix = ''}) =>
         ValuationAnimatedStatRow(
@@ -176,19 +163,6 @@ class InvestmentProjectionCard extends StatelessWidget {
       ),
     );
 
-    return disableAnimations
-        ? card
-        : card
-              .animate()
-              .fade(
-                duration: AppMotion.effectsDuration,
-                curve: AppMotion.effectsCurve,
-              )
-              .moveY(
-                begin: AppMotion.slideDistance / 2,
-                end: 0,
-                duration: AppMotion.spatialFastDuration,
-                curve: AppMotion.spatialFastCurve,
-              );
+    return AppEntrance(slideY: AppMotion.slideDistance / 2, child: card);
   }
 }

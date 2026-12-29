@@ -1,4 +1,3 @@
-import 'package:animations/animations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
@@ -31,9 +30,7 @@ class AppTheme {
       );
 
   static const PageTransitionsBuilder _desktopPageTransition =
-      SharedAxisPageTransitionsBuilder(
-        transitionType: SharedAxisTransitionType.horizontal,
-      );
+      FadeForwardsPageTransitionsBuilder(allowSnapshotting: false);
 
   /// The transition between two screens, for every platform.
   ///
@@ -44,8 +41,9 @@ class AppTheme {
   ///   the picture after its avatar and name have set out for the next screen.
   /// - iOS: `material_ui`'s default, the platform's own transition. It brings the swipe back
   ///   from the left edge, which an iPhone needs because it has no back button.
-  /// - Desktop: a horizontal shared axis. A platform that is not listed here would fall back
-  ///   to the Android 10 zoom.
+  /// - Desktop: Material 3's built-in fade-forwards transition (`allowSnapshotting: false`
+  ///   so Hero flights and live entrances never freeze behind a stale snapshot). A platform
+  ///   that is not listed here would fall back to the Android 10 zoom.
   static const PageTransitionsBuilder _webPageTransition =
       _NoPageTransitionsBuilder();
 

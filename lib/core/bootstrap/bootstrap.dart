@@ -48,6 +48,7 @@ abstract final class Bootstrap {
 
   static Future<SharedPreferences> _init() async {
     Env.assertFlavorSafe(flavor: appFlavor);
+    Env.assertConfigured();
 
     await Supabase.initialize(
       url: Env.supabaseUrl,

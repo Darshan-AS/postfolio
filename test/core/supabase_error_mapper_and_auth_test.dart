@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart'
+    show ProviderDisposedException, ProviderException;
 import 'package:postfolio/core/env/env.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/models/nominee.dart';
+import 'package:postfolio/core/providers/app_provider_observer.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/services/app_error_reporter.dart';
 import 'package:postfolio/core/services/storage_service.dart';
@@ -12,6 +15,8 @@ import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:postfolio/features/profile/data/profile_repository.dart';
+import 'package:postfolio/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide AuthState, AuthUser;
@@ -293,6 +298,152 @@ void main() {
         ),
         returnsNormally,
       );
+    });
+  });
+
+  group('Env.assertConfigured', () {
+    test('allows local backend without explicit defines and fails closed on blank non-local config', () {
+      expect(
+        () => Env.assertConfigured(
+          localOverride: true,
+          resolvedUrl: '',
+          resolvedKey: '',
+        ),
+        returnsNormally,
+      );
+      expect(
+        () => Env.assertConfigured(
+          localOverride: false,
+          resolvedUrl: '',
+          resolvedKey: 'pk-123',
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => Env.assertConfigured(
+          localOverride: false,
+          resolvedUrl: 'https://prod-ref.supabase.co',
+          resolvedKey: '   ',
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => Env.assertConfigured(
+          localOverride: false,
+          resolvedUrl: 'https://prod-ref.supabase.co',
+          resolvedKey: 'pk-123',
+        ),
+        returnsNormally,
+      );
+    });
+  });
+
+  group('postfolioProviderRetry & AppProviderObserver', () {
+    test('disables Riverpod default background retries and reports only unexpected Errors', () async {
+      final reported = <Object>[];
+      var exceptionAttempts = 0;
+
+      final exceptionProvider = FutureProvider<String>((ref) async {
+        exceptionAttempts++;
+        throw Exception('Offline failure');
+      });
+      final upstreamErrorProvider = Provider<String>((ref) {
+        throw StateError('Unexpected invariant bug');
+      });
+      // Watching a failing sync provider rethrows a ProviderException in Riverpod 3;
+      // the observer must ignore the wrapper so the root StateError is reported only once.
+      final downstreamProvider = Provider<String>((ref) {
+        return ref.watch(upstreamErrorProvider);
+      });
+      final disposedRaceProvider = Provider<String>((ref) {
+        throw ProviderDisposedException(upstreamErrorProvider);
+      });
+
+      final observer = AppProviderObserver(
+        onUnexpectedError: (error, _) => reported.add(error),
+      );
+      final container = ProviderContainer(
+        retry: postfolioProviderRetry,
+        observers: [observer],
+      );
+      addTearDown(container.dispose);
+
+      expect(postfolioProviderRetry(0, Exception('x')), isNull);
+
+      await expectLater(
+        container.read(exceptionProvider.future),
+        throwsException,
+      );
+      final state = container.read(exceptionProvider);
+      expect(state, isA<AsyncError<String>>());
+      expect(state.isLoading, isFalse);
+
+      // Wait past Riverpod 3's 200ms defaultRetry minDelay to verify zero retries run.
+      await Future.pause(const Duration(milliseconds: 250));
+      expect(exceptionAttempts, 1);
+      expect(reported, isEmpty);
+
+      expect(() => container.read(downstreamProvider), throwsA(anything));
+      expect(reported, hasLength(1));
+      expect(reported.single, isA<StateError>());
+
+      // Disposal races are ignored cleanly.
+      expect(
+        () => container.read(disposedRaceProvider),
+        throwsA(
+          isA<ProviderException>().having(
+            (e) => e.exception,
+            'exception',
+            isA<ProviderDisposedException>(),
+          ),
+        ),
+      );
+      expect(reported, hasLength(1));
+    });
+
+    test('ProfileController failure throws Exception and does not trigger AppProviderObserver', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final reported = <Object>[];
+      final fakeAuth = FakeAuthRepository();
+      addTearDown(fakeAuth.dispose);
+
+      final container = ProviderContainer(
+        retry: postfolioProviderRetry,
+        observers: [
+          AppProviderObserver(
+            onUnexpectedError: (error, _) => reported.add(error),
+          ),
+        ],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          profileRepositoryProvider.overrideWithValue(
+            FakeProfileRepository(fetchError: 'Offline profile failure'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(authControllerProvider, (_, _) {});
+      fakeAuth.emit(
+        const AuthUser(
+          id: 'agent-1',
+          email: 'agent@postfolio.com',
+          displayName: 'Agent',
+        ),
+      );
+      await Future.pause(Duration.zero);
+
+      await expectLater(
+        container.read(profileControllerProvider.future),
+        throwsA(isA<Exception>()),
+      );
+      expect(
+        container.read(profileControllerProvider),
+        isA<AsyncError<dynamic>>(),
+      );
+      expect(reported, isEmpty);
     });
   });
 }

@@ -39,8 +39,10 @@
   - **Native (`!kIsWeb`)**: Firebase Crashlytics (`firebase_core` + `firebase_crashlytics`). No other Firebase SDKs (`cloud_firestore`, `firebase_auth`, `firebase_analytics`, `firebase_performance`) are permitted.
   - **Web (`kIsWeb`)**: `AppErrorReporter` writes rate-limited, truncated entries via `public.log_client_error` into bounded `public.app_error_logs` (capped at 500 rows). Web builds are hosted on **Firebase Hosting** (`postfolio-app`).
 - **Environment & Flavor Isolation (`Env`)**:
-  - Prefers `--dart-define` / `--dart-define-from-file=config/<env>.json` at compile time with `.env` (`envied`) fallback.
-  - `Env.assertFlavorSafe(flavor: appFlavor)` runs in `main()` before `Supabase.initialize` and throws `StateError` if the `staging` flavor is pointed at production Supabase.
+  - Configured exclusively via `--dart-define` / `--dart-define-from-file=config/<env>.json` at compile time (`config/local.json` sets `APP_ENV=local` / `USE_EMULATOR=true`, which automatically supplies the local Docker `127.0.0.1:54321` URL and demo anon key; bare runs without defines default to `prod` and fail closed).
+  - `Env.assertFlavorSafe(flavor: appFlavor)` and `Env.assertConfigured()` run in `Bootstrap.run` before `Supabase.initialize` and fail closed with `StateError` if the `staging` flavor points at production Supabase or if required non-local keys are missing.
+- **Provider Retry & Error Observer**:
+  - Root `ProviderScope` sets `retry: postfolioProviderRetry` (globally disabling Riverpod 3's automatic retry loop so offline/validation `Exception`s fail once and surface to the UI; intentional transient retries like `isAdmin`'s 1-shot `PGRST303` refresh remain explicit) and attaches `AppProviderObserver` to forward unexpected Dart `Error`s to `SupabaseErrorMapper.onUnexpected`.
 
 ## 4. Local Storage & Demo Mode
 - Use `SharedPreferences` (wrapped in `StorageService`) strictly for non-sensitive UI preferences (theme mode, sort/filter state, demo mode flag).

@@ -2,6 +2,12 @@
 
 *Note: Finished items from before the v2.4 work are in `.agents/historical_tasks_archive.md`, with the older raw task history. For a summary of early work see `.agents/historical_summary.md`; for the current state see `.agents/progress.md`.*
 
+## 🧹 Dependency Diet, Riverpod 3 Reliability & Hygiene (2026-12-29)
+*Log: `.agents/session_logs/2026-12-29_session_1.md`. Zero DB migrations.*
+- [x] **Drop `envied` & Unify `--dart-define-from-file` (`pubspec.yaml`, `lib/core/env/env.dart`, `bootstrap.dart`, `.github/workflows/{ci,release}.yml`, `.gitignore`, `docs/setup_guide.md`, `README.md`, `release-manager`)**: Removed `envied` + `envied_generator`, deleted `lib/core/env/env.g.dart` and `.env.example`, added fail-closed `Env.assertConfigured()`, and unified CI/Release/local commands on `--dart-define-from-file=config/<env>.json`.
+- [x] **Drop `animations` & `flutter_animate` (`app_theme.dart`, `app_entrance.dart`, `app_motion.dart`, 5 call sites, `page_transitions_test.dart`, `expressive_motion_and_feedback_test.dart`)**: Switched desktop page transitions to native `FadeForwardsPageTransitionsBuilder(allowSnapshotting: false)` and replaced all 5 `flutter_animate` sites with `AppEntrance` (`motor 2.0.0` `TrackBuilder` + reduced-motion short-circuit).
+- [x] **Riverpod 3 Retry Guard, Observer & Hygiene (`app_provider_observer.dart`, `main.dart`, `profile_controller.dart`, `build.yaml`, `AndroidManifest.xml`, `supabase_error_mapper_and_auth_test.dart`)**: Added root `ProviderScope(retry: postfolioProviderRetry)` + `AppProviderObserver`, aligned `ProfileController` to throw `Exception`, removed obsolete Freezed 3 `map`/`when` flags from `build.yaml`, and dropped dead `maxSdkVersion="22"` Android account permissions.
+
 ## 🚀 Flutter `3.50.4` & Dart `3.14.4` SDK Upgrade (Phase 1 — 2026-12-27)
 *Log: `.agents/session_logs/2026-12-27_session_1.md`. Zero DB migrations.*
 - [x] **SDK, CI, Android & Web Content-Hash Alignment (`.fvmrc`, `pubspec.yaml`, `.github/`, `firebase.json`, `android/settings.gradle.kts`, `gradle-wrapper.properties`, `release-manager`)**: Upgraded Flutter `3.47.2 → 3.50.4` & Dart `^3.11.4 → ^3.14.0` (`3.14.4`), bumped AGP `9.3.0 → 9.3.1`, enabled `--web-content-hash --no-deprecated-js-interop` on Web Wasm builds, and hardened `firebase.json` with strict content-hash immutable regexes, `/` + `precache_manifest.json` revalidation, non-immutable `/canvaskit/**`, and symbol/sourcemap upload ignores.

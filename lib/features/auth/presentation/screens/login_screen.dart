@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:postfolio/core/constants/app_info.dart';
 import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/progressive_fade.dart';
@@ -26,7 +26,6 @@ class LoginScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
     final theme = Theme.of(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final isSigningIn = authState is AuthStateLoading;
 
     final heroItems = <Widget>[
@@ -82,27 +81,16 @@ class LoginScreen extends ConsumerWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: () {
-                      if (disableAnimations) return heroItems;
                       var staggerIndex = 0;
                       return <Widget>[
                         for (final item in heroItems)
                           if (item is SizedBox && item.child == null)
                             item
                           else
-                            item
-                                .animate(
-                                  delay: AppMotion.stagger * staggerIndex++,
-                                )
-                                .fadeIn(
-                                  duration: AppMotion.effectsDuration,
-                                  curve: AppMotion.effectsCurve,
-                                )
-                                .moveY(
-                                  begin: AppMotion.slideDistance,
-                                  end: 0,
-                                  curve: AppMotion.spatialFastCurve,
-                                  duration: AppMotion.spatialFastDuration,
-                                ),
+                            AppEntrance(
+                              delay: AppMotion.stagger * staggerIndex++,
+                              child: item,
+                            ),
                       ];
                     }(),
                   ),

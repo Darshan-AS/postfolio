@@ -57,7 +57,7 @@ class ProfileController extends _$ProfileController {
         name: user.displayName,
         email: user.email,
       ),
-      Failure(:final error) => throw StateError(error),
+      Failure(:final error) => throw Exception(error),
     };
   }
 
