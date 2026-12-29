@@ -34,7 +34,8 @@ import 'package:postfolio/i18n/strings.g.dart';
 enum RDDetailTab {
   info('info'),
   ledger('schedule'),
-  transactions('transactions');
+  transactions('transactions'),
+  poDeposits('po-deposits');
 
   const RDDetailTab(this.queryValue);
 
@@ -107,9 +108,23 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
             ? deposit.customerName!
             : ref.watch(customerByIdProvider(deposit.customerId)).value?.name;
         final resolvedCustomerName = customerName ?? deposit.customerId;
-        final rightPaneTab = activeTab.value == RDDetailTab.transactions
+        final rightPaneTab = switch (activeTab.value) {
+          RDDetailTab.transactions => RDDetailTab.transactions,
+          RDDetailTab.poDeposits => RDDetailTab.poDeposits,
+          RDDetailTab.ledger || RDDetailTab.info => RDDetailTab.ledger,
+        };
+        final stackedTab = activeTab.value == RDDetailTab.poDeposits
             ? RDDetailTab.transactions
-            : RDDetailTab.ledger;
+            : activeTab.value;
+        final txCount = ref.watch(
+          rdTransactionsStreamProvider(depositId)
+              .select((async) => async.value?.length ?? 0),
+        );
+        final visitCount = ref.watch(
+          rdLedgerFactsProvider(depositId)
+              .select((async) => async.value?.poDeposits.length ?? 0),
+        );
+        final passbookLabels = t.recurringDeposits.ledger.passbook;
 
         final infoSection = RDDetailInfoSection(
           deposit: deposit,
@@ -121,7 +136,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           appBarTitle: t.common.depositDetails,
           embedded: embedded,
           onExpandFullScreen: onExpandFullScreen,
-          expandedWidth: AppPageWidth.expanded,
+          expandedWidth: AppPageWidth.workspace,
           onRefresh: () async {
             // The account and the three streams its ledger is projected from.
             ref.invalidate(recurringDepositByIdProvider(depositId));
@@ -267,7 +282,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           body: [infoSection],
           stackedBody: [
             AppButtonGroup<RDDetailTab>(
-              selected: activeTab.value,
+              selected: stackedTab,
               onChanged: (tab) => activeTab.value = tab,
               segments: [
                 AppSegment(value: RDDetailTab.info, label: tabs.info),
@@ -279,15 +294,13 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
               ],
             ),
             AppSpacings.gapLg,
-            switch (activeTab.value) {
+            switch (stackedTab) {
               RDDetailTab.ledger => RDInstallmentsSection(
                 deposit: deposit,
                 isEmbeddedTab: true,
               ),
-              RDDetailTab.transactions => RDTransactionsSection(
-                deposit: deposit,
-                isEmbeddedTab: true,
-              ),
+              RDDetailTab.transactions || RDDetailTab.poDeposits =>
+                RDTransactionsSection(deposit: deposit, isEmbeddedTab: true),
               RDDetailTab.info => infoSection,
             },
           ],
@@ -299,7 +312,15 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                 AppSegment(value: RDDetailTab.ledger, label: tabs.ledger),
                 AppSegment(
                   value: RDDetailTab.transactions,
-                  label: tabs.transactions,
+                  label: passbookLabels.paymentsSegment(
+                    count: txCount.toString(),
+                  ),
+                ),
+                AppSegment(
+                  value: RDDetailTab.poDeposits,
+                  label: passbookLabels.poDepositsSegment(
+                    count: visitCount.toString(),
+                  ),
                 ),
               ],
             ),
@@ -308,6 +329,12 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
               RDDetailTab.transactions => RDTransactionsSection(
                 deposit: deposit,
                 isEmbeddedTab: true,
+                forcedTab: RDTransactionsTab.payments,
+              ),
+              RDDetailTab.poDeposits => RDTransactionsSection(
+                deposit: deposit,
+                isEmbeddedTab: true,
+                forcedTab: RDTransactionsTab.poDeposits,
               ),
               RDDetailTab.ledger || RDDetailTab.info => RDInstallmentsSection(
                 deposit: deposit,

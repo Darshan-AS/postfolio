@@ -20,7 +20,8 @@ class AppDimensions {
   static const double pageMarginWide = 24.0;
   static const double paneGapCompact = 16.0;
   static const double paneGapWide = 24.0;
-  static const double railExpandedWidth = 240.0;
+  static const double railCollapsedWidth = 96.0;
+  static const double railExpandedWidth = 224.0;
   static const double sideSheetWidth = 380.0;
   static const double listPaneWidthExpanded = 380.0;
   static const double listPaneWidthLarge = 440.0;
@@ -30,7 +31,7 @@ class AppDimensions {
   static const double supportingPaneWidthLarge = 380.0;
   static const double minTwoPaneBodyWidth = 960.0;
   static const double minTwoPaneFormWidth = 960.0;
-  static const double minHubWorkbenchWidth = 1040.0;
+  static const double minHubWorkbenchWidth = 980.0;
   static const double minWideHubCardWidth = 780.0;
   static const double minFormPairWidth = 260.0;
   static const double minWideFormPairWidth = 380.0;

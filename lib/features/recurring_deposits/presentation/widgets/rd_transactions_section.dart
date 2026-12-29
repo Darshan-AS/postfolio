@@ -41,10 +41,16 @@ class RDTransactionsSection extends HookConsumerWidget {
   final RecurringDeposit deposit;
   final bool isEmbeddedTab;
 
+  /// When set, omits the nested `Payments | PO Visits` segment switcher and
+  /// displays only the requested sub-tab (used on wide 2-pane RD Detail so
+  /// the right pane presents one flat `Passbook | Receipts | PO Visits` bar).
+  final RDTransactionsTab? forcedTab;
+
   const RDTransactionsSection({
     super.key,
     required this.deposit,
     this.isEmbeddedTab = false,
+    this.forcedTab,
   });
 
   /// Half a turn: the chevron points up while the section is open.
@@ -90,26 +96,30 @@ class RDTransactionsSection extends HookConsumerWidget {
       }
     }
 
+    final resolvedSubTab = forcedTab ?? activeSubTab.value;
+
     Widget history() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppButtonGroup<RDTransactionsTab>(
-          segments: [
-            AppSegment(
-              value: RDTransactionsTab.payments,
-              label: passbook.paymentsSegment(count: txCount.toString()),
-            ),
-            AppSegment(
-              value: RDTransactionsTab.poDeposits,
-              label: passbook.poDepositsSegment(count: visitCount.toString()),
-            ),
-          ],
-          selected: activeSubTab.value,
-          onChanged: (next) => activeSubTab.value = next,
-        ),
-        AppSpacings.gapSm,
-        switch (activeSubTab.value) {
+        if (forcedTab == null) ...[
+          AppButtonGroup<RDTransactionsTab>(
+            segments: [
+              AppSegment(
+                value: RDTransactionsTab.payments,
+                label: passbook.paymentsSegment(count: txCount.toString()),
+              ),
+              AppSegment(
+                value: RDTransactionsTab.poDeposits,
+                label: passbook.poDepositsSegment(count: visitCount.toString()),
+              ),
+            ],
+            selected: activeSubTab.value,
+            onChanged: (next) => activeSubTab.value = next,
+          ),
+          AppSpacings.gapSm,
+        ],
+        switch (resolvedSubTab) {
           RDTransactionsTab.payments => _RDTransactionsContent(
             rdId: deposit.id,
             isBusy: isBusy,

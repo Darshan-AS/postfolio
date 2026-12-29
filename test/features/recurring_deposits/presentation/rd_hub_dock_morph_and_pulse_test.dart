@@ -861,6 +861,18 @@ void main() {
           findsNothing,
         );
         expect(findHubPopScope().canPop, isTrue);
+
+        // Resizing back below the workbench threshold must keep the drawer
+        // closed (proving closeSearchDrawer() ran rather than merely masking
+        // it while isWorkbench == true).
+        tester.view.physicalSize = const Size(960, 800);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(findHubPopScope().canPop, isTrue);
         expect(tester.takeException(), isNull);
       },
     );

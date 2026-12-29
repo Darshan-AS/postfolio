@@ -16,6 +16,7 @@ import 'package:postfolio/features/whats_new/presentation/widgets/whats_new_shee
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
@@ -196,100 +197,118 @@ class _RailFooter extends StatelessWidget {
 
   final bool isExpanded;
 
-  /// Minimum inner rail width before expanded labeled footer rows can render
-  /// without overflowing during the `96dp -> 240dp` expand spring.
-  static const double _minExpandedContentWidth = 140.0;
+  /// Minimum inner rail width before expanded labeled footer rows fade in
+  /// without overflowing during the `96dp -> 224dp` transition.
+  static const double _minExpandedContentWidth = 148.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    // `M3ENavigationRail._buildTrailing` already applies `horizontal: 16` padding,
-    // so `_RailFooter` only adds bottom padding and gates labeled rows on actual
-    // animated width via `LayoutBuilder`.
     return LayoutBuilder(
       builder: (context, constraints) {
         final showExpandedRows =
             isExpanded && constraints.maxWidth >= _minExpandedContentWidth;
 
-        if (!showExpandedRows) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppDimensions.paddingLg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const ValueKey('rail_settings_button'),
-                  tooltip: t.settings.title,
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedSettings01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  onPressed: () => const SettingsRoute().push(context),
-                ),
-                AppSpacings.gapSm,
-                const AgentAvatarButton(),
-              ],
-            ),
-          );
-        }
-
-        return Padding(
-          padding: const EdgeInsets.only(
-            top: AppDimensions.paddingSm,
-            bottom: AppDimensions.paddingLg,
-          ),
+        final compactFooter = Padding(
+          key: const ValueKey('rail_footer_compact'),
+          padding: const EdgeInsets.only(bottom: AppDimensions.paddingLg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Tooltip(
-                message: t.settings.title,
-                child: Material(
-                  color: Colors.transparent,
-                  shape: AppShapes.pill,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('rail_settings_button'),
-                    onTap: () => const SettingsRoute().push(context),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: AppDimensions.minTapTarget,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.paddingMd,
-                        ),
-                        child: Row(
-                          children: [
-                            AppIcon(
-                              HugeIcons.strokeRoundedSettings01,
-                              size: AppDimensions.iconMd,
-                              color: scheme.onSurfaceVariant,
+              IconButton(
+                key: const ValueKey('rail_settings_button'),
+                tooltip: t.settings.title,
+                icon: const AppIcon(
+                  HugeIcons.strokeRoundedSettings01,
+                  size: AppDimensions.iconMd,
+                ),
+                onPressed: () => const SettingsRoute().push(context),
+              ),
+              AppSpacings.gapSm,
+              const AgentAvatarButton(),
+            ],
+          ),
+        );
+
+        const expandedInnerWidth =
+            AppDimensions.railExpandedWidth - (2 * AppDimensions.paddingMd);
+        final expandedFooter = SingleChildScrollView(
+          key: const ValueKey('rail_footer_expanded'),
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: SizedBox(
+            width: expandedInnerWidth,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                top: AppDimensions.paddingSm,
+                bottom: AppDimensions.paddingLg,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Tooltip(
+                    message: t.settings.title,
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: AppShapes.pill,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('rail_settings_button'),
+                        onTap: () => const SettingsRoute().push(context),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppDimensions.minTapTarget,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimensions.paddingMd,
                             ),
-                            AppSpacings.gapMd,
-                            Expanded(
-                              child: Text(
-                                t.settings.title,
-                                style: AppTypography.emphasizedOf(context)
-                                    .labelLarge
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                            child: Row(
+                              children: [
+                                AppIcon(
+                                  HugeIcons.strokeRoundedSettings01,
+                                  size: AppDimensions.iconMd,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                AppSpacings.gapMd,
+                                Expanded(
+                                  child: Text(
+                                    t.settings.title,
+                                    style: AppTypography.emphasizedOf(context)
+                                        .labelLarge
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  AppSpacings.gapXs,
+                  const AgentAvatarButton(showLabel: true),
+                ],
               ),
-              AppSpacings.gapXs,
-              const AgentAvatarButton(showLabel: true),
-            ],
+            ),
           ),
+        );
+
+        return AnimatedSwitcher(
+          duration: disableAnimations
+              ? Duration.zero
+              : AppMotion.effectsDuration,
+          switchInCurve: AppMotion.effectsCurve,
+          switchOutCurve: AppMotion.effectsFastCurve,
+          child: showExpandedRows ? expandedFooter : compactFooter,
         );
       },
     );

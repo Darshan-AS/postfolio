@@ -372,9 +372,7 @@ class EntityDetailScaffold extends StatelessWidget {
       if (sections.isNotEmpty) ...[AppSpacings.gapXl, ...sections],
     ];
 
-    final pageMargin = embedded
-        ? AppDimensions.pageMargin
-        : WindowLayout.pageMarginOf(context);
+    final pageMargin = WindowLayout.pageMarginOf(context);
 
     final list = ListView(
       primary: !embedded,

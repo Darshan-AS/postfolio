@@ -18,6 +18,7 @@ import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
 import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
@@ -123,10 +124,12 @@ class _OneTimeDepositForm extends HookConsumerWidget {
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
           hasSupportingPane: true,
+          expandedFooterWidth: AppPageWidth.workspace,
           onSave: state.save,
           child: Form(
             key: state.formKey,
             child: SupportingPaneScaffold(
+              expandedWidth: AppPageWidth.workspace,
               bottomPadding: AppDimensions.paddingLg,
               primary: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -204,31 +207,33 @@ Widget _buildAccountInformation({
         },
       ),
       AppSpacings.gapLg,
-      AppTextField(
-        controller: accountNoController,
-        labelText: t.oneTimeDeposits.fields.accountNo,
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedTicket01,
-          size: AppDimensions.iconMd,
+      AppFormRow(
+        minPairWidth: AppDimensions.minWideFormPairWidth,
+        left: AppTextField(
+          controller: accountNoController,
+          labelText: t.oneTimeDeposits.fields.accountNo,
+          prefixIcon: const AppIcon(
+            HugeIcons.strokeRoundedTicket01,
+            size: AppDimensions.iconMd,
+          ),
+          autocorrect: false,
+          validator: OneTimeDeposit.validateAccountNo,
+          textInputAction: TextInputAction.next,
         ),
-        autocorrect: false,
-        validator: OneTimeDeposit.validateAccountNo,
-        textInputAction: TextInputAction.next,
-      ),
-      AppSpacings.gapLg,
-      AppTextField(
-        controller: notesController,
-        labelText: t.oneTimeDeposits.fields.notes,
-        hintText: t.oneTimeDeposits.fields.notesHint,
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedNote,
-          size: AppDimensions.iconMd,
+        right: AppTextField(
+          controller: notesController,
+          labelText: t.oneTimeDeposits.fields.notes,
+          hintText: t.oneTimeDeposits.fields.notesHint,
+          prefixIcon: const AppIcon(
+            HugeIcons.strokeRoundedNote,
+            size: AppDimensions.iconMd,
+          ),
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(BaseDeposit.maxNoteLength),
+          ],
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
         ),
-        inputFormatters: [
-          LengthLimitingTextInputFormatter(BaseDeposit.maxNoteLength),
-        ],
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.next,
       ),
     ],
   );

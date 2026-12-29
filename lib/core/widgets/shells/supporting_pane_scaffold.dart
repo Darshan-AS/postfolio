@@ -124,6 +124,10 @@ class SupportingPaneScaffold extends StatelessWidget {
         : AppRefreshIndicator(onRefresh: onRefresh!, child: scroll);
   }
 
+  /// Dedicated trailing gutter inside each scrollable pane so desktop/web
+  /// scrollbars glide beside cards without overlapping borders or action icons.
+  static const double _scrollbarGutter = AppDimensions.paddingMd;
+
   Widget _buildTwoPane({
     required BuildContext context,
     required double availableWidth,
@@ -131,6 +135,7 @@ class SupportingPaneScaffold extends StatelessWidget {
     required double effectiveBottom,
   }) {
     final margin = layout.pageMargin;
+    const gutter = _scrollbarGutter;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final hingeSplit = WindowLayout.resolveLocalHingeSplit(
@@ -148,7 +153,11 @@ class SupportingPaneScaffold extends StatelessWidget {
       primary: scrollController == null,
       keyboardDismissBehavior: keyboardDismissBehavior,
       physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(top: topPadding, bottom: effectiveBottom),
+      padding: EdgeInsetsDirectional.only(
+        top: topPadding,
+        end: gutter,
+        bottom: effectiveBottom,
+      ),
       child: primary,
     );
 
@@ -160,7 +169,11 @@ class SupportingPaneScaffold extends StatelessWidget {
       primary: false,
       keyboardDismissBehavior: keyboardDismissBehavior,
       physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(top: topPadding, bottom: effectiveBottom),
+      padding: EdgeInsetsDirectional.only(
+        top: topPadding,
+        end: gutter,
+        bottom: effectiveBottom,
+      ),
       child: supporting,
     );
 
@@ -185,17 +198,25 @@ class SupportingPaneScaffold extends StatelessWidget {
           supportingPosition == SupportingPanePosition.start;
 
       return Padding(
-        padding: EdgeInsets.symmetric(horizontal: margin),
+        padding: EdgeInsetsDirectional.only(
+          start: margin,
+          end: (margin - gutter).clamp(0.0, margin),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: startPaneWidth,
+              width: startPaneWidth + gutter,
               child: isSupportingStart ? wrappedSupporting : wrappedPrimary,
             ),
-            SizedBox(width: hingeSplit.gapWidth),
             SizedBox(
-              width: endPaneWidth,
+              width: (hingeSplit.gapWidth - gutter).clamp(
+                0.0,
+                hingeSplit.gapWidth,
+              ),
+            ),
+            SizedBox(
+              width: endPaneWidth + gutter,
               child: isSupportingStart ? wrappedPrimary : wrappedSupporting,
             ),
           ],
@@ -214,30 +235,50 @@ class SupportingPaneScaffold extends StatelessWidget {
       resolvedSupportingWidth = maxSupporting;
     }
 
+    final innerGap = (gap - gutter).clamp(0.0, gap);
+    final outerHorizontal = (margin - gutter).clamp(0.0, margin);
     final supportingPane = SizedBox(
-      width: resolvedSupportingWidth,
+      width: resolvedSupportingWidth + gutter,
       child: wrappedSupporting,
     );
 
     final rowChildren = supportingPosition == SupportingPanePosition.start
         ? [
             supportingPane,
-            SizedBox(width: gap),
+            SizedBox(width: innerGap),
             Expanded(child: wrappedPrimary),
           ]
         : [
             Expanded(child: wrappedPrimary),
-            SizedBox(width: gap),
+            SizedBox(width: innerGap),
             supportingPane,
           ];
 
-    return AppPageContainer(
-      width: expandedWidth,
-      applyHorizontalPadding: true,
+    // Symmetric outer box (`maxCanvas + 2 * gutter`) with `start: gutter`
+    // keeps both pane content edges pixel-aligned with `AppPageContainer`
+    // (`FormScreenBody` footers) while reserving `gutter` for scrollbars.
+    final Widget row = Padding(
+      padding: const EdgeInsetsDirectional.only(start: gutter),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: rowChildren,
       ),
+    );
+
+    final Widget constrained = expandedWidth == AppPageWidth.full
+        ? row
+        : Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: expandedWidth.maxWidth + (2 * gutter),
+              ),
+              child: row,
+            ),
+          );
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: outerHorizontal),
+      child: constrained,
     );
   }
 }

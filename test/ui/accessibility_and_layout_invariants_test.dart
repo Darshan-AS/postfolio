@@ -9,6 +9,7 @@ import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
@@ -35,6 +36,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_de
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_tile.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
 import 'package:postfolio/features/profile/data/profile_repository.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_edit_screen.dart';
@@ -646,6 +648,26 @@ void main() {
         ]) {
           await pumpDesktop(tester, container, screen);
         }
+
+        // On wide desktop, RecurringDepositDetailScreen flattens Passbook,
+        // Receipts, and PO Visits into one 3-segment right-pane switcher with
+        // no nested RDTransactionsTab bar.
+        expect(find.byType(AppButtonGroup<RDDetailTab>), findsOneWidget);
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        final receiptsPrefix = t.recurringDeposits.ledger.passbook
+            .paymentsSegment(count: '')
+            .split('(')
+            .first
+            .trim();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppButtonGroup<RDDetailTab>),
+            matching: find.textContaining(receiptsPrefix),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
   });

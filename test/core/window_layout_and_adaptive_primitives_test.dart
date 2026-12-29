@@ -869,7 +869,87 @@ void main() {
           expect(find.text('Expanded Footer'), findsOneWidget);
           expect(
             tester.getSize(find.byType(AppNavigationRail)).width,
-            greaterThanOrEqualTo(200),
+            closeTo(AppDimensions.railExpandedWidth, 0.5),
+          );
+
+          // Toggling the rail collapses smoothly to 96dp without overflow at
+          // mid-transition frames, and updates trailingBuilder cleanly.
+          await tester.tap(find.byKey(const ValueKey('rail_toggle_button')));
+          await tester.pump(const Duration(milliseconds: 80));
+          expect(tester.takeException(), isNull);
+          await tester.pump(const Duration(milliseconds: 140));
+          expect(tester.takeException(), isNull);
+          await tester.pumpAndSettle();
+
+          expect(reportedExpanded, isFalse);
+          expect(find.text('Compact Footer'), findsOneWidget);
+          expect(
+            tester.getSize(find.byType(AppNavigationRail)).width,
+            closeTo(AppDimensions.railCollapsedWidth, 0.5),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'SupportingPaneScaffold reserves trailing scrollbar gutters while keeping content edges aligned with FormScreenBody',
+        (tester) async {
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.extraLargeDesktop,
+            Scaffold(
+              body: FormScreenBody(
+                isSaving: false,
+                submitLabel: 'Save',
+                hasSupportingPane: true,
+                expandedFooterWidth: AppPageWidth.workspace,
+                onSave: () {},
+                child: SupportingPaneScaffold(
+                  expandedWidth: AppPageWidth.workspace,
+                  primary: const SizedBox(
+                    key: ValueKey('gutter_primary'),
+                    width: double.infinity,
+                    height: 1200,
+                  ),
+                  supporting: const SizedBox(
+                    key: ValueKey('gutter_supporting'),
+                    width: double.infinity,
+                    height: 600,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final scrollViews = tester
+              .widgetList<SingleChildScrollView>(
+                find.byType(SingleChildScrollView),
+              )
+              .toList();
+          expect(scrollViews, hasLength(2));
+          for (final sv in scrollViews) {
+            final resolved = sv.padding!.resolve(TextDirection.ltr);
+            expect(resolved.right, AppDimensions.paddingMd);
+          }
+
+          final primaryRect = tester.getRect(
+            find.byKey(const ValueKey('gutter_primary')),
+          );
+          final supportingRect = tester.getRect(
+            find.byKey(const ValueKey('gutter_supporting')),
+          );
+          final saveRect = tester.getRect(find.byType(AppButton));
+
+          // Content span matches AppPageWidth.workspace (1120dp) and aligns
+          // pixel-for-pixel with the Save footer trailing edge.
+          expect(
+            supportingRect.right - primaryRect.left,
+            closeTo(AppDimensions.maxWorkspaceWidth, 1.0),
+          );
+          expect(saveRect.right, closeTo(supportingRect.right, 1.0));
+          expect(
+            supportingRect.left - primaryRect.right,
+            closeTo(AppDimensions.paneGapWide, 1.0),
           );
         },
       );

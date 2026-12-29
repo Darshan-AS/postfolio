@@ -303,6 +303,7 @@ class AppWidgetThemes {
   static ScrollbarThemeData scrollbarTheme(ColorScheme colorScheme) =>
       ScrollbarThemeData(
         interactive: true,
+        crossAxisMargin: AppDimensions.paddingXxs,
         minThumbLength: AppDimensions.minTapTarget,
         radius: const Radius.circular(AppDimensions.scrollbarRadius),
         thickness: WidgetStateProperty.resolveWith((states) {

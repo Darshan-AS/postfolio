@@ -7,6 +7,7 @@ import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
 import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
@@ -121,10 +122,12 @@ class _RecurringDepositForm extends HookConsumerWidget {
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
           hasSupportingPane: true,
+          expandedFooterWidth: AppPageWidth.workspace,
           onSave: state.save,
           child: Form(
             key: state.formKey,
             child: SupportingPaneScaffold(
+              expandedWidth: AppPageWidth.workspace,
               bottomPadding: AppDimensions.paddingLg,
               primary: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

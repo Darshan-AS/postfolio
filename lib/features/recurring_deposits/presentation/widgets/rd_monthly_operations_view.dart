@@ -245,19 +245,30 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
         if (isWorkbench) {
           final pageMargin = WindowLayout.pageMarginOf(context);
           final paneGap = WindowLayout.paneGapOf(context);
+          const scrollbarGutter = AppDimensions.paddingMd;
+          final innerGap = (paneGap - scrollbarGutter).clamp(0.0, paneGap);
+          final endMargin = (pageMargin - scrollbarGutter).clamp(
+            0.0,
+            pageMargin,
+          );
           body = Padding(
-            padding: EdgeInsets.symmetric(horizontal: pageMargin),
+            padding: EdgeInsetsDirectional.only(
+              start: pageMargin,
+              end: endMargin,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  width: AppDimensions.supportingPaneWidthLarge,
+                  width:
+                      AppDimensions.supportingPaneWidthLarge + scrollbarGutter,
                   child: AppRefreshIndicator(
                     onRefresh: onRefresh,
                     child: SingleChildScrollView(
                       primary: false,
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.only(
+                      padding: EdgeInsetsDirectional.only(
+                        end: scrollbarGutter,
                         bottom:
                             AppDimensions.paddingXl +
                             MediaQuery.viewPaddingOf(context).bottom,
@@ -272,15 +283,20 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
                     ),
                   ),
                 ),
-                SizedBox(width: paneGap),
+                SizedBox(width: innerGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      RDHubToolbar(
-                        searchFocusNode: inlineSearchFocusNode,
-                        horizontalPadding: 0,
-                        inlineRowOnWide: true,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: scrollbarGutter,
+                        ),
+                        child: RDHubToolbar(
+                          searchFocusNode: inlineSearchFocusNode,
+                          horizontalPadding: 0,
+                          inlineRowOnWide: true,
+                        ),
                       ),
                       Expanded(
                         child: PrimaryScrollController(
@@ -295,7 +311,14 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
                               physics: const AlwaysScrollableScrollPhysics(),
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              slivers: const [RDHubList(horizontalPadding: 0)],
+                              slivers: const [
+                                SliverPadding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    end: scrollbarGutter,
+                                  ),
+                                  sliver: RDHubList(horizontalPadding: 0),
+                                ),
+                              ],
                             ),
                           ),
                         ),
