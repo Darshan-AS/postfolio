@@ -71,6 +71,10 @@ class EntityDetailScaffold extends StatelessWidget {
   /// Opens this entity on its full standalone detail route when [embedded] is true.
   final VoidCallback? onExpandFullScreen;
 
+  /// Max canvas width when rendered as a standalone 2-pane [SupportingPaneScaffold].
+  /// Defaults to [AppPageWidth.workspace] (`1120 dp`) so key-value rows stay compact.
+  final AppPageWidth expandedWidth;
+
   const EntityDetailScaffold({
     super.key,
     required this.appBarTitle,
@@ -89,6 +93,7 @@ class EntityDetailScaffold extends StatelessWidget {
     this.bodyLoading = false,
     this.embedded = false,
     this.onExpandFullScreen,
+    this.expandedWidth = AppPageWidth.workspace,
   });
 
   void _confirmDelete(BuildContext context) async {
@@ -291,6 +296,7 @@ class EntityDetailScaffold extends StatelessWidget {
           return SupportingPaneScaffold(
             supportingPosition: SupportingPanePosition.start,
             supportingFirstWhenStacked: true,
+            expandedWidth: expandedWidth,
             onRefresh: onRefresh,
             bottomPadding: bottomPadding,
             supporting: Column(
@@ -382,7 +388,7 @@ class EntityDetailScaffold extends StatelessWidget {
       ),
       children: [
         AppPageContainer(
-          width: embedded ? AppPageWidth.full : AppPageWidth.reading,
+          width: AppPageWidth.reading,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: items,

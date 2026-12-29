@@ -4,6 +4,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 
 /// Canonical Material 3 **List-Detail** adaptive template.
 ///
@@ -44,6 +45,23 @@ class ListDetailScaffold extends StatelessWidget {
   final Widget emptyDetailPlaceholder;
   final double minTwoPaneWidth;
 
+  /// Resolves a balanced desktop list-pane width (~42% of available body width,
+  /// clamped between the width class floor and [AppDimensions.listPaneWidthMax])
+  /// so master rows breathe without starving or over-stretching the detail pane.
+  static double resolveListPaneWidth({
+    required double availableWidth,
+    required WindowLayoutData layout,
+  }) {
+    final effectiveCanvas =
+        availableWidth > AppDimensions.maxExpandedCanvasWidth
+        ? AppDimensions.maxExpandedCanvasWidth
+        : availableWidth;
+    return (effectiveCanvas * 0.42).clamp(
+      layout.listPaneWidth,
+      AppDimensions.listPaneWidthMax,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final layout = WindowLayout.of(context);
@@ -81,7 +99,12 @@ class ListDetailScaffold extends StatelessWidget {
           minEndWidth: 360,
           fallbackGap: layout.paneGap,
         );
-        final listWidth = hingeSplit?.startWidth ?? layout.listPaneWidth;
+        final listWidth =
+            hingeSplit?.startWidth ??
+            resolveListPaneWidth(
+              availableWidth: constraints.maxWidth,
+              layout: layout,
+            );
         final gap = hingeSplit?.gapWidth ?? layout.paneGap;
         final margin = layout.pageMargin;
 
@@ -98,7 +121,7 @@ class ListDetailScaffold extends StatelessWidget {
           detailChild = emptyDetailPlaceholder;
         }
 
-        return Row(
+        final row = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(width: listWidth, child: listPaneBuilder(context, true)),
@@ -129,6 +152,9 @@ class ListDetailScaffold extends StatelessWidget {
             ),
           ],
         );
+
+        if (hingeSplit != null) return row;
+        return AppPageContainer(width: AppPageWidth.expanded, child: row);
       },
     );
   }

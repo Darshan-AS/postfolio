@@ -7,7 +7,9 @@ import 'package:postfolio/features/one_time_deposits/presentation/controllers/on
 import 'package:postfolio/features/one_time_deposits/domain/one_time_deposit_model.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/screens/one_time_deposit_detail_screen.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/widgets/one_time_deposit_card.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
@@ -66,6 +68,9 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
     final effectiveSelectedId = isSelectedValid
         ? selectedDepositId
         : fallbackId;
+    final showHeaderCreate =
+        !AppDimensions.isLargeText(context) &&
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
 
     Widget buildListPane(BuildContext context, bool isTwoPane) {
       final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
@@ -230,17 +235,39 @@ class OneTimeDepositsScreen extends HookConsumerWidget {
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: paneBody,
-        floatingActionButton: AppExtendedFab(
-          controller: fab,
-          label: t.oneTimeDeposits.newDeposit,
-          icon: HugeIcons.strokeRoundedAdd01,
-          onPressed: () => const OneTimeDepositCreateRoute().push(context),
-        ),
+        floatingActionButton: showHeaderCreate
+            ? null
+            : AppExtendedFab(
+                controller: fab,
+                label: t.oneTimeDeposits.newDeposit,
+                icon: HugeIcons.strokeRoundedAdd01,
+                onPressed: () =>
+                    const OneTimeDepositCreateRoute().push(context),
+              ),
       );
     }
 
     return Scaffold(
-      appBar: ShellAppBar(title: t.oneTimeDeposits.title),
+      appBar: ShellAppBar(
+        title: t.oneTimeDeposits.title,
+        actions: [
+          if (showHeaderCreate)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppDimensions.paddingMd,
+              ),
+              child: Center(
+                child: AppButton(
+                  label: t.oneTimeDeposits.newDeposit,
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  size: AppButtonSize.small,
+                  onPressed: () =>
+                      const OneTimeDepositCreateRoute().push(context),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: ListDetailScaffold(
         selectedId: selectedDepositId,
         fallbackSelectedId: fallbackId,

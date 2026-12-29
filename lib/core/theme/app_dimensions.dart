@@ -12,6 +12,7 @@ class AppDimensions {
   static const double maxLoginWidth = 420.0;
   static const double maxLoginWideWidth = 920.0;
   static const double maxFormWidth = 720.0;
+  static const double maxWorkspaceWidth = 1120.0;
   static const double maxContentWidth = 1280.0;
   static const double maxExpandedCanvasWidth = 1440.0;
 
@@ -21,12 +22,16 @@ class AppDimensions {
   static const double paneGapWide = 24.0;
   static const double railExpandedWidth = 240.0;
   static const double sideSheetWidth = 380.0;
-  static const double listPaneWidthExpanded = 360.0;
-  static const double listPaneWidthLarge = 380.0;
-  static const double listPaneWidthExtraLarge = 400.0;
+  static const double listPaneWidthExpanded = 380.0;
+  static const double listPaneWidthLarge = 440.0;
+  static const double listPaneWidthExtraLarge = 480.0;
+  static const double listPaneWidthMax = 540.0;
   static const double supportingPaneWidthExpanded = 360.0;
-  static const double supportingPaneWidthLarge = 400.0;
+  static const double supportingPaneWidthLarge = 380.0;
   static const double minTwoPaneBodyWidth = 960.0;
+  static const double minTwoPaneFormWidth = 960.0;
+  static const double minHubWorkbenchWidth = 1040.0;
+  static const double minWideHubCardWidth = 600.0;
   static const double minAlignedGridTileWidth = 340.0;
   static const double minFormPairWidth = 260.0;
   static const double minStatCardWidth = 140.0;

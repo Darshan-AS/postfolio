@@ -17,6 +17,7 @@ import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
@@ -120,6 +121,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           appBarTitle: t.common.depositDetails,
           embedded: embedded,
           onExpandFullScreen: onExpandFullScreen,
+          expandedWidth: AppPageWidth.expanded,
           onRefresh: () async {
             // The account and the three streams its ledger is projected from.
             ref.invalidate(recurringDepositByIdProvider(depositId));

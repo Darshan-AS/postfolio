@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
@@ -12,6 +13,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/recur
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
@@ -111,10 +113,31 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     final effectiveSelectedId = isSelectedValid
         ? selectedDepositId
         : fallbackId;
+    final showHeaderCreate =
+        viewMode == RDViewMode.accounts &&
+        !AppDimensions.isLargeText(context) &&
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
 
     return Scaffold(
       appBar: ShellAppBar(
         title: t.recurringDeposits.title,
+        actions: [
+          if (showHeaderCreate)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppDimensions.paddingMd,
+              ),
+              child: Center(
+                child: AppButton(
+                  label: t.recurringDeposits.newDeposit,
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  size: AppButtonSize.small,
+                  onPressed: () =>
+                      const RecurringDepositCreateRoute().push(context),
+                ),
+              ),
+            ),
+        ],
         // The Accounts ⇄ Hub switch is the way into the app's main workflow, so it says
         // what it switches to. It sits where the title was, which the navigation bar
         // repeats, so it takes no height from the list.
@@ -151,6 +174,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                 scrollController,
                 sessionKey,
                 isTwoPane: isTwoPane,
+                showHeaderCreate: showHeaderCreate,
                 effectiveSelectedId: effectiveSelectedId,
               ),
               detailPaneBuilder: (context, id) => RecurringDepositDetailScreen(
@@ -180,6 +204,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     ScrollController scrollController,
     String? sessionKey, {
     required bool isTwoPane,
+    required bool showHeaderCreate,
     required String? effectiveSelectedId,
   }) {
     final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
@@ -336,17 +361,20 @@ class RecurringDepositsScreen extends HookConsumerWidget {
         ? content
         : AppPageContainer(width: AppPageWidth.wide, child: content);
 
-    // The "New Deposit" FAB belongs to the Accounts list pane so it stays scoped
-    // over the list in two-pane mode and never overlaps the detail pane or Hub.
+    // The "New Deposit" FAB belongs to the Accounts list pane on narrow screens
+    // and promotes to ShellAppBar on Large+ desktop so it never occludes rows.
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: paneBody,
-      floatingActionButton: AppExtendedFab(
-        controller: fab,
-        label: t.recurringDeposits.newDeposit,
-        icon: HugeIcons.strokeRoundedAdd01,
-        onPressed: () => const RecurringDepositCreateRoute().push(context),
-      ),
+      floatingActionButton: showHeaderCreate
+          ? null
+          : AppExtendedFab(
+              controller: fab,
+              label: t.recurringDeposits.newDeposit,
+              icon: HugeIcons.strokeRoundedAdd01,
+              onPressed: () =>
+                  const RecurringDepositCreateRoute().push(context),
+            ),
     );
   }
 }

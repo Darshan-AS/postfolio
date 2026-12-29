@@ -7,7 +7,9 @@ import 'package:postfolio/features/customers/presentation/controllers/customers_
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/screens/customer_detail_screen.dart';
 import 'package:postfolio/features/customers/presentation/widgets/customer_card.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
@@ -50,6 +52,9 @@ class CustomersScreen extends HookConsumerWidget {
     final effectiveSelectedId = isSelectedValid
         ? selectedCustomerId
         : fallbackId;
+    final showHeaderCreate =
+        !AppDimensions.isLargeText(context) &&
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
 
     Widget buildListPane(BuildContext context, bool isTwoPane) {
       final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
@@ -153,17 +158,37 @@ class CustomersScreen extends HookConsumerWidget {
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: paneBody,
-        floatingActionButton: AppExtendedFab(
-          controller: fab,
-          label: t.customers.newCustomer,
-          icon: HugeIcons.strokeRoundedAdd01,
-          onPressed: () => const CustomerCreateRoute().push(context),
-        ),
+        floatingActionButton: showHeaderCreate
+            ? null
+            : AppExtendedFab(
+                controller: fab,
+                label: t.customers.newCustomer,
+                icon: HugeIcons.strokeRoundedAdd01,
+                onPressed: () => const CustomerCreateRoute().push(context),
+              ),
       );
     }
 
     return Scaffold(
-      appBar: ShellAppBar(title: t.nav.customers),
+      appBar: ShellAppBar(
+        title: t.nav.customers,
+        actions: [
+          if (showHeaderCreate)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppDimensions.paddingMd,
+              ),
+              child: Center(
+                child: AppButton(
+                  label: t.customers.newCustomer,
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  size: AppButtonSize.small,
+                  onPressed: () => const CustomerCreateRoute().push(context),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: ListDetailScaffold(
         selectedId: selectedCustomerId,
         fallbackSelectedId: fallbackId,

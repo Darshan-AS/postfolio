@@ -454,9 +454,14 @@ void main() {
 
           final searchBarRect = tester.getRect(find.byType(SearchBar));
           searchBarTops[entry.name] = searchBarRect.top;
-          // At 1280dp desktop, list screens use a 380dp Two-Pane List-Detail master pane.
+          // At 1280dp desktop, ListDetailScaffold allocates ~42% (clamped 440..540dp)
+          // to the master list pane so names and search hints do not cramp.
+          final expectedListPaneWidth = (1280.0 * 0.42).clamp(
+            AppDimensions.listPaneWidthLarge,
+            AppDimensions.listPaneWidthMax,
+          );
           expect(
-            AppDimensions.listPaneWidthLarge - searchBarRect.width,
+            expectedListPaneWidth - searchBarRect.width,
             lessThanOrEqualTo(40.0),
             reason:
                 '${entry.name} SearchBar should span the List-Detail master pane width',

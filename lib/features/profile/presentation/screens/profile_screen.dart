@@ -18,6 +18,7 @@ import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
@@ -239,6 +240,7 @@ class ProfileScreen extends ConsumerWidget {
           child: SupportingPaneScaffold(
             supportingPosition: SupportingPanePosition.start,
             supportingFirstWhenStacked: true,
+            expandedWidth: AppPageWidth.workspace,
             onRefresh: refresh,
             bottomPadding: AppBottomPadding.of(
               context,
@@ -252,14 +254,16 @@ class ProfileScreen extends ConsumerWidget {
                   AppSpacings.gapLg,
                   EntityHeroFollower(
                     tag: heroTag,
-                    child: AppButton.tonal(
-                      key: const ValueKey('settings_sign_out_button'),
-                      label: t.auth.signOut,
-                      icon: HugeIcons.strokeRoundedLogout01,
-                      isDestructive: true,
-                      size: AppButtonSize.medium,
-                      expand: true,
-                      onPressed: () => _confirmSignOut(context, ref),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppButton.tonal(
+                        key: const ValueKey('settings_sign_out_button'),
+                        label: t.auth.signOut,
+                        icon: HugeIcons.strokeRoundedLogout01,
+                        isDestructive: true,
+                        size: AppButtonSize.medium,
+                        onPressed: () => _confirmSignOut(context, ref),
+                      ),
                     ),
                   ),
                 ],

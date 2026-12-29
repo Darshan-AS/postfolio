@@ -10,6 +10,9 @@ enum AppPageWidth {
   /// Comfortable single-column reading/form width (`720 dp`).
   reading(AppDimensions.maxFormWidth),
 
+  /// Balanced 2-pane key-value workspace & desktop form width (`1120 dp`).
+  workspace(AppDimensions.maxWorkspaceWidth),
+
   /// Wide multi-column content width (`1280 dp`).
   wide(AppDimensions.maxContentWidth),
 
