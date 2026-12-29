@@ -471,8 +471,8 @@ void main() {
             reason:
                 '${entry.name} SearchBar should span the List-Detail master pane width',
           );
-          // Desktop Large+ promotes the Create CTA to ShellAppBar and omits the
-          // overlapping floating AppExtendedFab.
+          // Expanded+ (>= 840dp) promotes the Create CTA to ShellAppBar and omits
+          // the overlapping floating AppExtendedFab.
           expect(
             find.descendant(
               of: find.byType(ShellAppBar),
@@ -751,43 +751,58 @@ void main() {
             find.byKey(const ValueKey('customer_detail_add_deposit_button')),
             findsNothing,
           );
-          expect(find.byType(AppFabMenu), findsOneWidget);
+          final fabMenu = tester.widget<AppFabMenu>(find.byType(AppFabMenu));
+          expect(fabMenu.actions.map((a) => a.label).toList(), [
+            t.recurringDeposits.newDeposit,
+            t.oneTimeDeposits.newDeposit,
+          ]);
           expect(tester.takeException(), isNull);
         }
 
-        // Verify Expanded two-pane viewport (1100x800, 840..1199dp) promotes
-        // both list Create CTA and CustomerDetailScreen Add menu to headers
-        // with zero floating FABs.
+        // Verify Expanded viewport (1100x800, 840..1199dp) promotes list Create
+        // CTAs and standalone CustomerDetailScreen Add menu to headers across
+        // all four screens with zero floating FABs.
         tester.view.physicalSize = const Size(1100, 800);
         tester.view.devicePixelRatio = 1.0;
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              theme: AppTheme.lightTheme,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                child: child!,
+        for (final screen in <Widget>[
+          const CustomersScreen(),
+          const OneTimeDepositsScreen(),
+          const RecurringDepositsScreen(initialView: 'accounts'),
+          CustomerDetailScreen(customerId: source.customers.first.id),
+        ]) {
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                ),
+                home: screen,
               ),
-              home: const CustomersScreen(),
             ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(
-          find.descendant(
-            of: find.byType(ShellAppBar),
-            matching: find.byType(AppButton),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('customer_detail_add_deposit_button')),
-          findsOneWidget,
-        );
-        expect(find.byType(FloatingActionButton), findsNothing);
-        expect(find.byType(AppFabMenu), findsNothing);
-        expect(tester.takeException(), isNull);
+          );
+          await tester.pump(const Duration(milliseconds: 250));
+          if (screen is CustomerDetailScreen) {
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+          } else {
+            expect(
+              find.descendant(
+                of: find.byType(ShellAppBar),
+                matching: find.byType(AppButton),
+              ),
+              findsOneWidget,
+            );
+          }
+          expect(find.byType(FloatingActionButton), findsNothing);
+          expect(find.byType(AppFabMenu), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

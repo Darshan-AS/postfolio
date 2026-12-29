@@ -362,8 +362,8 @@ class RecurringDepositsScreen extends HookConsumerWidget {
         ? content
         : AppPageContainer(width: AppPageWidth.wide, child: content);
 
-    // The "New Deposit" FAB belongs to the Accounts list pane on narrow screens
-    // and promotes to ShellAppBar on Large+ desktop so it never occludes rows.
+    // The "New RD" FAB belongs to the Accounts list pane on compact/medium screens
+    // and promotes to ShellAppBar on Expanded+ (>= 840dp) so it never occludes rows.
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: paneBody,
