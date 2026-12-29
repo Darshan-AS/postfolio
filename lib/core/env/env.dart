@@ -1,12 +1,8 @@
-import 'package:envied/envied.dart';
-
-part 'env.g.dart';
-
-/// Application environment configuration.
+/// Application environment configuration supplied at build/run time via
+/// `--dart-define-from-file=config/<env>.json` (or individual `--dart-define` flags).
 ///
-/// Prefers explicit `--dart-define` / `--dart-define-from-file=config/<env>.json` values at
-/// build/run time, falling back cleanly to `.env` values compiled via `envied`.
-@Envied(path: '.env')
+/// Local development builds (`config/local.json`, where `APP_ENV=local` or
+/// `USE_EMULATOR=true`) fall back to the local Docker Supabase defaults automatically.
 abstract final class Env {
   static const String appEnv = String.fromEnvironment(
     'APP_ENV',
@@ -26,19 +22,6 @@ abstract final class Env {
   static const String _localSupabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
 
-  @EnviedField(varName: 'SUPABASE_URL')
-  static const String _enviedSupabaseUrl = _Env._enviedSupabaseUrl;
-
-  @EnviedField(varName: 'SUPABASE_PUBLISHABLE_KEY')
-  static const String _enviedSupabasePublishableKey =
-      _Env._enviedSupabasePublishableKey;
-
-  @EnviedField(varName: 'GOOGLE_WEB_CLIENT_ID')
-  static const String _enviedGoogleWebClientId = _Env._enviedGoogleWebClientId;
-
-  @EnviedField(varName: 'GOOGLE_IOS_CLIENT_ID')
-  static const String _enviedGoogleIosClientId = _Env._enviedGoogleIosClientId;
-
   static const String _definedSupabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
   );
@@ -53,34 +36,44 @@ abstract final class Env {
   );
 
   static String get supabaseUrl {
+    final defined = _definedSupabaseUrl.trim();
     if (isLocalBackend) {
-      return _definedSupabaseUrl.isNotEmpty
-          ? _definedSupabaseUrl
-          : _localSupabaseUrl;
+      return defined.isNotEmpty ? defined : _localSupabaseUrl;
     }
-    return _definedSupabaseUrl.isNotEmpty
-        ? _definedSupabaseUrl
-        : _enviedSupabaseUrl;
+    return defined;
   }
 
   static String get supabasePublishableKey {
+    final defined = _definedSupabaseKey.trim();
     if (isLocalBackend) {
-      return _definedSupabaseKey.isNotEmpty
-          ? _definedSupabaseKey
-          : _localSupabaseAnonKey;
+      return defined.isNotEmpty ? defined : _localSupabaseAnonKey;
     }
-    return _definedSupabaseKey.isNotEmpty
-        ? _definedSupabaseKey
-        : _enviedSupabasePublishableKey;
+    return defined;
   }
 
-  static String get googleWebClientId => _definedGoogleWebClientId.isNotEmpty
-      ? _definedGoogleWebClientId
-      : _enviedGoogleWebClientId;
+  static String get googleWebClientId => _definedGoogleWebClientId.trim();
 
-  static String get googleIosClientId => _definedGoogleIosClientId.isNotEmpty
-      ? _definedGoogleIosClientId
-      : _enviedGoogleIosClientId;
+  static String get googleIosClientId => _definedGoogleIosClientId.trim();
+
+  /// Fails fast on launch when non-local builds are missing required `--dart-define-from-file`
+  /// Supabase configuration rather than failing obscurely inside `Supabase.initialize`.
+  static void assertConfigured({
+    bool? localOverride,
+    String? resolvedUrl,
+    String? resolvedKey,
+  }) {
+    final isLocal = localOverride ?? isLocalBackend;
+    if (isLocal) return;
+    final url = (resolvedUrl ?? supabaseUrl).trim();
+    final key = (resolvedKey ?? supabasePublishableKey).trim();
+    if (url.isEmpty || key.isEmpty) {
+      throw StateError(
+        'Missing Supabase configuration. Pass '
+        '--dart-define-from-file=config/local.json (local Docker) or '
+        '--dart-define-from-file=config/prod.json (production).',
+      );
+    }
+  }
 
   /// Prevents the `staging` app flavor from accidentally connecting to production Supabase.
   static void assertFlavorSafe({
@@ -100,7 +93,7 @@ abstract final class Env {
         !url.contains('localhost')) {
       throw StateError(
         'Flavor safety guard: Postfolio Staging cannot connect to production Supabase. '
-        'Pass --dart-define=APP_ENV=local (or --dart-define-from-file=config/staging.json).',
+        'Pass --dart-define-from-file=config/local.json (or config/staging.json).',
       );
     }
   }

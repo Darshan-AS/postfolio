@@ -14,9 +14,8 @@ For setting up a new development machine, managing release keys, backups, and th
    ```bash
    flutter pub get
    ```
-4. Create `.env` and generate code:
+4. Generate localization and code:
    ```bash
-   cp .env.local .env   # or copy .env.example and fill it in
    dart run slang
    dart run build_runner build
    ```
@@ -32,7 +31,7 @@ Which backend a run talks to is named by a file in `config/`, passed with `--dar
 | `config/local.json` | The Supabase stack in Docker on this machine, with the seed data | Yes |
 | `config/prod.json` | The hosted project with real customer data | No: copy `config/prod.json.example` and fill it in |
 
-Every entry in VS Code's Run and Debug menu (`.vscode/launch.json`) passes one of them, and its name starts with `Local:` or `PRODUCTION:`. `.env` is only the fallback for a run that passes no file, and for CI's release build.
+Every entry in VS Code's Run and Debug menu (`.vscode/launch.json`) passes one of them, and its name starts with `Local:` or `PRODUCTION:`. Bare runs without `--dart-define-from-file` fail closed via `Env.assertConfigured()`; passing `--dart-define-from-file=config/local.json` (`APP_ENV=local`, `USE_EMULATOR=true`) supplies the local Docker `127.0.0.1:54321` URL and demo anon key automatically.
 
 ### 1. Local Supabase (development)
 

@@ -487,9 +487,8 @@ void main() {
             oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
             recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
             rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-            rdTransactionsStreamProvider(
-              rd.id,
-            ).overrideWith((_) => txController.stream),
+            rdTransactionsStreamProvider(rd.id)
+                .overrideWith((_) => txController.stream),
           ],
         );
         addTearDown(container.dispose);
@@ -667,9 +666,8 @@ void main() {
             oneTimeDepositRepositoryProvider.overrideWithValue(otdRepo),
             recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
             rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-            rdTransactionsStreamProvider(
-              rd.id,
-            ).overrideWith((_) => txController.stream),
+            rdTransactionsStreamProvider(rd.id)
+                .overrideWith((_) => txController.stream),
           ],
         );
         addTearDown(container.dispose);
@@ -1032,12 +1030,11 @@ void main() {
                   initialDate: DateTime(2026, 1, 1),
                   watchClosureValuation: (closedAt, reason, _) =>
                       td.estimateClosure(closedAt: closedAt, reason: reason),
-                  onConfirmClose:
-                      ({
-                        required closedAt,
-                        required reason,
-                        String? notes,
-                      }) async => const Success<void, String>(null),
+                  onConfirmClose: ({
+                    required closedAt,
+                    required reason,
+                    String? notes,
+                  }) async => const Success<void, String>(null),
                 ),
                 child: const Text('Open'),
               ),
@@ -1104,12 +1101,11 @@ void main() {
                         reason: reason,
                         depositedInstallments: 36,
                       ),
-                  onConfirmClose:
-                      ({
-                        required closedAt,
-                        required reason,
-                        String? notes,
-                      }) async => const Success<void, String>(null),
+                  onConfirmClose: ({
+                    required closedAt,
+                    required reason,
+                    String? notes,
+                  }) async => const Success<void, String>(null),
                 ),
                 child: const Text('Open'),
               ),

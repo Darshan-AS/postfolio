@@ -1,4 +1,5 @@
 {
   "APP_ENV": "local",
-  "USE_EMULATOR": true
+  "USE_EMULATOR": true,
+  "GOOGLE_WEB_CLIENT_ID": "143378829514-1tp84lt36jb8dplnv1v006tkt0650as1.apps.googleusercontent.com"
 }

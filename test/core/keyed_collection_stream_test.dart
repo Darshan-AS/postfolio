@@ -14,8 +14,7 @@ void main() {
     const tick = Duration(milliseconds: 5);
     const confirmWithin = Duration(milliseconds: 40);
 
-    Future<void> wait(int ms) =>
-        Future<void>.delayed(Duration(milliseconds: ms));
+    Future<void> wait(int ms) => Future.pause(Duration(milliseconds: ms));
 
     // A scripted `fetchAll`: each call returns the next snapshot (`null` throws); the last
     // one repeats.
@@ -134,25 +133,22 @@ void main() {
       },
     );
 
-    test(
-      'an invalidation reloads, so rows that are gone from the server disappear',
-      () async {
-        final w = watch([
-          [_row('a', 1), _row('b', 1)],
-          [_row('a', 1)],
-        ]);
-        await wait(20);
-        w.upserts.add(_row('b', 2));
-        await wait(20);
-        expect(rowsOf(w.emitted.last), [_row('a', 1), _row('b', 2)]);
+    test('an invalidation reloads, so rows that are gone from the server disappear', () async {
+      final w = watch([
+        [_row('a', 1), _row('b', 1)],
+        [_row('a', 1)],
+      ]);
+      await wait(20);
+      w.upserts.add(_row('b', 2));
+      await wait(20);
+      expect(rowsOf(w.emitted.last), [_row('a', 1), _row('b', 2)]);
 
-        w.invalidations.add(null);
-        await wait(30);
+      w.invalidations.add(null);
+      await wait(30);
 
-        expect(w.loads(), 2);
-        expect(rowsOf(w.emitted.last), [_row('a', 1)]);
-      },
-    );
+      expect(w.loads(), 2);
+      expect(rowsOf(w.emitted.last), [_row('a', 1)]);
+    });
 
     test(
       'a write the list does not come to show is fetched by a reload',
@@ -317,8 +313,7 @@ void main() {
           ),
         ),
         isNull,
-        reason:
-            'Realtime leaves out large values; a row with a hole must not be shown',
+        reason: 'Realtime leaves out large values; a row with a hole must not be shown',
       );
       expect(
         decode(
@@ -336,8 +331,7 @@ void main() {
           known: const {},
         ),
         isNull,
-        reason:
-            'until a load has shown which columns a row has, a payload cannot be checked',
+        reason: 'until a load has shown which columns a row has, a payload cannot be checked',
       );
       expect(
         decode(
@@ -357,8 +351,7 @@ void main() {
           ),
         ),
         isNull,
-        reason:
-            'a row that does not decode is fetched instead of crashing the stream',
+        reason: 'a row that does not decode is fetched instead of crashing the stream',
       );
     });
   });

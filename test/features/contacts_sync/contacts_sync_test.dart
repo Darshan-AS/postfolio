@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -164,89 +166,86 @@ void main() {
   group('buildContactSyncEntries', () {
     final asOf = DateTime(2026, 12, 19);
 
-    test(
-      'excludes sensitive KYC/financial identifiers and builds dynamic subtitles',
-      () {
-        final customer = Customer(
-          id: 'cust-1',
-          name: 'Alfred Pennyworth',
-          phone: '98765 43210',
-          email: 'alfred@wayne.com',
-          address: '1007 Mountain Drive, Gotham',
-          dateOfBirth: DateTime(1960, 4, 2),
-          cifNumber: 'CIF999888777',
-          aadhaarNumber: '123456789012',
-          panNumber: 'ABCDE1234F',
-          savingsAccount: const SavingsAccount(accountNumber: 'SB00112233'),
-        );
-        const noPhoneCustomer = Customer(id: 'cust-2', name: 'Selina Kyle');
+    test('excludes sensitive KYC/financial identifiers and builds dynamic subtitles', () {
+      final customer = Customer(
+        id: 'cust-1',
+        name: 'Alfred Pennyworth',
+        phone: '98765 43210',
+        email: 'alfred@wayne.com',
+        address: '1007 Mountain Drive, Gotham',
+        dateOfBirth: DateTime(1960, 4, 2),
+        cifNumber: 'CIF999888777',
+        aadhaarNumber: '123456789012',
+        panNumber: 'ABCDE1234F',
+        savingsAccount: const SavingsAccount(accountNumber: 'SB00112233'),
+      );
+      const noPhoneCustomer = Customer(id: 'cust-2', name: 'Selina Kyle');
 
-        final rd = RecurringDeposit(
-          id: 'rd-1',
-          customerId: 'cust-1',
-          schemeType: RecurringSchemeType.recurringDeposit,
-          accountNo: '0200010001',
-          installmentAmount: 5000,
-          interestRate: 6.7,
-          startDate: DateTime(2025, 1, 10),
-          termYears: 5,
-          termMonths: 0,
-          status: RecurringDepositStatus.active,
-        );
-        final otd = OneTimeDeposit(
-          id: 'otd-1',
-          customerId: 'cust-1',
-          schemeType: OneTimeSchemeType.timeDeposit,
-          principalAmount: 250000,
-          interestRate: 7.5,
-          startDate: DateTime(2022, 1, 1),
-          termYears: 5,
-          termMonths: 0,
-          status: OneTimeDepositStatus.active,
-        );
+      final rd = RecurringDeposit(
+        id: 'rd-1',
+        customerId: 'cust-1',
+        schemeType: RecurringSchemeType.recurringDeposit,
+        accountNo: '0200010001',
+        installmentAmount: 5000,
+        interestRate: 6.7,
+        startDate: DateTime(2025, 1, 10),
+        termYears: 5,
+        termMonths: 0,
+        status: RecurringDepositStatus.active,
+      );
+      final otd = OneTimeDeposit(
+        id: 'otd-1',
+        customerId: 'cust-1',
+        schemeType: OneTimeSchemeType.timeDeposit,
+        principalAmount: 250000,
+        interestRate: 7.5,
+        startDate: DateTime(2022, 1, 1),
+        termYears: 5,
+        termMonths: 0,
+        status: OneTimeDepositStatus.active,
+      );
 
-        final entries = buildContactSyncEntries(
-          customers: [customer, noPhoneCustomer],
-          recurringDeposits: [rd],
-          oneTimeDeposits: [otd],
-          summaries: <String, RDLedgerSummary>{
-            'rd-1': RDLedgerSummary(
-              rdId: 'rd-1',
-              factsVersion: 1,
-              projectedOn: asOf,
-              paidThroughNo: 10,
-              arrearsCount: 1,
-            ),
-          },
-          asOf: asOf,
-          labels: _testLabels(),
-        );
+      final entries = buildContactSyncEntries(
+        customers: [customer, noPhoneCustomer],
+        recurringDeposits: [rd],
+        oneTimeDeposits: [otd],
+        summaries: <String, RDLedgerSummary>{
+          'rd-1': RDLedgerSummary(
+            rdId: 'rd-1',
+            factsVersion: 1,
+            projectedOn: asOf,
+            paidThroughNo: 10,
+            arrearsCount: 1,
+          ),
+        },
+        asOf: asOf,
+        labels: _testLabels(),
+      );
 
-        expect(entries, hasLength(1));
-        final entry = entries.single;
-        expect(entry.customerId, 'cust-1');
-        expect(entry.displayName, 'Alfred Pennyworth');
-        expect(entry.phoneE164, '+919876543210');
-        expect(entry.email, 'alfred@wayne.com');
-        expect(entry.address, '1007 Mountain Drive, Gotham');
-        expect(entry.birthdayIso, '1960-04-02');
-        expect(entry.profileActionTitle, 'View portfolio');
-        expect(
-          entry.profileActionSubtitle,
-          'View portfolio · 1 RD overdue · 1 maturing',
-        );
+      expect(entries, hasLength(1));
+      final entry = entries.single;
+      expect(entry.customerId, 'cust-1');
+      expect(entry.displayName, 'Alfred Pennyworth');
+      expect(entry.phoneE164, '+919876543210');
+      expect(entry.email, 'alfred@wayne.com');
+      expect(entry.address, '1007 Mountain Drive, Gotham');
+      expect(entry.birthdayIso, '1960-04-02');
+      expect(entry.profileActionTitle, 'View portfolio');
+      expect(
+        entry.profileActionSubtitle,
+        'View portfolio · 1 RD overdue · 1 maturing',
+      );
 
-        // Privacy boundary: no KYC, account numbers, or rupee figures leak out.
-        final serialized = entry.toChannelMap().values.join(' ');
-        expect(serialized, isNot(contains('CIF999888777')));
-        expect(serialized, isNot(contains('123456789012')));
-        expect(serialized, isNot(contains('ABCDE1234F')));
-        expect(serialized, isNot(contains('SB00112233')));
-        expect(serialized, isNot(contains('0200010001')));
-        expect(serialized, isNot(contains('250000')));
-        expect(serialized, isNot(contains('5000')));
-      },
-    );
+      // Privacy boundary: no KYC, account numbers, or rupee figures leak out.
+      final serialized = entry.toChannelMap().values.join(' ');
+      expect(serialized, isNot(contains('CIF999888777')));
+      expect(serialized, isNot(contains('123456789012')));
+      expect(serialized, isNot(contains('ABCDE1234F')));
+      expect(serialized, isNot(contains('SB00112233')));
+      expect(serialized, isNot(contains('0200010001')));
+      expect(serialized, isNot(contains('250000')));
+      expect(serialized, isNot(contains('5000')));
+    });
 
     test(
       'uses View customer profile for customers with no active deposits',
@@ -270,99 +269,96 @@ void main() {
       },
     );
 
-    test(
-      'formats non-urgent deposit counts and disambiguates shared family phone numbers',
-      () {
-        const husband = Customer(
-          id: 'fam-1',
-          name: 'Ramesh Kumar',
-          phone: '9876543210',
-        );
-        const wife = Customer(
-          id: 'fam-2',
-          name: 'Sunita Kumar',
-          phone: '+91 98765 43210',
-        );
-        const solo = Customer(
-          id: 'solo-1',
-          name: 'Bruce Wayne',
-          phone: '9845012308',
-        );
-        final soloRd = RecurringDeposit(
-          id: 'rd-solo',
-          customerId: 'solo-1',
-          schemeType: RecurringSchemeType.recurringDeposit,
-          installmentAmount: 2000,
-          interestRate: 6.7,
-          startDate: DateTime(2025, 1, 10),
-          termYears: 5,
-          termMonths: 0,
-          initialPaidInstallments: 24,
-          status: RecurringDepositStatus.active,
-        );
-        final soloOtd = OneTimeDeposit(
-          id: 'otd-solo',
-          customerId: 'solo-1',
-          schemeType: OneTimeSchemeType.timeDeposit,
-          principalAmount: 100000,
-          interestRate: 7.5,
-          startDate: DateTime(2025, 6, 1),
-          termYears: 5,
-          termMonths: 0,
-          status: OneTimeDepositStatus.active,
-        );
-        final husbandRd = RecurringDeposit(
-          id: 'rd-husb',
-          customerId: 'fam-1',
-          schemeType: RecurringSchemeType.recurringDeposit,
-          installmentAmount: 1000,
-          interestRate: 6.7,
-          startDate: DateTime(2025, 1, 10),
-          termYears: 5,
-          termMonths: 0,
-          initialPaidInstallments: 24,
-          status: RecurringDepositStatus.active,
-        );
+    test('formats non-urgent deposit counts and disambiguates shared family phone numbers', () {
+      const husband = Customer(
+        id: 'fam-1',
+        name: 'Ramesh Kumar',
+        phone: '9876543210',
+      );
+      const wife = Customer(
+        id: 'fam-2',
+        name: 'Sunita Kumar',
+        phone: '+91 98765 43210',
+      );
+      const solo = Customer(
+        id: 'solo-1',
+        name: 'Bruce Wayne',
+        phone: '9845012308',
+      );
+      final soloRd = RecurringDeposit(
+        id: 'rd-solo',
+        customerId: 'solo-1',
+        schemeType: RecurringSchemeType.recurringDeposit,
+        installmentAmount: 2000,
+        interestRate: 6.7,
+        startDate: DateTime(2025, 1, 10),
+        termYears: 5,
+        termMonths: 0,
+        initialPaidInstallments: 24,
+        status: RecurringDepositStatus.active,
+      );
+      final soloOtd = OneTimeDeposit(
+        id: 'otd-solo',
+        customerId: 'solo-1',
+        schemeType: OneTimeSchemeType.timeDeposit,
+        principalAmount: 100000,
+        interestRate: 7.5,
+        startDate: DateTime(2025, 6, 1),
+        termYears: 5,
+        termMonths: 0,
+        status: OneTimeDepositStatus.active,
+      );
+      final husbandRd = RecurringDeposit(
+        id: 'rd-husb',
+        customerId: 'fam-1',
+        schemeType: RecurringSchemeType.recurringDeposit,
+        installmentAmount: 1000,
+        interestRate: 6.7,
+        startDate: DateTime(2025, 1, 10),
+        termYears: 5,
+        termMonths: 0,
+        initialPaidInstallments: 24,
+        status: RecurringDepositStatus.active,
+      );
 
-        final entries = buildContactSyncEntries(
-          customers: [husband, wife, solo],
-          recurringDeposits: [soloRd, husbandRd],
-          oneTimeDeposits: [soloOtd],
-          summaries: <String, RDLedgerSummary>{
-            'rd-solo': RDLedgerSummary(
-              rdId: 'rd-solo',
-              factsVersion: 1,
-              projectedOn: asOf,
-              paidThroughNo: 24,
-              depositedThroughNo: 24,
-            ),
-            'rd-husb': RDLedgerSummary(
-              rdId: 'rd-husb',
-              factsVersion: 1,
-              projectedOn: asOf,
-              paidThroughNo: 24,
-              depositedThroughNo: 24,
-            ),
-          },
-          asOf: asOf,
-          labels: _testLabels(),
-        );
+      final entries = buildContactSyncEntries(
+        customers: [husband, wife, solo],
+        recurringDeposits: [soloRd, husbandRd],
+        oneTimeDeposits: [soloOtd],
+        summaries: <String, RDLedgerSummary>{
+          'rd-solo': RDLedgerSummary(
+            rdId: 'rd-solo',
+            factsVersion: 1,
+            projectedOn: asOf,
+            paidThroughNo: 24,
+            depositedThroughNo: 24,
+          ),
+          'rd-husb': RDLedgerSummary(
+            rdId: 'rd-husb',
+            factsVersion: 1,
+            projectedOn: asOf,
+            paidThroughNo: 24,
+            depositedThroughNo: 24,
+          ),
+        },
+        asOf: asOf,
+        labels: _testLabels(),
+      );
 
-        expect(entries, hasLength(3));
-        expect(
-          entries[0].profileActionSubtitle,
-          'Ramesh Kumar · View portfolio · 1 RD',
-        );
-        expect(
-          entries[1].profileActionSubtitle,
-          'Sunita Kumar · View customer profile',
-        );
-        expect(
-          entries[2].profileActionSubtitle,
-          'View portfolio · 1 RD · 1 deposit',
-        );
-      },
-    );
+      expect(entries, hasLength(3));
+      expect(
+        entries[0].profileActionSubtitle,
+        'Ramesh Kumar · View portfolio · 1 RD',
+      );
+      expect(
+        entries[1].profileActionSubtitle,
+        'Sunita Kumar · View customer profile',
+      );
+      expect(
+        entries[2].profileActionSubtitle,
+        'View portfolio · 1 RD · 1 deposit',
+      );
+    });
 
     test(
       'contentHash is deterministic and changes when synced fields change',
@@ -672,7 +668,7 @@ void main() {
           contactsSyncControllerProvider.notifier,
         );
         final syncFuture = notifier.syncNow();
-        await Future<void>.delayed(Duration.zero);
+        await Future.pause(Duration.zero);
         expect(
           env.container.read(contactsSyncControllerProvider).isSyncing,
           isTrue,

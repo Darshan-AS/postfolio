@@ -49,9 +49,8 @@ ContactsSyncBridge contactsSyncBridge(Ref ref) {
 class MethodChannelContactsSyncBridge implements ContactsSyncBridge {
   MethodChannelContactsSyncBridge({
     MethodChannel? channel,
-    bool? isSupportedOverride,
-  }) : _channel = channel ?? const MethodChannel(_channelName),
-       _isSupportedOverride = isSupportedOverride {
+    this._isSupportedOverride,
+  }) : _channel = channel ?? const MethodChannel(_channelName) {
     if (isSupported) {
       _channel.setMethodCallHandler(_handleNativeCall);
     }
@@ -129,11 +128,13 @@ class MethodChannelContactsSyncBridge implements ContactsSyncBridge {
     required List<SyncedContactEntry> entries,
   }) async {
     if (!isSupported) return const ContactSyncStats();
-    final raw = await _channel
-        .invokeMapMethod<String, dynamic>('syncContacts', <String, Object?>{
-          'accountName': accountName,
-          'contacts': entries.map((e) => e.toChannelMap()).toList(),
-        });
+    final raw = await _channel.invokeMapMethod<String, dynamic>(
+      'syncContacts',
+      <String, Object?>{
+        'accountName': accountName,
+        'contacts': entries.map((e) => e.toChannelMap()).toList(),
+      },
+    );
     return ContactSyncStats(
       synced: (raw?['synced'] as num?)?.toInt() ?? entries.length,
       inserted: (raw?['inserted'] as num?)?.toInt() ?? 0,

@@ -17,12 +17,10 @@ abstract final class RDHubLayout {
 /// Interpolated bounding box and corner radii for one live KPI tile inside the
 /// scroll-morphing Monthly Hub dock.
 @immutable
-class RDHubDockTileSlot {
-  final Rect rect;
-  final BorderRadiusGeometry borderRadius;
-
-  const RDHubDockTileSlot({required this.rect, required this.borderRadius});
-}
+class const RDHubDockTileSlot({
+  required final Rect rect,
+  required final BorderRadiusGeometry borderRadius,
+});
 
 /// Pure, deterministic geometry for the Monthly Hub's scroll-morphing dock.
 ///

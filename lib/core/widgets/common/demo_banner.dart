@@ -42,9 +42,8 @@ class DemoBanner extends ConsumerWidget {
             ),
             content: Text(
               t.common.demoModeActive,
-              style: AppTypography.emphasizedOf(
-                context,
-              ).bodyMedium?.copyWith(color: scheme.onTertiaryContainer),
+              style: AppTypography.emphasizedOf(context).bodyMedium
+                  ?.copyWith(color: scheme.onTertiaryContainer),
             ),
             actions: [
               AppButton.text(

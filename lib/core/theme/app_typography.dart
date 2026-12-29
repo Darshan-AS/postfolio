@@ -27,10 +27,12 @@ abstract final class AppTypography {
   );
 
   /// Wires variable `wght` / `opsz` axes, tabular figures, and M3 Expressive optical
-  /// tracking (`display*` -0.25, `headline*` -0.15) across all 15 roles.
+  /// tracking (`display*` -0.25, `headline*` -0.15) across all 15 baseline and 15
+  /// official `Typography.material2025` `*Emphasized` roles.
   static TextTheme withTabularFigures(TextTheme base) {
     const regular = FontWeight.w400;
     const medium = FontWeight.w500;
+    const semiBold = FontWeight.w600;
     TextStyle? role(
       TextStyle? style, {
       required double opsz,
@@ -60,6 +62,87 @@ abstract final class AppTypography {
       labelLarge: role(base.labelLarge, opsz: 14, weight: medium),
       labelMedium: role(base.labelMedium, opsz: 12, weight: medium),
       labelSmall: role(base.labelSmall, opsz: 11, weight: medium),
+      displayLargeEmphasized: role(
+        base.displayLargeEmphasized ?? base.displayLarge,
+        opsz: 57,
+        weight: medium,
+        letterSpacing: -0.25,
+      ),
+      displayMediumEmphasized: role(
+        base.displayMediumEmphasized ?? base.displayMedium,
+        opsz: 45,
+        weight: medium,
+        letterSpacing: -0.25,
+      ),
+      displaySmallEmphasized: role(
+        base.displaySmallEmphasized ?? base.displaySmall,
+        opsz: 36,
+        weight: medium,
+        letterSpacing: -0.25,
+      ),
+      headlineLargeEmphasized: role(
+        base.headlineLargeEmphasized ?? base.headlineLarge,
+        opsz: 32,
+        weight: medium,
+        letterSpacing: -0.15,
+      ),
+      headlineMediumEmphasized: role(
+        base.headlineMediumEmphasized ?? base.headlineMedium,
+        opsz: 28,
+        weight: medium,
+        letterSpacing: -0.15,
+      ),
+      headlineSmallEmphasized: role(
+        base.headlineSmallEmphasized ?? base.headlineSmall,
+        opsz: 24,
+        weight: medium,
+        letterSpacing: -0.15,
+      ),
+      titleLargeEmphasized: role(
+        base.titleLargeEmphasized ?? base.titleLarge,
+        opsz: 22,
+        weight: medium,
+      ),
+      titleMediumEmphasized: role(
+        base.titleMediumEmphasized ?? base.titleMedium,
+        opsz: 16,
+        weight: semiBold,
+      ),
+      titleSmallEmphasized: role(
+        base.titleSmallEmphasized ?? base.titleSmall,
+        opsz: 14,
+        weight: semiBold,
+      ),
+      bodyLargeEmphasized: role(
+        base.bodyLargeEmphasized ?? base.bodyLarge,
+        opsz: 16,
+        weight: medium,
+      ),
+      bodyMediumEmphasized: role(
+        base.bodyMediumEmphasized ?? base.bodyMedium,
+        opsz: 14,
+        weight: medium,
+      ),
+      bodySmallEmphasized: role(
+        base.bodySmallEmphasized ?? base.bodySmall,
+        opsz: 12,
+        weight: medium,
+      ),
+      labelLargeEmphasized: role(
+        base.labelLargeEmphasized ?? base.labelLarge,
+        opsz: 14,
+        weight: semiBold,
+      ),
+      labelMediumEmphasized: role(
+        base.labelMediumEmphasized ?? base.labelMedium,
+        opsz: 12,
+        weight: semiBold,
+      ),
+      labelSmallEmphasized: role(
+        base.labelSmallEmphasized ?? base.labelSmall,
+        opsz: 11,
+        weight: semiBold,
+      ),
     );
   }
 

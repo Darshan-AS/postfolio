@@ -26,9 +26,8 @@ class ValuationKeyValueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelText = Text(
       label,
-      style: Theme.of(
-        context,
-      ).textTheme.bodyMedium?.copyWith(color: labelColor),
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: labelColor),
     );
 
     if (AppDimensions.isLargeText(context)) {
@@ -135,9 +134,8 @@ class ValuationHeadlineTile extends StatelessWidget {
       child: AnimatedFigure(
         value: value,
         format: (v) => v.toRupeeFormat(),
-        style: AppTypography.emphasizedOf(
-          context,
-        ).headlineMedium?.copyWith(color: scheme.onSurface),
+        style: AppTypography.emphasizedOf(context).headlineMedium
+            ?.copyWith(color: scheme.onSurface),
       ),
     );
 

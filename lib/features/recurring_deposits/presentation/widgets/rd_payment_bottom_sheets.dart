@@ -303,9 +303,9 @@ class _PaymentForm extends HookConsumerWidget {
                   icon: HugeIcons.strokeRoundedWallet02,
                   size: AppButtonSize.small,
                   expand: true,
-                  foregroundColor: AppFinancialColors.of(
-                    context,
-                  ).receivable.onContainer,
+                  foregroundColor: AppFinancialColors.of(context)
+                      .receivable
+                      .onContainer,
                   onPressed: draft.isSubmitting
                       ? null
                       : handleDepositFromPocketShortcut,

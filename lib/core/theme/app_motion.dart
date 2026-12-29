@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// A [Curve] that follows [spring] from 0 to 1 over [duration].
 ///
-/// Material 3 Expressive specifies motion as springs, while implicit animations
-/// (`AnimatedContainer`, `flutter_animate`) take a curve and a duration. This samples the
-/// spring so both describe the same movement. [duration] must be long enough for the spring
-/// to come to rest, otherwise the last frame jumps to 1.
+/// Material 3 Expressive specifies motion as springs, while Flutter's implicit animations
+/// (`AnimatedContainer`, `AnimatedSwitcher`, `TweenAnimationBuilder`) take a curve and a
+/// duration. This samples the spring so both describe the same movement. [duration] must
+/// be long enough for the spring to come to rest, otherwise the last frame jumps to 1.
 class SpringCurve extends Curve {
   const SpringCurve(this.spring, {required this.duration});
 
@@ -51,9 +51,12 @@ abstract final class AppMotion {
   static const Duration copyConfirmationDuration = Duration(milliseconds: 2600);
   static const Duration snackDuration = Duration(seconds: 4);
 
-  /// Fixed vertical entrance distance in logical pixels (used with `moveY`).
-  /// Prefer fixed dp over fractional `slideY`, which scales with child height.
+  /// Fixed vertical entrance distance in logical pixels (used with `AppEntrance.slideY`).
+  /// Prefer fixed dp over fractional offsets, which scale with child height.
   static const double slideDistance = 16.0;
+
+  /// Starting scale factor for centered illustration / state entrances (`AppEntrance.scale`).
+  static const double entranceScaleFrom = 0.9;
 
   /// For position, size and scale. Overshoots: do not use for opacity or radii.
   static const Curve spatialCurve = SpringCurve(

@@ -109,9 +109,8 @@ class DashboardScreen extends HookConsumerWidget {
       ref
           .read(rDViewModeControllerProvider.notifier)
           .setMode(RDViewMode.monthlyHub);
-      RecurringDepositsRoute(
-        view: RDViewMode.monthlyHub.queryValue,
-      ).go(context);
+      RecurringDepositsRoute(view: RDViewMode.monthlyHub.queryValue)
+          .go(context);
     }
 
     final portfolioCards = Column(

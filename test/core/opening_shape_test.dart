@@ -37,9 +37,8 @@ void main() {
     MaterialApp(
       theme: AppTheme.lightTheme,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(disableAnimations: disableAnimations),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
         child: child!,
       ),
       home: Scaffold(
@@ -104,33 +103,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the sign-in mark opens from a circle as the screen arrives, and the screen '
-    'comes to rest',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final authRepo = FakeAuthRepository();
-      addTearDown(authRepo.dispose);
+  testWidgets('the sign-in mark opens from a circle as the screen arrives, and the screen '
+      'comes to rest', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final authRepo = FakeAuthRepository();
+    addTearDown(authRepo.dispose);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            authRepositoryProvider.overrideWithValue(authRepo),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const LoginScreen(),
-          ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authRepositoryProvider.overrideWithValue(authRepo),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(),
         ),
-      );
-      expect(shapeOf(tester), isShape(AppAvatarShape.circle));
+      ),
+    );
+    expect(shapeOf(tester), isShape(AppAvatarShape.circle));
 
-      // An animation that never ends would time out here.
-      await tester.pumpAndSettle();
-      expect(shapeOf(tester), isShape(AppAvatarShape.softBurst));
-      expect(tester.takeException(), isNull);
-    },
-  );
+    // An animation that never ends would time out here.
+    await tester.pumpAndSettle();
+    expect(shapeOf(tester), isShape(AppAvatarShape.softBurst));
+    expect(tester.takeException(), isNull);
+  });
 }

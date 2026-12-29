@@ -49,7 +49,7 @@ class SupabaseAdminRepository implements AdminRepository {
             else
               throw const FormatException('Invalid agent profile row'),
         ];
-        return List<AgentProfile>.unmodifiable(
+        return List<AgentProfile>.unmodifiableOf(
           decodeRows(rows, AgentProfile.fromJson),
         );
       }
@@ -114,7 +114,7 @@ class FakeAdminRepository implements AdminRepository {
   @override
   Future<Result<List<AgentProfile>, String>> listAgents() async {
     if (listAgentsError != null) return Failure(listAgentsError!);
-    return Success(List<AgentProfile>.unmodifiable(agents));
+    return Success(List<AgentProfile>.unmodifiableOf(agents));
   }
 
   @override

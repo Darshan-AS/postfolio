@@ -42,12 +42,11 @@ class AppButtonGroup<T> extends StatelessWidget {
   const AppButtonGroup({
     super.key,
     required this.segments,
-    required T selected,
+    required T this._selected,
     required ValueChanged<T> onChanged,
     this.enabled = true,
     this.expand = true,
-  }) : _selected = selected,
-       _selectedValues = null,
+  }) : _selectedValues = null,
        _onPressed = onChanged;
 
   /// Any number of options are selected, none included. Every tap reports its value

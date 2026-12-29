@@ -42,9 +42,8 @@ class AgentAvatarPhoto extends StatelessWidget {
       initial,
       style:
           textStyle ??
-          AppTypography.emphasizedOf(
-            context,
-          ).labelLarge?.copyWith(color: scheme.onPrimaryContainer),
+          AppTypography.emphasizedOf(context).labelLarge
+              ?.copyWith(color: scheme.onPrimaryContainer),
     );
     final url = photoUrl?.trim();
     if (url == null || url.isEmpty) return fallback;

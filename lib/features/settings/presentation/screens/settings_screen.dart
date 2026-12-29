@@ -88,9 +88,8 @@ class SettingsScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 t.common.theme.title,
-                                style: AppTypography.emphasizedOf(
-                                  context,
-                                ).bodyLarge,
+                                style: AppTypography.emphasizedOf(context)
+                                    .bodyLarge,
                               ),
                               AppSpacings.gapMd,
                               AppButtonGroup<AppThemeMode>(

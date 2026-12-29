@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/bootstrap/bootstrap.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
+import 'package:postfolio/core/providers/app_provider_observer.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/providers/theme_provider.dart';
@@ -19,6 +22,7 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
+import 'package:postfolio/core/utils/supabase_error_mapper.dart';
 import 'package:postfolio/core/widgets/common/app_resume_listener.dart';
 import 'package:postfolio/core/widgets/common/demo_banner.dart';
 import 'package:postfolio/core/widgets/common/local_backend_banner.dart';
@@ -38,6 +42,14 @@ import 'package:skeletonizer/skeletonizer.dart' show SkeletonizerConfig;
 Future<void> main() {
   return Bootstrap.run(
     (prefs) => ProviderScope(
+      retry: postfolioProviderRetry,
+      observers: [
+        AppProviderObserver(
+          onUnexpectedError: (error, stackTrace) {
+            SupabaseErrorMapper.onUnexpected?.call(error, stackTrace);
+          },
+        ),
+      ],
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: TranslationProvider(child: const PostfolioApp()),
     ),

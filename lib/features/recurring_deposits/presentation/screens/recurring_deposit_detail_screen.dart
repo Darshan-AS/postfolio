@@ -403,9 +403,9 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                           ),
                           label: t.recurringDeposits.fields.customerId,
                           value: resolvedCustomerName,
-                          onTap: () => CustomerDetailRoute(
-                            deposit.customerId,
-                          ).push(context),
+                          onTap: () =>
+                              CustomerDetailRoute(deposit.customerId)
+                                  .push(context),
                         ),
                       ],
                     ),
@@ -489,9 +489,8 @@ class _RDMaturityUrgencyLine extends StatelessWidget {
 
     return Text(
       label,
-      style: AppTypography.emphasizedOf(
-        context,
-      ).bodyMedium?.copyWith(color: color),
+      style: AppTypography.emphasizedOf(context).bodyMedium
+          ?.copyWith(color: color),
     );
   }
 }

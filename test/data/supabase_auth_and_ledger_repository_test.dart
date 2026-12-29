@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/utils/supabase_error_mapper.dart';
 import 'package:postfolio/features/auth/data/supabase_auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository.dart';
@@ -23,11 +24,14 @@ typedef _RecordedRequest = ({
   Object? body,
 });
 
-typedef _StubHandler =
-    ({int statusCode, Object? body}) Function(_RecordedRequest req);
+typedef _StubHandler = ({int statusCode, Object? body}) Function(
+  _RecordedRequest req,
+);
 
 class _FakeGoogleSignIn implements GoogleSignIn {
   bool signOutCalled = false;
+  bool initializeCalled = false;
+  String? initializedServerClientId;
   Error? throwOnAuthenticate;
   Exception? throwOnSignOut;
 
@@ -37,7 +41,10 @@ class _FakeGoogleSignIn implements GoogleSignIn {
     String? serverClientId,
     String? nonce,
     String? hostedDomain,
-  }) async {}
+  }) async {
+    initializeCalled = true;
+    initializedServerClientId = serverClientId;
+  }
 
   @override
   Future<GoogleSignInAccount> authenticate({
@@ -114,272 +121,308 @@ _startStubSupabaseServer() async {
 
 void main() {
   group('SupabaseAuthRepository', () {
-    test(
-      'exposes currentUser, handles signInWithPassword success/errors & signOut',
-      () async {
-        final stub = await _startStubSupabaseServer();
-        final google = _FakeGoogleSignIn();
-        final repo = SupabaseAuthRepository(
-          supabaseClient: stub.client,
-          googleSignIn: google,
-        );
+    test('exposes currentUser, handles signInWithPassword success/errors & signOut', () async {
+      final stub = await _startStubSupabaseServer();
+      final google = _FakeGoogleSignIn();
+      final repo = SupabaseAuthRepository(
+        supabaseClient: stub.client,
+        googleSignIn: google,
+        googleWebClientId: 'test-web-client-id.apps.googleusercontent.com',
+      );
 
-        expect(repo.currentUser, isNull);
-        final emitted = <String?>[];
-        final sub = repo.authStateChanges.listen((u) => emitted.add(u?.email));
-        addTearDown(sub.cancel);
+      expect(repo.currentUser, isNull);
+      final emitted = <String?>[];
+      final sub = repo.authStateChanges.listen((u) => emitted.add(u?.email));
+      addTearDown(sub.cancel);
 
-        // Password sign-in success creates session and emits mapped user.
-        stub.setHandler((req) {
-          if (req.path.endsWith('/token')) {
-            return (
-              statusCode: 200,
-              body: {
-                'access_token':
-                    'header.${base64Url.encode(utf8.encode('{"sub":"agent-1","exp":2999999999}'))}.sig',
-                'token_type': 'bearer',
-                'expires_in': 3600,
-                'refresh_token': 'refresh-1',
-                'user': {
-                  'id': 'agent-1',
-                  'aud': 'authenticated',
-                  'role': 'authenticated',
-                  'email': 'agent@postfolio.dev',
-                  'app_metadata': {'provider': 'email'},
-                  'user_metadata': {'full_name': 'Agent One'},
-                  'created_at': '2026-01-01T00:00:00Z',
-                },
-              },
-            );
-          }
-          return (statusCode: 200, body: {});
-        });
-
-        final ok = await repo.signInWithPassword(
-          email: 'agent@postfolio.dev',
-          password: 'secret',
-        );
-        expect(ok, isA<Success<AuthUser, String>>());
-        expect(
-          (ok as Success<AuthUser, String>).value.email,
-          'agent@postfolio.dev',
-        );
-        expect(repo.currentUser?.displayName, 'Agent One');
-
-        // Google sign-in error maps cleanly through SupabaseErrorMapper.
-        google.throwOnAuthenticate = StateError('cancelled');
-        final gFail = await repo.signInWithGoogle();
-        expect(
-          gFail,
-          isA<Failure<AuthUser, String>>().having(
-            (f) => f.error,
-            'error',
-            'cancelled',
-          ),
-        );
-
-        // Invalid credentials map through SupabaseErrorMapper without leaking GoTrue guts.
-        stub.setHandler(
-          (_) => (
-            statusCode: 400,
+      // Password sign-in success creates session and emits mapped user.
+      stub.setHandler((req) {
+        if (req.path.endsWith('/token')) {
+          return (
+            statusCode: 200,
             body: {
-              'error': 'invalid_grant',
-              'message': 'Invalid login credentials',
+              'access_token':
+                  'header.${base64Url.encode(utf8.encode('{"sub":"agent-1","exp":2999999999}'))}.sig',
+              'token_type': 'bearer',
+              'expires_in': 3600,
+              'refresh_token': 'refresh-1',
+              'user': {
+                'id': 'agent-1',
+                'aud': 'authenticated',
+                'role': 'authenticated',
+                'email': 'agent@postfolio.dev',
+                'app_metadata': {'provider': 'email'},
+                'user_metadata': {'full_name': 'Agent One'},
+                'created_at': '2026-01-01T00:00:00Z',
+              },
             },
-          ),
-        );
-        final bad = await repo.signInWithPassword(
-          email: 'agent@postfolio.dev',
-          password: 'wrong',
-        );
-        expect(
-          bad,
-          isA<Failure<AuthUser, String>>().having(
-            (f) => f.error,
-            'error',
-            t.errors.invalidCredentials,
-          ),
-        );
+          );
+        }
+        return (statusCode: 200, body: {});
+      });
 
-        // Sign-out calls googleSignIn.signOut and clears session.
-        stub.setHandler((_) => (statusCode: 204, body: null));
-        final signedOut = await repo.signOut();
-        expect(google.signOutCalled, isTrue);
-        expect(signedOut, isA<Success<void, String>>());
+      final ok = await repo.signInWithPassword(
+        email: 'agent@postfolio.dev',
+        password: 'secret',
+      );
+      expect(ok, isA<Success<AuthUser, String>>());
+      expect(
+        (ok as Success<AuthUser, String>).value.email,
+        'agent@postfolio.dev',
+      );
+      expect(repo.currentUser?.displayName, 'Agent One');
 
-        // Sign-out failure returns localized fallback when google signOut throws.
-        google.throwOnSignOut = Exception('network');
-        final signOutErr = await repo.signOut();
-        expect(
-          signOutErr,
-          isA<Failure<void, String>>().having(
-            (f) => f.error,
-            'error',
-            t.errors.signOutFailed,
-          ),
-        );
-      },
-    );
+      // Google sign-in error maps cleanly through SupabaseErrorMapper.
+      google.throwOnAuthenticate = StateError('cancelled');
+      final gFail = await repo.signInWithGoogle();
+      expect(google.initializeCalled, isTrue);
+      expect(
+        google.initializedServerClientId,
+        'test-web-client-id.apps.googleusercontent.com',
+      );
+      expect(
+        gFail,
+        isA<Failure<AuthUser, String>>().having(
+          (f) => f.error,
+          'error',
+          'cancelled',
+        ),
+      );
+
+      // Invalid credentials map through SupabaseErrorMapper without leaking GoTrue guts.
+      stub.setHandler(
+        (_) => (
+          statusCode: 400,
+          body: {
+            'error': 'invalid_grant',
+            'message': 'Invalid login credentials',
+          },
+        ),
+      );
+      final bad = await repo.signInWithPassword(
+        email: 'agent@postfolio.dev',
+        password: 'wrong',
+      );
+      expect(
+        bad,
+        isA<Failure<AuthUser, String>>().having(
+          (f) => f.error,
+          'error',
+          t.errors.invalidCredentials,
+        ),
+      );
+
+      // Sign-out calls googleSignIn.signOut and clears session.
+      stub.setHandler((_) => (statusCode: 204, body: null));
+      final signedOut = await repo.signOut();
+      expect(google.signOutCalled, isTrue);
+      expect(signedOut, isA<Success<void, String>>());
+
+      // Sign-out failure returns localized fallback when google signOut throws.
+      google.throwOnSignOut = Exception('network');
+      final signOutErr = await repo.signOut();
+      expect(
+        signOutErr,
+        isA<Failure<void, String>>().having(
+          (f) => f.error,
+          'error',
+          t.errors.signOutFailed,
+        ),
+      );
+    });
+
+    test('signInWithGoogle fails fast and reports missing GOOGLE_WEB_CLIENT_ID without calling initialize', () async {
+      final previousOnUnexpected = SupabaseErrorMapper.onUnexpected;
+      final reported = <Object>[];
+      SupabaseErrorMapper.onUnexpected = (error, _) => reported.add(error);
+      addTearDown(
+        () => SupabaseErrorMapper.onUnexpected = previousOnUnexpected,
+      );
+
+      final stub = await _startStubSupabaseServer();
+      final google = _FakeGoogleSignIn();
+      final repo = SupabaseAuthRepository(
+        supabaseClient: stub.client,
+        googleSignIn: google,
+        googleWebClientId: '   ',
+      );
+
+      final result = await repo.signInWithGoogle();
+      expect(google.initializeCalled, isFalse);
+      expect(
+        result,
+        isA<Failure<AuthUser, String>>().having(
+          (f) => f.error,
+          'error',
+          t.errors.googleSignInFailed,
+        ),
+      );
+      expect(reported, hasLength(1));
+      expect(
+        reported.single,
+        isA<UnsupportedError>().having(
+          (e) => e.message,
+          'message',
+          contains('GOOGLE_WEB_CLIENT_ID'),
+        ),
+      );
+    });
   });
 
   group('SupabaseRDLedgerRepository', () {
-    test(
-      'short-circuits empty inputs, guards unauthenticated reads, and executes RPC/UPSERT payloads',
-      () async {
-        final stub = await _startStubSupabaseServer();
+    test('short-circuits empty inputs, guards unauthenticated reads, and executes RPC/UPSERT payloads', () async {
+      final stub = await _startStubSupabaseServer();
 
-        final unauthRepo = SupabaseRDLedgerRepository(stub.client);
-        addTearDown(unauthRepo.dispose);
+      final unauthRepo = SupabaseRDLedgerRepository(stub.client);
+      addTearDown(unauthRepo.dispose);
 
-        expect(
-          await unauthRepo.fetchRawFactsForRds([]),
-          isA<Success<Map<String, RDRawFactsBundle>, String>>().having(
-            (s) => s.value,
-            'value',
-            isEmpty,
+      expect(
+        await unauthRepo.fetchRawFactsForRds([]),
+        isA<Success<Map<String, RDRawFactsBundle>, String>>().having(
+          (s) => s.value,
+          'value',
+          isEmpty,
+        ),
+      );
+      expect(
+        await unauthRepo.upsertSummaries([]),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        await unauthRepo.applyChange(const RDLedgerChange()),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        await unauthRepo.watchSummaries().first,
+        isA<Success<List<RDLedgerSummary>, String>>().having(
+          (s) => s.value,
+          'value',
+          isEmpty,
+        ),
+      );
+      expect(
+        await unauthRepo.fetchRawFactsForRds(['rd-1']),
+        isA<Failure<Map<String, RDRawFactsBundle>, String>>().having(
+          (f) => f.error,
+          'error',
+          'Agent not authenticated',
+        ),
+      );
+      expect(
+        await unauthRepo.fetchPoDepositsByBatch('batch-1'),
+        isA<Failure<List<RDPoDeposit>, String>>().having(
+          (f) => f.error,
+          'error',
+          'Agent not authenticated',
+        ),
+      );
+
+      // Scoped repository (acting as agent-2) executes reads, upserts, and RPC cleanly.
+      final repo = SupabaseRDLedgerRepository(
+        stub.client,
+        effectiveAgentId: 'agent-2',
+      );
+      addTearDown(repo.dispose);
+
+      stub.setHandler((req) {
+        if (req.path.endsWith('/rd_transactions')) {
+          return (
+            statusCode: 200,
+            body: [
+              {
+                'id': 'tx-1',
+                'rd_id': 'rd-1',
+                'amount': 1000.0,
+                'paid_date': '2026-04-10',
+                'payment_mode': 'cash',
+              },
+            ],
+          );
+        }
+        if (req.path.endsWith('/rd_po_deposits')) {
+          return (
+            statusCode: 200,
+            body: [
+              {
+                'id': 'po-1',
+                'rd_id': 'rd-1',
+                'deposited_on': '2026-04-12',
+                'installment_count': 1,
+                'fee_paid': 0.0,
+                'amount': 1000.0,
+                'batch_id': 'batch-1',
+              },
+            ],
+          );
+        }
+        return (statusCode: 200, body: const <Object?>[]);
+      });
+
+      final facts = await repo.fetchRawFactsForRds(['rd-1', 'rd-1']);
+      expect(facts, isA<Success<Map<String, RDRawFactsBundle>, String>>());
+      final bundle = (facts as Success<Map<String, RDRawFactsBundle>, String>)
+          .value['rd-1']!;
+      expect(bundle.transactions.single.id, 'tx-1');
+      expect(bundle.poDeposits.single.batchId, 'batch-1');
+
+      final batch = await repo.fetchPoDepositsByBatch('batch-1');
+      expect(batch, isA<Success<List<RDPoDeposit>, String>>());
+      expect(
+        (batch as Success<List<RDPoDeposit>, String>).value.single.id,
+        'po-1',
+      );
+
+      final summary = RDLedgerSummary(
+        rdId: 'rd-1',
+        factsVersion: 1,
+        projectedOn: DateTime(2026, 4, 20),
+      );
+      expect(
+        await repo.upsertSummaries([summary]),
+        isA<Success<void, String>>(),
+      );
+
+      final change = RDLedgerChange(
+        upsertTransactions: [
+          RDTransaction(
+            id: 'tx-2',
+            rdId: 'rd-1',
+            amount: 1000,
+            paidDate: DateTime(2026, 4, 15),
+            paymentMode: RDPaymentMode.upi,
           ),
-        );
-        expect(
-          await unauthRepo.upsertSummaries([]),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          await unauthRepo.applyChange(const RDLedgerChange()),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          await unauthRepo.watchSummaries().first,
-          isA<Success<List<RDLedgerSummary>, String>>().having(
-            (s) => s.value,
-            'value',
-            isEmpty,
+        ],
+        insertPoDeposits: [
+          RDPoDeposit(
+            id: 'po-2',
+            rdId: 'rd-1',
+            depositedOn: DateTime(2026, 4, 16),
+            installmentCount: 1,
+            feePaid: 0,
+            amount: 1000,
           ),
-        );
-        expect(
-          await unauthRepo.fetchRawFactsForRds(['rd-1']),
-          isA<Failure<Map<String, RDRawFactsBundle>, String>>().having(
-            (f) => f.error,
-            'error',
-            'Agent not authenticated',
-          ),
-        );
-        expect(
-          await unauthRepo.fetchPoDepositsByBatch('batch-1'),
-          isA<Failure<List<RDPoDeposit>, String>>().having(
-            (f) => f.error,
-            'error',
-            'Agent not authenticated',
-          ),
-        );
+        ],
+      );
+      expect(
+        await repo.applyChange(change, summaries: [summary]),
+        isA<Success<void, String>>(),
+      );
+      final rpcReq = stub.requests.last;
+      expect(rpcReq.path, endsWith('/rpc/apply_rd_ledger_change'));
+      expect((rpcReq.body as Map<String, dynamic>)['p_agent_id'], 'agent-2');
 
-        // Scoped repository (acting as agent-2) executes reads, upserts, and RPC cleanly.
-        final repo = SupabaseRDLedgerRepository(
-          stub.client,
-          effectiveAgentId: 'agent-2',
-        );
-        addTearDown(repo.dispose);
-
-        stub.setHandler((req) {
-          if (req.path.endsWith('/rd_transactions')) {
-            return (
-              statusCode: 200,
-              body: [
-                {
-                  'id': 'tx-1',
-                  'rd_id': 'rd-1',
-                  'amount': 1000.0,
-                  'paid_date': '2026-04-10',
-                  'payment_mode': 'cash',
-                },
-              ],
-            );
-          }
-          if (req.path.endsWith('/rd_po_deposits')) {
-            return (
-              statusCode: 200,
-              body: [
-                {
-                  'id': 'po-1',
-                  'rd_id': 'rd-1',
-                  'deposited_on': '2026-04-12',
-                  'installment_count': 1,
-                  'fee_paid': 0.0,
-                  'amount': 1000.0,
-                  'batch_id': 'batch-1',
-                },
-              ],
-            );
-          }
-          return (statusCode: 200, body: const <Object?>[]);
-        });
-
-        final facts = await repo.fetchRawFactsForRds(['rd-1', 'rd-1']);
-        expect(facts, isA<Success<Map<String, RDRawFactsBundle>, String>>());
-        final bundle = (facts as Success<Map<String, RDRawFactsBundle>, String>)
-            .value['rd-1']!;
-        expect(bundle.transactions.single.id, 'tx-1');
-        expect(bundle.poDeposits.single.batchId, 'batch-1');
-
-        final batch = await repo.fetchPoDepositsByBatch('batch-1');
-        expect(batch, isA<Success<List<RDPoDeposit>, String>>());
-        expect(
-          (batch as Success<List<RDPoDeposit>, String>).value.single.id,
-          'po-1',
-        );
-
-        final summary = RDLedgerSummary(
-          rdId: 'rd-1',
-          factsVersion: 1,
-          projectedOn: DateTime(2026, 4, 20),
-        );
-        expect(
-          await repo.upsertSummaries([summary]),
-          isA<Success<void, String>>(),
-        );
-
-        final change = RDLedgerChange(
-          upsertTransactions: [
-            RDTransaction(
-              id: 'tx-2',
-              rdId: 'rd-1',
-              amount: 1000,
-              paidDate: DateTime(2026, 4, 15),
-              paymentMode: RDPaymentMode.upi,
-            ),
-          ],
-          insertPoDeposits: [
-            RDPoDeposit(
-              id: 'po-2',
-              rdId: 'rd-1',
-              depositedOn: DateTime(2026, 4, 16),
-              installmentCount: 1,
-              feePaid: 0,
-              amount: 1000,
-            ),
-          ],
-        );
-        expect(
-          await repo.applyChange(change, summaries: [summary]),
-          isA<Success<void, String>>(),
-        );
-        final rpcReq = stub.requests.last;
-        expect(rpcReq.path, endsWith('/rpc/apply_rd_ledger_change'));
-        expect((rpcReq.body as Map<String, dynamic>)['p_agent_id'], 'agent-2');
-
-        // Error responses are mapped cleanly.
-        stub.setHandler(
-          (_) =>
-              (statusCode: 400, body: {'code': '42501', 'message': 'denied'}),
-        );
-        expect(
-          await repo.upsertSummaries([summary]),
-          isA<Failure<void, String>>().having(
-            (f) => f.error,
-            'error',
-            t.errors.permissionDenied,
-          ),
-        );
-      },
-    );
+      // Error responses are mapped cleanly.
+      stub.setHandler(
+        (_) => (statusCode: 400, body: {'code': '42501', 'message': 'denied'}),
+      );
+      expect(
+        await repo.upsertSummaries([summary]),
+        isA<Failure<void, String>>().having(
+          (f) => f.error,
+          'error',
+          t.errors.permissionDenied,
+        ),
+      );
+    });
   });
 }

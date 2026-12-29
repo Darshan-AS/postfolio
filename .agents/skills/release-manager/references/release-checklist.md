@@ -12,7 +12,7 @@ Ensure all items are checked before finalizing a production release.
 - [ ] `dart format --output=none --set-exit-if-changed lib test tool` passes with zero unformatted files.
 - [ ] `dart analyze --fatal-infos` passes with zero issues.
 - [ ] `flutter test --exclude-tags integration --concurrency 8` passes 100%.
-- [ ] `flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json` and `flutter build web --wasm` succeed locally before the release PR merges (CI does not build Android).
+- [ ] `flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json` and `flutter build web --wasm --web-content-hash --no-deprecated-js-interop --dart-define-from-file=config/prod.json` succeed locally before the release PR merges (CI does not build Android).
 - [ ] Release entry written in `.agents/progress.md`, `.agents/tasks.md` and the session log inside the release PR.
 - [ ] CI Promotion Gate is green on `main` for the exact release commit (`ci.yml` — analyzer, tests, coverage ratchet, SQL contracts & integration suite) **before** pushing the `v*` tag.
 - [ ] App launches against the local Supabase stack (`supabase start`).
@@ -24,7 +24,9 @@ Ensure all items are checked before finalizing a production release.
 - [ ] `supabase db push` applied **before** the tag is pushed. See "Release order when a migration is included" in `docs/setup_guide.md`.
 
 ## 🔒 Security & Config
-- [ ] GitHub Secrets `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` point at the production project.
+- [ ] GitHub Secrets `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `GOOGLE_WEB_CLIENT_ID` point at the production project (verified fail-closed in `release.yml` before generating `config/prod.json`).
+- [ ] Native deployment targets (`ios/`, `macos/`, `android/`) match any upgraded SDK, Firebase BoM, or plugin minimums, and no stale references remain for dropped packages.
+- [ ] `firebase.json` keeps `/` and `index.html`/`flutter_bootstrap.js`/`precache_manifest.json` on `max-age=0, must-revalidate`, keeps `/canvaskit/**` non-immutable, and ignores `**/*.symbols` / `flutter.js.map`.
 - [ ] ProGuard/R8 rules are checked for Android (if any new packages were added).
 - [ ] Upload keystore (`UPLOAD_KEYSTORE_BASE64`, `KEY_PROPERTIES`) and Play service account (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) are valid and accessible.
 

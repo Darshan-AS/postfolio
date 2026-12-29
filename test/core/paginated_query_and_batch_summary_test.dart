@@ -199,129 +199,117 @@ void main() {
       },
     );
 
-    test(
-      'ensureSummaries succeeds without UnmountedRefException when no Hub provider is listened to',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.dev',
-          ),
-        );
-        addTearDown(authRepo.dispose);
+    test('ensureSummaries succeeds without UnmountedRefException when no Hub provider is listened to', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = FakeAuthRepository(
+        initialUser: const AuthUser(
+          id: 'agent-1',
+          email: 'agent@postfolio.dev',
+        ),
+      );
+      addTearDown(authRepo.dispose);
 
-        final rd =
-            (RecurringDeposit.create(
-                      id: 'rd-cold-1',
-                      serialNo: '1',
-                      accountNo: 'RD-COLD-1',
-                      installmentAmount: 1000,
-                      customerId: 'cust-1',
-                      schemeType: RecurringSchemeType.recurringDeposit,
-                      startDate: DateTime(2026, 1, 10),
-                    )
-                    as Success<RecurringDeposit, String>)
-                .value;
+      final rd = (RecurringDeposit.create(
+        id: 'rd-cold-1',
+        serialNo: '1',
+        accountNo: 'RD-COLD-1',
+        installmentAmount: 1000,
+        customerId: 'cust-1',
+        schemeType: RecurringSchemeType.recurringDeposit,
+        startDate: DateTime(2026, 1, 10),
+      ) as Success<RecurringDeposit, String>).value;
 
-        final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
-        addTearDown(fakeRdRepo.dispose);
-        final fakeLedgerRepo = FakeRDLedgerRepository(
-          transactions: {
-            rd.id: [
-              RDTransaction(
-                id: 'tx-cold-1',
-                rdId: rd.id,
-                paidDate: DateTime(2026, 1, 10),
-                amount: 1000,
-                paymentMode: RDPaymentMode.cash,
-              ),
-            ],
-          },
-        );
-        addTearDown(fakeLedgerRepo.dispose);
-
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            clockProvider.overrideWithValue(() => DateTime(2026, 2, 5)),
-            authRepositoryProvider.overrideWithValue(authRepo),
-            recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
-            rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
+      final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+      addTearDown(fakeRdRepo.dispose);
+      final fakeLedgerRepo = FakeRDLedgerRepository(
+        transactions: {
+          rd.id: [
+            RDTransaction(
+              id: 'tx-cold-1',
+              rdId: rd.id,
+              paidDate: DateTime(2026, 1, 10),
+              amount: 1000,
+              paymentMode: RDPaymentMode.cash,
+            ),
           ],
-        );
-        addTearDown(container.dispose);
+        },
+      );
+      addTearDown(fakeLedgerRepo.dispose);
 
-        // Intentionally NO container.listen on monthlyOperationItemsProvider or
-        // recurringDepositsControllerProvider (mirrors DashboardScreen cold mount).
-        final res = await container
-            .read(rDMonthlyOperationsActionsProvider.notifier)
-            .ensureSummaries();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => DateTime(2026, 2, 5)),
+          authRepositoryProvider.overrideWithValue(authRepo),
+          recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
+          rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        expect(res, isA<Success<void, String>>());
-        expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
-        expect(fakeLedgerRepo.summaryOf(rd.id)?.cashInHandCash, 1000);
-      },
-    );
+      // Intentionally NO container.listen on monthlyOperationItemsProvider or
+      // recurringDepositsControllerProvider (mirrors DashboardScreen cold mount).
+      final res = await container
+          .read(rDMonthlyOperationsActionsProvider.notifier)
+          .ensureSummaries();
 
-    test(
-      'ensureSummaries(month: ...) targets explicit month independently of rDHubMonthProvider',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final authRepo = FakeAuthRepository(
-          initialUser: const AuthUser(
-            id: 'agent-1',
-            email: 'agent@postfolio.dev',
-          ),
-        );
-        addTearDown(authRepo.dispose);
+      expect(res, isA<Success<void, String>>());
+      expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
+      expect(fakeLedgerRepo.summaryOf(rd.id)?.cashInHandCash, 1000);
+    });
 
-        final rd =
-            (RecurringDeposit.create(
-                      id: 'rd-month-1',
-                      serialNo: '1',
-                      accountNo: 'RD-MONTH-1',
-                      installmentAmount: 500,
-                      customerId: 'cust-1',
-                      schemeType: RecurringSchemeType.recurringDeposit,
-                      startDate: DateTime(2026, 2, 1),
-                    )
-                    as Success<RecurringDeposit, String>)
-                .value;
+    test('ensureSummaries(month: ...) targets explicit month independently of rDHubMonthProvider', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = FakeAuthRepository(
+        initialUser: const AuthUser(
+          id: 'agent-1',
+          email: 'agent@postfolio.dev',
+        ),
+      );
+      addTearDown(authRepo.dispose);
 
-        final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
-        addTearDown(fakeRdRepo.dispose);
-        final fakeLedgerRepo = FakeRDLedgerRepository();
-        addTearDown(fakeLedgerRepo.dispose);
+      final rd = (RecurringDeposit.create(
+        id: 'rd-month-1',
+        serialNo: '1',
+        accountNo: 'RD-MONTH-1',
+        installmentAmount: 500,
+        customerId: 'cust-1',
+        schemeType: RecurringSchemeType.recurringDeposit,
+        startDate: DateTime(2026, 2, 1),
+      ) as Success<RecurringDeposit, String>).value;
 
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            clockProvider.overrideWithValue(() => DateTime(2026, 2, 10)),
-            authRepositoryProvider.overrideWithValue(authRepo),
-            recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
-            rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+      final fakeRdRepo = FakeRecurringDepositRepository(deposits: [rd]);
+      addTearDown(fakeRdRepo.dispose);
+      final fakeLedgerRepo = FakeRDLedgerRepository();
+      addTearDown(fakeLedgerRepo.dispose);
 
-        // Move Monthly Hub to a month BEFORE rd-month-1 existed.
-        container
-            .read(rDHubMonthProvider.notifier)
-            .setMonth(DateTime(2025, 12, 1));
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => DateTime(2026, 2, 10)),
+          authRepositoryProvider.overrideWithValue(authRepo),
+          recurringDepositRepositoryProvider.overrideWithValue(fakeRdRepo),
+          rdLedgerRepositoryProvider.overrideWithValue(fakeLedgerRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        // Dashboard explicitly ensures current month (Feb 2026) and still backfills rd-month-1.
-        final res = await container
-            .read(rDMonthlyOperationsActionsProvider.notifier)
-            .ensureSummaries(month: DateTime(2026, 2, 1));
+      // Move Monthly Hub to a month BEFORE rd-month-1 existed.
+      container
+          .read(rDHubMonthProvider.notifier)
+          .setMonth(DateTime(2025, 12, 1));
 
-        expect(res, isA<Success<void, String>>());
-        expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
-        expect(fakeLedgerRepo.summaryOf(rd.id), isNotNull);
-      },
-    );
+      // Dashboard explicitly ensures current month (Feb 2026) and still backfills rd-month-1.
+      final res = await container
+          .read(rDMonthlyOperationsActionsProvider.notifier)
+          .ensureSummaries(month: DateTime(2026, 2, 1));
+
+      expect(res, isA<Success<void, String>>());
+      expect(fakeLedgerRepo.upsertSummariesCallCount, 1);
+      expect(fakeLedgerRepo.summaryOf(rd.id), isNotNull);
+    });
   });
 
   group('Client UUIDv7 generation (RFC 9562 time-ordered IDs)', () {
@@ -468,83 +456,77 @@ void main() {
     );
   });
 
-  group(
-    'SupabasePaginatedQuery.watchDebouncedCollection concurrency & error handling',
-    () {
-      test(
-        'coalesces burst invalidations, queues mid-flight refetch, maps errors, and disposes',
-        () async {
-          final triggers = StreamController<void>.broadcast();
-          addTearDown(triggers.close);
-          var callCount = 0;
-          var disposedCount = 0;
-          var throwNext = false;
-          Completer<List<int>>? slowGate;
+  group('SupabasePaginatedQuery.watchDebouncedCollection concurrency & error handling', () {
+    test('coalesces burst invalidations, queues mid-flight refetch, maps errors, and disposes', () async {
+      final triggers = StreamController<void>.broadcast();
+      addTearDown(triggers.close);
+      var callCount = 0;
+      var disposedCount = 0;
+      var throwNext = false;
+      Completer<List<int>>? slowGate;
 
-          final emitted = <Result<List<int>, String>>[];
-          final sub = SupabasePaginatedQuery.watchDebouncedCollection<int>(
-            invalidations: triggers.stream,
-            debounce: const Duration(milliseconds: 15),
-            // No automatic retries here: this test is about one failure mapping to one Failure.
-            retryDelays: const [],
-            onDispose: () async {
-              disposedCount++;
-            },
-            fetchAll: () async {
-              final seq = ++callCount;
-              if (throwNext) {
-                throwNext = false;
-                throw StateError('Transient gateway timeout');
-              }
-              if (slowGate case final gate?) {
-                return gate.future;
-              }
-              return [seq];
-            },
-          ).listen(emitted.add);
-
-          // 1. Initial immediate load on listen.
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-          expect(callCount, 1);
-          expect(emitted.single, isA<Success<List<int>, String>>());
-
-          // 2. Burst of 5 invalidations within 15ms coalesces into 1 reload.
-          for (var i = 0; i < 5; i++) {
-            triggers.add(null);
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 40));
-          expect(callCount, 2);
-          expect(emitted.length, 2);
-
-          // 3. Invalidation arriving while fetch #3 is mid-flight queues exactly 1 follow-up (#4).
-          slowGate = Completer<List<int>>();
-          triggers.add(null);
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-          expect(callCount, 3);
-          // Fire another invalidation while #3 is still awaiting slowGate!
-          triggers.add(null);
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-          expect(callCount, 3, reason: 'Must not overlap in-flight fetch');
-          final gate = slowGate;
-          slowGate = null;
-          gate.complete(const [3]);
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          expect(callCount, 4);
-          expect((emitted.last as Success<List<int>, String>).value, [4]);
-
-          // 4. Error maps cleanly to Failure without closing stream.
-          throwNext = true;
-          triggers.add(null);
-          await Future<void>.delayed(const Duration(milliseconds: 35));
-          expect(emitted.last, isA<Failure<List<int>, String>>());
-
-          // 5. Cancel invokes onDispose cleanly.
-          await sub.cancel();
-          expect(disposedCount, 1);
+      final emitted = <Result<List<int>, String>>[];
+      final sub = SupabasePaginatedQuery.watchDebouncedCollection<int>(
+        invalidations: triggers.stream,
+        debounce: const Duration(milliseconds: 15),
+        // No automatic retries here: this test is about one failure mapping to one Failure.
+        retryDelays: const [],
+        onDispose: () async {
+          disposedCount++;
         },
-      );
-    },
-  );
+        fetchAll: () async {
+          final seq = ++callCount;
+          if (throwNext) {
+            throwNext = false;
+            throw StateError('Transient gateway timeout');
+          }
+          if (slowGate case final gate?) {
+            return gate.future;
+          }
+          return [seq];
+        },
+      ).listen(emitted.add);
+
+      // 1. Initial immediate load on listen.
+      await Future.pause(const Duration(milliseconds: 10));
+      expect(callCount, 1);
+      expect(emitted.single, isA<Success<List<int>, String>>());
+
+      // 2. Burst of 5 invalidations within 15ms coalesces into 1 reload.
+      for (var i = 0; i < 5; i++) {
+        triggers.add(null);
+      }
+      await Future.pause(const Duration(milliseconds: 40));
+      expect(callCount, 2);
+      expect(emitted.length, 2);
+
+      // 3. Invalidation arriving while fetch #3 is mid-flight queues exactly 1 follow-up (#4).
+      slowGate = Completer<List<int>>();
+      triggers.add(null);
+      await Future.pause(const Duration(milliseconds: 25));
+      expect(callCount, 3);
+      // Fire another invalidation while #3 is still awaiting slowGate!
+      triggers.add(null);
+      await Future.pause(const Duration(milliseconds: 25));
+      expect(callCount, 3, reason: 'Must not overlap in-flight fetch');
+      final gate = slowGate;
+      slowGate = null;
+      gate.complete(const [3]);
+      await Future.pause(const Duration(milliseconds: 20));
+      expect(callCount, 4);
+      expect((emitted.last as Success<List<int>, String>).value, [4]);
+
+      // 4. Error maps cleanly to Failure without closing stream.
+      throwNext = true;
+      triggers.add(null);
+      await Future.pause(const Duration(milliseconds: 35));
+      expect(emitted.last, isA<Failure<List<int>, String>>());
+
+      // 5. Cancel invokes onDispose cleanly.
+      await sub.cancel();
+      expect(disposedCount, 1);
+    });
+  });
 
   group('SupabasePaginatedQuery.watchDebouncedCollection recovery', () {
     const tick = Duration(milliseconds: 10);
@@ -580,34 +562,31 @@ void main() {
     List<int>? valueOf(Result<List<int>, String> r) =>
         r is Success<List<int>, String> ? r.value : null;
 
-    test(
-      'a failed first load is retried until it succeeds, with no change event needed',
-      () async {
-        final w = watch([
-          null,
-          null,
-          [1],
-        ]);
-        final emitted = <Result<List<int>, String>>[];
-        final sub = w.stream.listen(emitted.add);
-        addTearDown(sub.cancel);
+    test('a failed first load is retried until it succeeds, with no change event needed', () async {
+      final w = watch([
+        null,
+        null,
+        [1],
+      ]);
+      final emitted = <Result<List<int>, String>>[];
+      final sub = w.stream.listen(emitted.add);
+      addTearDown(sub.cancel);
 
-        await Future<void>.delayed(const Duration(milliseconds: 80));
+      await Future.pause(const Duration(milliseconds: 80));
 
-        expect(
-          emitted.first,
-          isA<Failure<List<int>, String>>(),
-          reason: 'with nothing to show yet, the failure is surfaced',
-        );
-        expect(valueOf(emitted.last), [1]);
-        expect(
-          emitted.whereType<Failure<List<int>, String>>(),
-          hasLength(1),
-          reason: 'repeated failures are not re-emitted',
-        );
-        expect(w.calls(), 3);
-      },
-    );
+      expect(
+        emitted.first,
+        isA<Failure<List<int>, String>>(),
+        reason: 'with nothing to show yet, the failure is surfaced',
+      );
+      expect(valueOf(emitted.last), [1]);
+      expect(
+        emitted.whereType<Failure<List<int>, String>>(),
+        hasLength(1),
+        reason: 'repeated failures are not re-emitted',
+      );
+      expect(w.calls(), 3);
+    });
 
     test(
       'a refresh that fails keeps the last good list and recovers by itself',
@@ -620,10 +599,10 @@ void main() {
         final emitted = <Result<List<int>, String>>[];
         final sub = w.stream.listen(emitted.add);
         addTearDown(sub.cancel);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await Future.pause(const Duration(milliseconds: 20));
 
         w.triggers.add(null);
-        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await Future.pause(const Duration(milliseconds: 60));
 
         expect(
           emitted.map(valueOf),
@@ -631,8 +610,7 @@ void main() {
             [1],
             [2],
           ],
-          reason:
-              'a transient refresh failure must not replace the list with an error',
+          reason: 'a transient refresh failure must not replace the list with an error',
         );
       },
     );
@@ -647,10 +625,10 @@ void main() {
         final emitted = <Result<List<int>, String>>[];
         final sub = w.stream.listen(emitted.add);
         addTearDown(sub.cancel);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await Future.pause(const Duration(milliseconds: 20));
 
         w.triggers.add(null);
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await Future.pause(const Duration(milliseconds: 120));
 
         expect(valueOf(emitted.first), [1]);
         expect(emitted.last, isA<Failure<List<int>, String>>());
@@ -664,164 +642,150 @@ void main() {
         // A later change starts over and recovers.
         final callsBefore = w.calls();
         w.triggers.add(null);
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await Future.pause(const Duration(milliseconds: 30));
         expect(w.calls(), greaterThan(callsBefore));
       },
     );
 
-    test(
-      'a change that arrives while a failing fetch is in flight is fetched right after it',
-      () async {
-        final gate = Completer<void>();
-        final w = watch([
-          null,
-          [7],
-        ], holdFirstCall: gate);
-        final emitted = <Result<List<int>, String>>[];
-        final sub = w.stream.listen(emitted.add);
-        addTearDown(sub.cancel);
+    test('a change that arrives while a failing fetch is in flight is fetched right after it', () async {
+      final gate = Completer<void>();
+      final w = watch([
+        null,
+        [7],
+      ], holdFirstCall: gate);
+      final emitted = <Result<List<int>, String>>[];
+      final sub = w.stream.listen(emitted.add);
+      addTearDown(sub.cancel);
 
-        // The first fetch is in flight; a change arrives and is queued behind it.
-        w.triggers.add(null);
-        await Future<void>.delayed(const Duration(milliseconds: 15));
-        expect(w.calls(), 1);
+      // The first fetch is in flight; a change arrives and is queued behind it.
+      w.triggers.add(null);
+      await Future.pause(const Duration(milliseconds: 15));
+      expect(w.calls(), 1);
 
-        gate.complete(); // the in-flight fetch now fails
-        await Future<void>.delayed(const Duration(milliseconds: 8));
+      gate.complete(); // the in-flight fetch now fails
+      await Future.pause(const Duration(milliseconds: 8));
 
-        expect(
-          w.calls(),
-          2,
-          reason: 'the queued refetch runs at once, before any retry delay',
-        );
-        expect(valueOf(emitted.last), [7]);
-      },
-    );
+      expect(
+        w.calls(),
+        2,
+        reason: 'the queued refetch runs at once, before any retry delay',
+      );
+      expect(valueOf(emitted.last), [7]);
+    });
 
-    test(
-      're-subscribing a Realtime channel asks for a refetch; the first subscribe does not',
-      () {
-        var refetches = 0;
-        final onStatus = SupabasePaginatedQuery.refetchOnResubscribe(
-          () => refetches++,
-        );
+    test('re-subscribing a Realtime channel asks for a refetch; the first subscribe does not', () {
+      var refetches = 0;
+      final onStatus = SupabasePaginatedQuery.refetchOnResubscribe(
+        () => refetches++,
+      );
 
-        onStatus(RealtimeSubscribeStatus.subscribed);
-        expect(
-          refetches,
-          0,
-          reason: 'the initial snapshot is already being fetched',
-        );
+      onStatus(RealtimeSubscribeStatus.subscribed);
+      expect(
+        refetches,
+        0,
+        reason: 'the initial snapshot is already being fetched',
+      );
 
-        onStatus(
-          RealtimeSubscribeStatus.channelError,
-          Exception('socket dropped'),
-        );
-        onStatus(RealtimeSubscribeStatus.timedOut);
-        expect(
-          refetches,
-          0,
-          reason: 'nothing to fetch while the channel is down',
-        );
+      onStatus(
+        RealtimeSubscribeStatus.channelError,
+        Exception('socket dropped'),
+      );
+      onStatus(RealtimeSubscribeStatus.timedOut);
+      expect(
+        refetches,
+        0,
+        reason: 'nothing to fetch while the channel is down',
+      );
 
-        onStatus(RealtimeSubscribeStatus.subscribed);
-        expect(
-          refetches,
-          1,
-          reason:
-              'changes made while the channel was down were never delivered',
-        );
-        onStatus(RealtimeSubscribeStatus.subscribed);
-        expect(refetches, 2);
-      },
-    );
+      onStatus(RealtimeSubscribeStatus.subscribed);
+      expect(
+        refetches,
+        1,
+        reason: 'changes made while the channel was down were never delivered',
+      );
+      onStatus(RealtimeSubscribeStatus.subscribed);
+      expect(refetches, 2);
+    });
   });
 
   group('Stage 5 Demo Mode & Repository Delete-Protection Parity', () {
-    test(
-      'blocks deleting Customers with deposits or RDs with ledger facts until unlinked',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final authRepo = FakeAuthRepository();
-        addTearDown(authRepo.dispose);
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            authRepositoryProvider.overrideWithValue(authRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+    test('blocks deleting Customers with deposits or RDs with ledger facts until unlinked', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = FakeAuthRepository();
+      addTearDown(authRepo.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authRepositoryProvider.overrideWithValue(authRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        await container.read(demoModeProvider.notifier).enable();
-        container.listen(customerRepositoryProvider, (_, _) {});
-        container.listen(oneTimeDepositRepositoryProvider, (_, _) {});
-        container.listen(recurringDepositRepositoryProvider, (_, _) {});
-        container.listen(rdLedgerRepositoryProvider, (_, _) {});
+      await container.read(demoModeProvider.notifier).enable();
+      container.listen(customerRepositoryProvider, (_, _) {});
+      container.listen(oneTimeDepositRepositoryProvider, (_, _) {});
+      container.listen(recurringDepositRepositoryProvider, (_, _) {});
+      container.listen(rdLedgerRepositoryProvider, (_, _) {});
 
-        final custRepo = container.read(customerRepositoryProvider);
-        final otdRepo = container.read(oneTimeDepositRepositoryProvider);
-        final rdRepo = container.read(recurringDepositRepositoryProvider);
+      final custRepo = container.read(customerRepositoryProvider);
+      final otdRepo = container.read(oneTimeDepositRepositoryProvider);
+      final rdRepo = container.read(recurringDepositRepositoryProvider);
 
-        final customers =
-            ((await custRepo.watchCustomers().first)
-                    as Success<List<dynamic>, String>)
-                .value;
-        final firstCustId = customers.first.id as String;
+      final customers =
+          ((await custRepo.watchCustomers().first)
+                  as Success<List<dynamic>, String>)
+              .value;
+      final firstCustId = customers.first.id as String;
 
-        // Customer with demo OTD/RD accounts cannot be deleted.
-        final blockedCust = await custRepo.deleteCustomer(firstCustId);
-        expect(blockedCust, isA<Failure<void, String>>());
+      // Customer with demo OTD/RD accounts cannot be deleted.
+      final blockedCust = await custRepo.deleteCustomer(firstCustId);
+      expect(blockedCust, isA<Failure<void, String>>());
 
-        // RD with demo transactions cannot be deleted, while an empty RD can be deleted.
-        final rds =
-            ((await rdRepo.watchRecurringDeposits().first)
-                    as Success<List<dynamic>, String>)
-                .value;
-        final rdWithFactsId = rds.first.id as String;
-        expect(
-          await rdRepo.deleteRecurringDeposit(rdWithFactsId),
-          isA<Failure<void, String>>(),
-        );
+      // RD with demo transactions cannot be deleted, while an empty RD can be deleted.
+      final rds =
+          ((await rdRepo.watchRecurringDeposits().first)
+                  as Success<List<dynamic>, String>)
+              .value;
+      final rdWithFactsId = rds.first.id as String;
+      expect(
+        await rdRepo.deleteRecurringDeposit(rdWithFactsId),
+        isA<Failure<void, String>>(),
+      );
 
-        final freshRd =
-            (RecurringDeposit.create(
-                      id: '',
-                      accountNo: 'RD-TEMP-99',
-                      installmentAmount: 500,
-                      customerId: firstCustId,
-                      schemeType: RecurringSchemeType.recurringDeposit,
-                      startDate: DateTime(2026, 3, 1),
-                    )
-                    as Success<RecurringDeposit, String>)
-                .value;
-        expect(
-          await rdRepo.saveRecurringDeposit(freshRd),
-          isA<Success<void, String>>(),
-        );
-        final createdRdId =
-            (rdRepo as FakeRecurringDepositRepository).deposits.last.id;
-        expect(
-          await rdRepo.deleteRecurringDeposit(createdRdId),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          await rdRepo.watchRecurringDepositById(createdRdId).first,
-          isA<Failure<RecurringDeposit, String>>(),
-        );
+      final freshRd = (RecurringDeposit.create(
+        id: '',
+        accountNo: 'RD-TEMP-99',
+        installmentAmount: 500,
+        customerId: firstCustId,
+        schemeType: RecurringSchemeType.recurringDeposit,
+        startDate: DateTime(2026, 3, 1),
+      ) as Success<RecurringDeposit, String>).value;
+      expect(
+        await rdRepo.saveRecurringDeposit(freshRd),
+        isA<Success<void, String>>(),
+      );
+      final createdRdId =
+          (rdRepo as FakeRecurringDepositRepository).deposits.last.id;
+      expect(
+        await rdRepo.deleteRecurringDeposit(createdRdId),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        await rdRepo.watchRecurringDepositById(createdRdId).first,
+        isA<Failure<RecurringDeposit, String>>(),
+      );
 
-        // Deleting an OTD succeeds and updates single-entity watcher to Failure.
-        final otdId =
-            (otdRepo as FakeOneTimeDepositRepository).deposits.first.id;
-        expect(
-          await otdRepo.deleteOneTimeDeposit(otdId),
-          isA<Success<void, String>>(),
-        );
-        expect(
-          await otdRepo.watchOneTimeDepositById(otdId).first,
-          isA<Failure<dynamic, String>>(),
-        );
-      },
-    );
+      // Deleting an OTD succeeds and updates single-entity watcher to Failure.
+      final otdId = (otdRepo as FakeOneTimeDepositRepository).deposits.first.id;
+      expect(
+        await otdRepo.deleteOneTimeDeposit(otdId),
+        isA<Success<void, String>>(),
+      );
+      expect(
+        await otdRepo.watchOneTimeDepositById(otdId).first,
+        isA<Failure<dynamic, String>>(),
+      );
+    });
   });
 }

@@ -19,8 +19,8 @@ runs:
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: 'stable'
-        # The SDK the code is developed and tested on, pinned once in .fvmrc. An unpinned
-        # 'stable' moved to 3.50, whose new deprecations fail `dart analyze --fatal-infos`.
+        # The SDK the code is developed and tested on, pinned once in .fvmrc so CI
+        # and local `dart analyze --fatal-infos` / `dart format` always match.
         flutter-version: ${{ steps.sdk.outputs.flutter }}
         cache: true
 

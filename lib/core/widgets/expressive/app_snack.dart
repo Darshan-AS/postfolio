@@ -20,7 +20,7 @@ abstract final class AppSnackOverlay {
 
   /// Active snacks currently visible in the overlay (oldest first, newest last).
   static List<String> get activeMessages =>
-      List.unmodifiable(_items.map((e) => e.message));
+      List.unmodifiableOf(_items.map((e) => e.message));
 
   /// Dismisses all snacks and removes the overlay entry cleanly.
   static void clearAll() {
@@ -161,9 +161,8 @@ class AppSnackCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     message,
-                    style: AppTypography.emphasizedOf(
-                      context,
-                    ).bodyMedium?.copyWith(color: foregroundColor),
+                    style: AppTypography.emphasizedOf(context).bodyMedium
+                        ?.copyWith(color: foregroundColor),
                   ),
                 ),
                 if (actionLabel != null && onAction != null) ...[
@@ -306,6 +305,25 @@ class _AppSnackPillState extends State<_AppSnackPill> {
   static const double _enterScale = 0.92;
   static const double _shakeAmplitude = 18.0;
 
+  static final _yTrack = Track<double>(
+    MotionConverter.single,
+    initial: _enterOffsetY,
+    motion: const MaterialSpringMotion.expressiveSpatialDefault(),
+    debugLabel: 'snackY',
+  );
+  static final _scaleTrack = Track<double>(
+    MotionConverter.single,
+    initial: _enterScale,
+    motion: const MaterialSpringMotion.standardSpatialFast(),
+    debugLabel: 'snackScale',
+  );
+  static final _shakeTrack = Track<double>(
+    MotionConverter.single,
+    initial: 0.0,
+    motion: const MaterialSpringMotion.expressiveSpatialFast(),
+    debugLabel: 'snackShake',
+  );
+
   double _shakeTarget = 0;
   Timer? _timer;
 
@@ -365,28 +383,22 @@ class _AppSnackPillState extends State<_AppSnackPill> {
       );
     }
 
-    return SingleMotionBuilder(
-      value: yOffset,
-      from: _enterOffsetY,
-      motion: const MaterialSpringMotion.expressiveSpatialDefault(),
-      builder: (context, dy, child) {
-        return Transform.translate(offset: Offset(0, dy), child: child);
+    return TrackBuilder(
+      animations: [
+        _yTrack([TrackStep.to(yOffset)]),
+        _scaleTrack([TrackStep.to(scale)]),
+        _shakeTrack([TrackStep.to(_shakeTarget)]),
+      ],
+      builder: (context, values, child) {
+        final dy = values(_yTrack);
+        final s = values(_scaleTrack);
+        final dx = (values(_shakeTrack) - _shakeTarget) * _shakeAmplitude;
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.scale(scale: s, child: child),
+        );
       },
-      child: SingleMotionBuilder(
-        value: scale,
-        from: _enterScale,
-        motion: const MaterialSpringMotion.standardSpatialFast(),
-        builder: (context, s, child) => Transform.scale(scale: s, child: child),
-        child: SingleMotionBuilder(
-          value: _shakeTarget,
-          motion: const MaterialSpringMotion.expressiveSpatialFast(),
-          builder: (context, wobble, child) {
-            final dx = (wobble - _shakeTarget) * _shakeAmplitude;
-            return Transform.translate(offset: Offset(dx, 0), child: child);
-          },
-          child: card,
-        ),
-      ),
+      child: card,
     );
   }
 }

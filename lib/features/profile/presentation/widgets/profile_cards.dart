@@ -77,9 +77,8 @@ class AdminSwitchCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTypography.emphasizedOf(
-                        context,
-                      ).bodyLarge?.copyWith(color: onContainerColor),
+                      style: AppTypography.emphasizedOf(context).bodyLarge
+                          ?.copyWith(color: onContainerColor),
                     ),
                     AppSpacings.gapXxs,
                     Text(
@@ -236,9 +235,8 @@ class ProfilePill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppTypography.emphasizedOf(context).labelMedium?.copyWith(
-          color: foregroundColor ?? scheme.onSecondaryContainer,
-        ),
+        style: AppTypography.emphasizedOf(context).labelMedium
+            ?.copyWith(color: foregroundColor ?? scheme.onSecondaryContainer),
       ),
     );
   }
@@ -278,9 +276,8 @@ class LicenseValidityBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppTypography.emphasizedOf(
-          context,
-        ).labelSmall?.copyWith(color: palette.onContainer),
+        style: AppTypography.emphasizedOf(context).labelSmall
+            ?.copyWith(color: palette.onContainer),
       ),
     );
   }

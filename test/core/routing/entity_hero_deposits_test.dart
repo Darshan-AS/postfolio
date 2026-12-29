@@ -283,89 +283,91 @@ void main() {
     );
   });
 
-  testWidgets('the full record arriving on the way does not end the amount\'s trip', (
-    tester,
-  ) async {
-    final deposits = LateOneTimeDepositRepository();
-    await pumpSignedInApp(tester, oneTimeDeposits: deposits);
-    await openTab(tester, 'One-Time');
-    final amount = rameshTimeDeposit.principalAmount.toRupeeFormat();
-    final screen = find.byType(OneTimeDepositDetailScreen);
+  testWidgets(
+    'the full record arriving on the way does not end the amount\'s trip',
+    (tester) async {
+      final deposits = LateOneTimeDepositRepository();
+      await pumpSignedInApp(tester, oneTimeDeposits: deposits);
+      await openTab(tester, 'One-Time');
+      final amount = rameshTimeDeposit.principalAmount.toRupeeFormat();
+      final screen = find.byType(OneTimeDepositDetailScreen);
 
-    await tester.tap(find.byType(OneTimeDepositCard));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byType(OneTimeDepositCard));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    // The screen is drawn from the list's record, which lacks only the nominees: none of
-    // it is a placeholder that would have to be rebuilt when the full record arrives.
-    expect(
-      find.descendant(
-        of: screen,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Skeletonizer && widget.enabled,
+      // The screen is drawn from the list's record, which lacks only the nominees: none of
+      // it is a placeholder that would have to be rebuilt when the full record arrives.
+      expect(
+        find.descendant(
+          of: screen,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Skeletonizer && widget.enabled,
+          ),
         ),
-      ),
-      findsNothing,
-    );
+        findsNothing,
+      );
 
-    deposits.answer();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      deposits.answer();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    // Still one copy, on its way. Its place on the screen fills when that copy lands.
-    expect(inFlight(amount), findsOneWidget);
-    expect(
-      find.descendant(of: screen, matching: find.text(amount)),
-      findsNothing,
-    );
+      // Still one copy, on its way. Its place on the screen fills when that copy lands.
+      expect(inFlight(amount), findsOneWidget);
+      expect(
+        find.descendant(of: screen, matching: find.text(amount)),
+        findsNothing,
+      );
 
-    await rest(tester);
-    expect(inFlight(amount), findsNothing);
-    expect(
-      find.descendant(of: screen, matching: find.text(amount)),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      await rest(tester);
+      expect(inFlight(amount), findsNothing);
+      expect(
+        find.descendant(of: screen, matching: find.text(amount)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('a row in a tab out of view sends nothing to the customer\'s screen', (
-    tester,
-  ) async {
-    // The customer's full record stays out, as it does for a moment from a server: the
-    // screen keeps the shape of its first frame for the whole transition.
-    final customers = LateCustomerRepository();
-    await pumpWithDeposits(tester, customers: customers);
-    // Once opened, a tab stays alive out of view, and with it the deposit's row there.
-    await openTab(tester, 'One-Time');
-    await openTab(tester, 'Customers');
-    expect(find.byType(OneTimeDepositCard), findsNothing);
-    expect(
-      find.byType(OneTimeDepositCard, skipOffstage: false),
-      findsOneWidget,
-    );
+  testWidgets(
+    'a row in a tab out of view sends nothing to the customer\'s screen',
+    (tester) async {
+      // The customer's full record stays out, as it does for a moment from a server: the
+      // screen keeps the shape of its first frame for the whole transition.
+      final customers = LateCustomerRepository();
+      await pumpWithDeposits(tester, customers: customers);
+      // Once opened, a tab stays alive out of view, and with it the deposit's row there.
+      await openTab(tester, 'One-Time');
+      await openTab(tester, 'Customers');
+      expect(find.byType(OneTimeDepositCard), findsNothing);
+      expect(
+        find.byType(OneTimeDepositCard, skipOffstage: false),
+        findsOneWidget,
+      );
 
-    // Tall enough for the customer's deposits to be built with the screen's first frame.
-    tester.view.physicalSize =
-        const Size(412, 2400) * tester.view.devicePixelRatio;
-    await tester.pump();
+      // Tall enough for the customer's deposits to be built with the screen's first frame.
+      tester.view.physicalSize =
+          const Size(412, 2400) * tester.view.devicePixelRatio;
+      await tester.pump();
 
-    await tapAndTakeOff(tester, find.text(rameshRao.name));
+      await tapAndTakeOff(tester, find.text(rameshRao.name));
 
-    // The customer's own parts are on their way. The same deposit's row on the customer's
-    // screen keeps its avatar: it is not the destination of the row in the other tab.
-    final rowOnScreen = find.descendant(
-      of: find.byType(CustomerDetailScreen),
-      matching: find.byType(OneTimeDepositCard),
-    );
-    expect(rowOnScreen, findsOneWidget);
-    expect(
-      find.descendant(of: rowOnScreen, matching: avatar()),
-      findsOneWidget,
-    );
+      // The customer's own parts are on their way. The same deposit's row on the customer's
+      // screen keeps its avatar: it is not the destination of the row in the other tab.
+      final rowOnScreen = find.descendant(
+        of: find.byType(CustomerDetailScreen),
+        matching: find.byType(OneTimeDepositCard),
+      );
+      expect(rowOnScreen, findsOneWidget);
+      expect(
+        find.descendant(of: rowOnScreen, matching: avatar()),
+        findsOneWidget,
+      );
 
-    customers.answer();
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      customers.answer();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

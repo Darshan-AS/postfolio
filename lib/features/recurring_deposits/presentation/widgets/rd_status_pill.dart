@@ -28,9 +28,8 @@ class RDStatusPill extends StatelessWidget {
             AppIcon(
               visual.icon,
               // The glyph is part of the label: it grows with the text beside it.
-              size: MediaQuery.textScalerOf(
-                context,
-              ).scale(AppDimensions.iconXs),
+              size: MediaQuery.textScalerOf(context)
+                  .scale(AppDimensions.iconXs),
               color: visual.foreground,
             ),
             AppSpacings.gapXs,
@@ -39,9 +38,8 @@ class RDStatusPill extends StatelessWidget {
                 visual.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.emphasizedOf(
-                  context,
-                ).labelSmall?.copyWith(color: visual.foreground),
+                style: AppTypography.emphasizedOf(context).labelSmall
+                    ?.copyWith(color: visual.foreground),
               ),
             ),
           ],

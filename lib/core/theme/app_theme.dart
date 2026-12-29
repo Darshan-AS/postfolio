@@ -1,4 +1,3 @@
-import 'package:animations/animations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
@@ -31,9 +30,7 @@ class AppTheme {
       );
 
   static const PageTransitionsBuilder _desktopPageTransition =
-      SharedAxisPageTransitionsBuilder(
-        transitionType: SharedAxisTransitionType.horizontal,
-      );
+      FadeForwardsPageTransitionsBuilder(allowSnapshotting: false);
 
   /// The transition between two screens, for every platform.
   ///
@@ -44,8 +41,9 @@ class AppTheme {
   ///   the picture after its avatar and name have set out for the next screen.
   /// - iOS: `material_ui`'s default, the platform's own transition. It brings the swipe back
   ///   from the left edge, which an iPhone needs because it has no back button.
-  /// - Desktop: a horizontal shared axis. A platform that is not listed here would fall back
-  ///   to the Android 10 zoom.
+  /// - Desktop: Material 3's built-in fade-forwards transition (`allowSnapshotting: false`
+  ///   so Hero flights and live entrances never freeze behind a stale snapshot). A platform
+  ///   that is not listed here would fall back to the Android 10 zoom.
   static const PageTransitionsBuilder _webPageTransition =
       _NoPageTransitionsBuilder();
 
@@ -77,15 +75,27 @@ class AppTheme {
 
   static final PageTransitionsTheme _pageTransitions = pageTransitionsTheme();
 
+  static final Map<(Brightness, Color, Color), SkeletonizerConfigData>
+  _skeletonizerConfigCache = {};
+
   /// Derives shimmer colors directly from the active [ColorScheme] so Dark Mode and Accessible
   /// Mode skeletons never fall back to light `ThemeData.fallback()` bones.
+  ///
+  /// Memoized by `(brightness, baseColor, highlightColor)` so `effectResolver` closure
+  /// identity never forces unnecessary `SkeletonizerConfig` descendant rebuilds.
   static SkeletonizerConfigData skeletonizerConfig(ColorScheme colorScheme) {
-    return SkeletonizerConfigData(
-      effect: ShimmerEffect(
-        baseColor: colorScheme.surfaceContainerHighest,
-        highlightColor: colorScheme.surfaceContainerLow,
-      ),
+    final key = (
+      colorScheme.brightness,
+      colorScheme.surfaceContainerHighest,
+      colorScheme.surfaceContainerLow,
     );
+    return _skeletonizerConfigCache.putIfAbsent(key, () {
+      final shimmer = ShimmerEffect(baseColor: key.$2, highlightColor: key.$3);
+      return SkeletonizerConfigData(
+        brightness: key.$1,
+        effectResolver: (_) => shimmer,
+      );
+    });
   }
 
   static ThemeData buildTheme(
@@ -96,6 +106,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: AppTypography.fontFamily,
+      typography: Typography.material2025(colorScheme: colorScheme),
     );
     final effectiveFinancial =
         financialColors ??
@@ -118,19 +129,10 @@ class AppTheme {
       floatingActionButtonTheme: AppWidgetThemes.floatingActionButtonTheme(
         colorScheme,
       ),
-      elevatedButtonTheme: AppWidgetThemes.elevatedButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      filledButtonTheme: AppWidgetThemes.filledButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      outlinedButtonTheme: AppWidgetThemes.outlinedButtonTheme(
-        colorScheme,
-        emphasized,
-      ),
-      textButtonTheme: AppWidgetThemes.textButtonTheme(colorScheme, emphasized),
+      elevatedButtonTheme: AppWidgetThemes.elevatedButtonTheme(),
+      filledButtonTheme: AppWidgetThemes.filledButtonTheme(),
+      outlinedButtonTheme: AppWidgetThemes.outlinedButtonTheme(),
+      textButtonTheme: AppWidgetThemes.textButtonTheme(),
       inputDecorationTheme: AppWidgetThemes.inputDecorationTheme(colorScheme),
       iconButtonTheme: AppWidgetThemes.iconButtonTheme(colorScheme),
       searchBarTheme: AppWidgetThemes.searchBarTheme(
@@ -151,6 +153,7 @@ class AppTheme {
       switchTheme: AppWidgetThemes.switchTheme(colorScheme),
       checkboxTheme: AppWidgetThemes.checkboxTheme(colorScheme),
       textSelectionTheme: AppWidgetThemes.textSelectionTheme(colorScheme),
+      progressIndicatorTheme: AppWidgetThemes.progressIndicatorTheme(),
       scrollbarTheme: AppWidgetThemes.scrollbarTheme(colorScheme),
     );
   }

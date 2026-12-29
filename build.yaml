@@ -5,7 +5,6 @@ targets:
         options:
           explicit_to_json: true
           field_rename: snake
-      freezed:
+      go_router_builder:
         options:
-          map: false
-          when: false
+          duplicate_route_paths: error

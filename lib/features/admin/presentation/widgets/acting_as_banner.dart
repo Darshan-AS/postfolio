@@ -75,9 +75,8 @@ class ActingAsBanner extends ConsumerWidget {
             ),
             content: Text(
               t.admin.actingAs(name: targetAgent.displayLabel),
-              style: AppTypography.emphasizedOf(
-                context,
-              ).bodyMedium?.copyWith(color: foregroundColor),
+              style: AppTypography.emphasizedOf(context).bodyMedium
+                  ?.copyWith(color: foregroundColor),
             ),
             actions: [
               AppButton.text(

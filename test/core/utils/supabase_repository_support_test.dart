@@ -73,92 +73,84 @@ void main() {
   group('SupabaseResultStreamX', () {
     tearDown(() => SupabaseErrorMapper.onUnexpected = null);
 
-    test(
-      'mapToResult maps data, mapper errors, and upstream stream errors with stackTrace',
-      () async {
-        final reported = <(Object, StackTrace?)>[];
-        SupabaseErrorMapper.onUnexpected = (error, stackTrace) {
-          reported.add((error, stackTrace));
-        };
+    test('mapToResult maps data, mapper errors, and upstream stream errors with stackTrace', () async {
+      final reported = <(Object, StackTrace?)>[];
+      SupabaseErrorMapper.onUnexpected = (error, stackTrace) {
+        reported.add((error, stackTrace));
+      };
 
-        final controller = StreamController<int>();
-        addTearDown(controller.close);
+      final controller = StreamController<int>();
+      addTearDown(controller.close);
 
-        final emissions = <Result<int, String>>[];
-        final sub = controller.stream
-            .mapToResult<int>((n) {
-              if (n < 0) throw const FormatException('bad row');
-              return Success(n * 10);
-            }, fallback: 'stream fallback')
-            .listen(emissions.add);
-        addTearDown(sub.cancel);
+      final emissions = <Result<int, String>>[];
+      final sub = controller.stream
+          .mapToResult<int>((n) {
+            if (n < 0) throw const FormatException('bad row');
+            return Success(n * 10);
+          }, fallback: 'stream fallback')
+          .listen(emissions.add);
+      addTearDown(sub.cancel);
 
-        controller.add(2);
-        controller.add(-1);
-        controller.addError(
-          Exception('realtime disconnected'),
-          StackTrace.current,
-        );
-        controller.add(3);
-        await Future<void>.delayed(Duration.zero);
+      controller.add(2);
+      controller.add(-1);
+      controller.addError(
+        Exception('realtime disconnected'),
+        StackTrace.current,
+      );
+      controller.add(3);
+      await Future.pause(Duration.zero);
 
-        expect(emissions, [
-          _isSuccess<int>(20),
-          _isFailure<int>(SupabaseErrorMapper.unreadableDataMessage),
-          _isFailure<int>('stream fallback'),
-          _isSuccess<int>(30),
-        ]);
-        expect(reported, hasLength(2));
-        expect(reported[0].$1, isA<FormatException>());
-        expect(reported[0].$2, isNotNull);
-        expect(reported[1].$1, isA<Exception>());
-        expect(reported[1].$2, isNotNull);
-      },
-    );
+      expect(emissions, [
+        _isSuccess<int>(20),
+        _isFailure<int>(SupabaseErrorMapper.unreadableDataMessage),
+        _isFailure<int>('stream fallback'),
+        _isSuccess<int>(30),
+      ]);
+      expect(reported, hasLength(2));
+      expect(reported[0].$1, isA<FormatException>());
+      expect(reported[0].$2, isNotNull);
+      expect(reported[1].$1, isA<Exception>());
+      expect(reported[1].$2, isNotNull);
+    });
 
-    test(
-      'asyncMapToResult maps data, async errors, and upstream stream errors with stackTrace',
-      () async {
-        final reported = <(Object, StackTrace?)>[];
-        SupabaseErrorMapper.onUnexpected = (error, stackTrace) {
-          reported.add((error, stackTrace));
-        };
+    test('asyncMapToResult maps data, async errors, and upstream stream errors with stackTrace', () async {
+      final reported = <(Object, StackTrace?)>[];
+      SupabaseErrorMapper.onUnexpected = (error, stackTrace) {
+        reported.add((error, stackTrace));
+      };
 
-        final controller = StreamController<int>();
-        addTearDown(controller.close);
+      final controller = StreamController<int>();
+      addTearDown(controller.close);
 
-        final emissions = <Result<String, String>>[];
-        final sub = controller.stream
-            .asyncMapToResult<String>((n) async {
-              if (n == 0) throw Exception('async failure');
-              return Success('v$n');
-            }, fallback: 'async fallback')
-            .listen(emissions.add);
-        addTearDown(sub.cancel);
+      final emissions = <Result<String, String>>[];
+      final sub = controller.stream
+          .asyncMapToResult<String>((n) async {
+            if (n == 0) throw Exception('async failure');
+            return Success('v$n');
+          }, fallback: 'async fallback')
+          .listen(emissions.add);
+      addTearDown(sub.cancel);
 
-        controller.add(1);
-        controller.add(0);
-        controller.addError(
-          const PostgrestException(message: 'denied', code: '42501'),
-          StackTrace.current,
-        );
-        controller.add(2);
-        await Future<void>.delayed(Duration.zero);
+      controller.add(1);
+      controller.add(0);
+      controller.addError(
+        const PostgrestException(message: 'denied', code: '42501'),
+        StackTrace.current,
+      );
+      controller.add(2);
+      await Future.pause(Duration.zero);
 
-        expect(emissions, [
-          _isSuccess<String>('v1'),
-          _isFailure<String>('async fallback'),
-          _isFailure<String>(
-            'You do not have permission to modify this record.',
-          ),
-          _isSuccess<String>('v2'),
-        ]);
-        // 42501 is a known mapped PostgREST code, so only the unexpected async exception reports.
-        expect(reported, hasLength(1));
-        expect(reported.single.$1, isA<Exception>());
-        expect(reported.single.$2, isNotNull);
-      },
-    );
+      expect(emissions, [
+        _isSuccess<String>('v1'),
+        _isFailure<String>('async fallback'),
+        _isFailure<String>('You do not have permission to modify this record.'),
+        _isSuccess<String>('v2'),
+      ]);
+      // 42501 is a known mapped PostgREST code, so only the unexpected async exception reports.
+      expect(reported, hasLength(1));
+      expect(reported.single.$1, isA<Exception>());
+      expect(reported.single.$2, isNotNull);
+    });
   });
 
   group('SupabaseRepositorySupport', () {

@@ -317,416 +317,411 @@ void main() {
     );
   });
 
-  group(
-    'RD Sheets (Prefill Focus, Counter-Fee Overrides, Inspector UUID) & Detail Actions',
-    () {
-      final today = DateTime(2026, 4, 20);
-      final rd = RecurringDeposit(
-        id: 'rd-101',
-        customerId: 'cust-1',
-        customerName: 'Anita Sharma',
-        serialNo: '12',
-        accountNo: '9988776655',
-        schemeType: RecurringSchemeType.recurringDeposit,
-        status: RecurringDepositStatus.active,
-        installmentAmount: 1000,
-        interestRate: 6.7,
-        termYears: 5,
-        termMonths: 0,
-        startDate: DateTime(
-          2026,
-          1,
-          5,
-        ), // due Jan 15 -> 3 defaulted months on Apr 20 (fee ₹30)
-      );
+  group('RD Sheets (Prefill Focus, Counter-Fee Overrides, Inspector UUID) & Detail Actions', () {
+    final today = DateTime(2026, 4, 20);
+    final rd = RecurringDeposit(
+      id: 'rd-101',
+      customerId: 'cust-1',
+      customerName: 'Anita Sharma',
+      serialNo: '12',
+      accountNo: '9988776655',
+      schemeType: RecurringSchemeType.recurringDeposit,
+      status: RecurringDepositStatus.active,
+      installmentAmount: 1000,
+      interestRate: 6.7,
+      termYears: 5,
+      termMonths: 0,
+      startDate: DateTime(
+        2026,
+        1,
+        5,
+      ), // due Jan 15 -> 3 defaulted months on Apr 20 (fee ₹30)
+    );
 
-      ProviderContainer makeContainer(FakeRDLedgerRepository ledgerRepo) {
-        return ProviderContainer(
-          overrides: [
-            clockProvider.overrideWithValue(() => today),
-            customerRepositoryProvider.overrideWithValue(
-              FakeCustomerRepository(
-                customers: const [Customer(id: 'cust-1', name: 'Anita Sharma')],
+    ProviderContainer makeContainer(FakeRDLedgerRepository ledgerRepo) {
+      return ProviderContainer(
+        overrides: [
+          clockProvider.overrideWithValue(() => today),
+          customerRepositoryProvider.overrideWithValue(
+            FakeCustomerRepository(
+              customers: const [Customer(id: 'cust-1', name: 'Anita Sharma')],
+            ),
+          ),
+          recurringDepositRepositoryProvider.overrideWithValue(
+            FakeRecurringDepositRepository(deposits: [rd]),
+          ),
+          rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+        ],
+      );
+    }
+
+    testWidgets(
+      'RDLogPaymentSheet suppresses autofocus when initialAmount is prefilled and autofocuses when blank',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository();
+        final container = makeContainer(ledgerRepo);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: Column(
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => showRDLogPaymentSheet(
+                          context,
+                          rdId: rd.id,
+                          initialAmount: 1030,
+                        ),
+                        child: const Text('Open Prefilled'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () =>
+                            showRDLogPaymentSheet(context, rdId: rd.id),
+                        child: const Text('Open Blank'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            recurringDepositRepositoryProvider.overrideWithValue(
-              FakeRecurringDepositRepository(deposits: [rd]),
-            ),
-            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-          ],
+          ),
         );
-      }
 
-      testWidgets(
-        'RDLogPaymentSheet suppresses autofocus when initialAmount is prefilled and autofocuses when blank',
-        (tester) async {
-          final ledgerRepo = FakeRDLedgerRepository();
-          final container = makeContainer(ledgerRepo);
-          addTearDown(container.dispose);
+        // Prefilled: EditableText must NOT have autofocus=true
+        await tester.tap(find.text('Open Prefilled'));
+        await tester.pumpAndSettle();
+        final prefilledEditable = tester.widget<EditableText>(
+          find.descendant(
+            of: fieldLabeled(t.recurringDeposits.ledger.paymentAmount),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(prefilledEditable.autofocus, isFalse);
 
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Builder(
-                  builder: (context) => Scaffold(
-                    body: Column(
-                      children: [
-                        ElevatedButton(
-                          onPressed: () => showRDLogPaymentSheet(
-                            context,
-                            rdId: rd.id,
-                            initialAmount: 1030,
-                          ),
-                          child: const Text('Open Prefilled'),
-                        ),
-                        ElevatedButton(
-                          onPressed: () =>
-                              showRDLogPaymentSheet(context, rdId: rd.id),
-                          child: const Text('Open Blank'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+
+        // Blank: EditableText MUST have autofocus=true
+        await tester.tap(find.text('Open Blank'));
+        await tester.pumpAndSettle();
+        final blankEditable = tester.widget<EditableText>(
+          find.descendant(
+            of: fieldLabeled(t.recurringDeposits.ledger.paymentAmount),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(blankEditable.autofocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'RDDepositSheet exposes counter-fee override input and persists exact feePaid',
+      (tester) async {
+        final ledgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-1',
+                rdId: rd.id,
+                amount: 1030,
+                paidDate: DateTime(2026, 4, 18),
+                paymentMode: RDPaymentMode.cash,
               ),
-            ),
-          );
+            ],
+          },
+        );
+        final container = makeContainer(ledgerRepo);
+        addTearDown(container.dispose);
 
-          // Prefilled: EditableText must NOT have autofocus=true
-          await tester.tap(find.text('Open Prefilled'));
-          await tester.pumpAndSettle();
-          final prefilledEditable = tester.widget<EditableText>(
-            find.descendant(
-              of: fieldLabeled(t.recurringDeposits.ledger.paymentAmount),
-              matching: find.byType(EditableText),
-            ),
-          );
-          expect(prefilledEditable.autofocus, isFalse);
-
-          await tester.tap(find.byTooltip(t.common.close));
-          await tester.pumpAndSettle();
-
-          // Blank: EditableText MUST have autofocus=true
-          await tester.tap(find.text('Open Blank'));
-          await tester.pumpAndSettle();
-          final blankEditable = tester.widget<EditableText>(
-            find.descendant(
-              of: fieldLabeled(t.recurringDeposits.ledger.paymentAmount),
-              matching: find.byType(EditableText),
-            ),
-          );
-          expect(blankEditable.autofocus, isTrue);
-        },
-      );
-
-      testWidgets(
-        'RDDepositSheet exposes counter-fee override input and persists exact feePaid',
-        (tester) async {
-          final ledgerRepo = FakeRDLedgerRepository(
-            transactions: {
-              rd.id: [
-                RDTransaction(
-                  id: 'tx-1',
-                  rdId: rd.id,
-                  amount: 1030,
-                  paidDate: DateTime(2026, 4, 18),
-                  paymentMode: RDPaymentMode.cash,
-                ),
-              ],
-            },
-          );
-          final container = makeContainer(ledgerRepo);
-          addTearDown(container.dispose);
-
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Builder(
-                  builder: (context) => Scaffold(
-                    body: ElevatedButton(
-                      onPressed: () => showRDDepositSheet(
-                        context,
-                        rdId: rd.id,
-                        initialCount: 1,
-                      ),
-                      child: const Text('Open Deposit Sheet'),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          // Override statutory ₹30 fee to ₹0 (Sunday/holiday waiver)
-          await tester.tap(find.text('Open Deposit Sheet'));
-          await tester.pumpAndSettle();
-
-          final feeField = find.byKey(
-            const ValueKey('deposit_counter_fee_override_field'),
-          );
-          expect(feeField, findsOneWidget);
-          await tester.enterText(feeField, '0');
-          await tester.pumpAndSettle();
-
-          await tester.tap(
-            find.text(t.recurringDeposits.ledger.depositSubmit(n: '1')),
-          );
-          await tester.pumpAndSettle();
-
-          final singleEventsResult = await ledgerRepo
-              .watchPoDeposits(rd.id)
-              .first;
-          final singleEvents =
-              (singleEventsResult as Success<List<RDPoDeposit>, String>).value;
-          expect(singleEvents, hasLength(1));
-          expect(singleEvents.first.feePaid, 0.0);
-          expect(singleEvents.first.amount, 1000.0);
-        },
-      );
-
-      testWidgets(
-        'RDDepositSheet retried after a lost response records one deposit and reports the saved one',
-        (tester) async {
-          final ledger = t.recurringDeposits.ledger;
-          // Month #1 (due 15 Jan) is collected; depositing it on 20 Apr costs ₹30 at the counter.
-          final ledgerRepo = FakeRDLedgerRepository(
-            transactions: {
-              rd.id: [
-                RDTransaction(
-                  id: 'tx-1',
-                  rdId: rd.id,
-                  amount: 1030,
-                  paidDate: DateTime(2026, 4, 18),
-                  paymentMode: RDPaymentMode.cash,
-                ),
-              ],
-            },
-          );
-          final container = makeContainer(ledgerRepo);
-          addTearDown(container.dispose);
-
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Builder(
-                  builder: (context) => Scaffold(
-                    body: ElevatedButton(
-                      onPressed: () => showRDDepositSheet(
-                        context,
-                        rdId: rd.id,
-                        initialCount: 1,
-                      ),
-                      child: const Text('Open Deposit Sheet'),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-          await tester.tap(find.text('Open Deposit Sheet'));
-          await tester.pumpAndSettle();
-
-          // The write is stored but its response never arrives, so the sheet reports a failure.
-          ledgerRepo.failApplyAfterCommitOnce = 'response lost';
-          final submit = find.text(ledger.depositSubmit(n: '1'));
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-          expect(find.text('response lost'), findsOneWidget);
-          expect(
-            submit,
-            findsOneWidget,
-            reason: 'the sheet stays open so the agent can retry',
-          );
-          expect(ledgerRepo.poDepositsOf(rd.id), hasLength(1));
-
-          await tester.tap(submit, warnIfMissed: false);
-          await tester.pumpAndSettle();
-
-          expect(
-            ledgerRepo.poDepositsOf(rd.id),
-            hasLength(1),
-            reason:
-                'the retry must not deposit month #2 on top of the saved month #1',
-          );
-          expect(
-            submit,
-            findsNothing,
-            reason: 'the sheet closes once the deposit is known to be saved',
-          );
-          // Expressive snacks stack immediately: the success pill appears on top.
-          expect(
-            find.text(
-              ledger.depositDoneWithFee(
-                months: ledger.format.monthWithNo(month: 'Jan 2026', no: '1'),
-                customer: 'Anita Sharma',
-                amount: 1030.0.toRupeeFormat(),
-                fee: 30.0.toRupeeFormat(),
-              ),
-            ),
-            findsOneWidget,
-            reason:
-                'the toast describes the stored deposit (month #1), not the refreshed draft (month #2: ₹1,020)',
-          );
-        },
-      );
-
-      testWidgets(
-        'RDMonthInspectorSheet hides raw poBatchId UUID; EntityDetailScaffold puts Delete in overflow menu; DetailItem copies to clipboard',
-        (tester) async {
-          String? copiedText;
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-                if (call.method == 'Clipboard.setData') {
-                  final args = call.arguments as Map<dynamic, dynamic>;
-                  copiedText = args['text'] as String?;
-                }
-                return null;
-              });
-          addTearDown(() {
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-                .setMockMethodCallHandler(SystemChannels.platform, null);
-          });
-
-          final ledgerRepo = FakeRDLedgerRepository(
-            poDeposits: {
-              rd.id: [
-                RDPoDeposit(
-                  id: 'po-1',
-                  rdId: rd.id,
-                  depositedOn: DateTime(2026, 2, 10),
-                  installmentCount: 1,
-                  feePaid: 10,
-                  amount: 1010,
-                  batchId: 'raw-batch-uuid-8888-ffff',
-                ),
-              ],
-            },
-          );
-          final container = makeContainer(ledgerRepo);
-          addTearDown(container.dispose);
-
-          var deleteCalled = false;
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: EntityDetailScaffold(
-                  appBarTitle: 'Detail Test',
-                  onEdit: () {},
-                  deleteDialogTitle: 'Delete?',
-                  deleteDialogContent: 'Confirm delete',
-                  onDelete: () async {
-                    deleteCalled = true;
-                    return null;
-                  },
-                  header: const Text('Header'),
-                  body: [
-                    const DetailItem(
-                      label: 'Account No',
-                      value: '9988776655',
-                      copyValue: '9988776655',
-                    ),
-                    RDMonthInspectorSheet(
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showRDDepositSheet(
+                      context,
                       rdId: rd.id,
-                      installmentNo: 1,
-                      onCollect: (_) {},
+                      initialCount: 1,
                     ),
-                  ],
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          // 1. Raw batch UUID is never rendered
-          expect(find.textContaining('raw-batch-uuid-8888-ffff'), findsNothing);
-
-          // 2. Copy button copies value to Clipboard
-          await tester.tap(find.byKey(const ValueKey('copy_Account No')));
-          await tester.pumpAndSettle();
-          expect(copiedText, '9988776655');
-
-          // 3. Delete lives inside overflow menu, not exposed directly on AppBar
-          await tester.tap(
-            find.byKey(const ValueKey('entity_detail_more_button')),
-          );
-          await tester.pumpAndSettle();
-          // The menu's entry, then the dialog's button of the same name.
-          await tester.tap(find.text(t.common.delete));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(t.common.delete));
-          await tester.pumpAndSettle();
-          expect(deleteCalled, isTrue);
-        },
-      );
-
-      testWidgets(
-        'RDDepositSheet confirms before discarding modified counter fee override',
-        (tester) async {
-          final ledger = t.recurringDeposits.ledger;
-          final ledgerRepo = FakeRDLedgerRepository(
-            transactions: {
-              rd.id: [
-                RDTransaction(
-                  id: 'tx-1',
-                  rdId: rd.id,
-                  amount: 1030,
-                  paidDate: DateTime(2026, 4, 18),
-                  paymentMode: RDPaymentMode.cash,
-                ),
-              ],
-            },
-          );
-          final container = makeContainer(ledgerRepo);
-          addTearDown(container.dispose);
-
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Builder(
-                  builder: (context) => Scaffold(
-                    body: ElevatedButton(
-                      onPressed: () => showRDDepositSheet(
-                        context,
-                        rdId: rd.id,
-                        initialCount: 1,
-                      ),
-                      child: const Text('Open Deposit Sheet'),
-                    ),
+                    child: const Text('Open Deposit Sheet'),
                   ),
                 ),
               ),
             ),
-          );
-          await tester.tap(find.text('Open Deposit Sheet'));
-          await tester.pumpAndSettle();
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          // Enter a counter fee override so draft becomes dirty.
-          await tester.enterText(find.byType(TextField).last, '15');
-          await tester.pumpAndSettle();
+        // Override statutory ₹30 fee to ₹0 (Sunday/holiday waiver)
+        await tester.tap(find.text('Open Deposit Sheet'));
+        await tester.pumpAndSettle();
 
-          // Attempt close: PopScope intercepts with destructive discard dialog.
-          await tester.tap(find.byTooltip(t.common.close));
-          await tester.pumpAndSettle();
-          expect(find.text(ledger.discardChangesTitle), findsOneWidget);
+        final feeField = find.byKey(
+          const ValueKey('deposit_counter_fee_override_field'),
+        );
+        expect(feeField, findsOneWidget);
+        await tester.enterText(feeField, '0');
+        await tester.pumpAndSettle();
 
-          await tester.tap(find.text(ledger.discard));
-          await tester.pumpAndSettle();
-          expect(find.text(ledger.depositSubmit(n: '1')), findsNothing);
-        },
-      );
-    },
-  );
+        await tester.tap(
+          find.text(t.recurringDeposits.ledger.depositSubmit(n: '1')),
+        );
+        await tester.pumpAndSettle();
+
+        final singleEventsResult = await ledgerRepo
+            .watchPoDeposits(rd.id)
+            .first;
+        final singleEvents =
+            (singleEventsResult as Success<List<RDPoDeposit>, String>).value;
+        expect(singleEvents, hasLength(1));
+        expect(singleEvents.first.feePaid, 0.0);
+        expect(singleEvents.first.amount, 1000.0);
+      },
+    );
+
+    testWidgets(
+      'RDDepositSheet retried after a lost response records one deposit and reports the saved one',
+      (tester) async {
+        final ledger = t.recurringDeposits.ledger;
+        // Month #1 (due 15 Jan) is collected; depositing it on 20 Apr costs ₹30 at the counter.
+        final ledgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-1',
+                rdId: rd.id,
+                amount: 1030,
+                paidDate: DateTime(2026, 4, 18),
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+        final container = makeContainer(ledgerRepo);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showRDDepositSheet(
+                      context,
+                      rdId: rd.id,
+                      initialCount: 1,
+                    ),
+                    child: const Text('Open Deposit Sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open Deposit Sheet'));
+        await tester.pumpAndSettle();
+
+        // The write is stored but its response never arrives, so the sheet reports a failure.
+        ledgerRepo.failApplyAfterCommitOnce = 'response lost';
+        final submit = find.text(ledger.depositSubmit(n: '1'));
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(find.text('response lost'), findsOneWidget);
+        expect(
+          submit,
+          findsOneWidget,
+          reason: 'the sheet stays open so the agent can retry',
+        );
+        expect(ledgerRepo.poDepositsOf(rd.id), hasLength(1));
+
+        await tester.tap(submit, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(
+          ledgerRepo.poDepositsOf(rd.id),
+          hasLength(1),
+          reason: 'the retry must not deposit month #2 on top of the saved month #1',
+        );
+        expect(
+          submit,
+          findsNothing,
+          reason: 'the sheet closes once the deposit is known to be saved',
+        );
+        // Expressive snacks stack immediately: the success pill appears on top.
+        expect(
+          find.text(
+            ledger.depositDoneWithFee(
+              months: ledger.format.monthWithNo(month: 'Jan 2026', no: '1'),
+              customer: 'Anita Sharma',
+              amount: 1030.0.toRupeeFormat(),
+              fee: 30.0.toRupeeFormat(),
+            ),
+          ),
+          findsOneWidget,
+          reason: 'the toast describes the stored deposit (month #1), not the refreshed draft (month #2: ₹1,020)',
+        );
+      },
+    );
+
+    testWidgets(
+      'RDMonthInspectorSheet hides raw poBatchId UUID; EntityDetailScaffold puts Delete in overflow menu; DetailItem copies to clipboard',
+      (tester) async {
+        String? copiedText;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'Clipboard.setData') {
+                final args = call.arguments as Map<dynamic, dynamic>;
+                copiedText = args['text'] as String?;
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        final ledgerRepo = FakeRDLedgerRepository(
+          poDeposits: {
+            rd.id: [
+              RDPoDeposit(
+                id: 'po-1',
+                rdId: rd.id,
+                depositedOn: DateTime(2026, 2, 10),
+                installmentCount: 1,
+                feePaid: 10,
+                amount: 1010,
+                batchId: 'raw-batch-uuid-8888-ffff',
+              ),
+            ],
+          },
+        );
+        final container = makeContainer(ledgerRepo);
+        addTearDown(container.dispose);
+
+        var deleteCalled = false;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: EntityDetailScaffold(
+                appBarTitle: 'Detail Test',
+                onEdit: () {},
+                deleteDialogTitle: 'Delete?',
+                deleteDialogContent: 'Confirm delete',
+                onDelete: () async {
+                  deleteCalled = true;
+                  return null;
+                },
+                header: const Text('Header'),
+                body: [
+                  const DetailItem(
+                    label: 'Account No',
+                    value: '9988776655',
+                    copyValue: '9988776655',
+                  ),
+                  RDMonthInspectorSheet(
+                    rdId: rd.id,
+                    installmentNo: 1,
+                    onCollect: (_) {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Raw batch UUID is never rendered
+        expect(find.textContaining('raw-batch-uuid-8888-ffff'), findsNothing);
+
+        // 2. Copy button copies value to Clipboard
+        await tester.tap(find.byKey(const ValueKey('copy_Account No')));
+        await tester.pumpAndSettle();
+        expect(copiedText, '9988776655');
+
+        // 3. Delete lives inside overflow menu, not exposed directly on AppBar
+        await tester.tap(
+          find.byKey(const ValueKey('entity_detail_more_button')),
+        );
+        await tester.pumpAndSettle();
+        // The menu's entry, then the dialog's button of the same name.
+        await tester.tap(find.text(t.common.delete));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(t.common.delete));
+        await tester.pumpAndSettle();
+        expect(deleteCalled, isTrue);
+      },
+    );
+
+    testWidgets(
+      'RDDepositSheet confirms before discarding modified counter fee override',
+      (tester) async {
+        final ledger = t.recurringDeposits.ledger;
+        final ledgerRepo = FakeRDLedgerRepository(
+          transactions: {
+            rd.id: [
+              RDTransaction(
+                id: 'tx-1',
+                rdId: rd.id,
+                amount: 1030,
+                paidDate: DateTime(2026, 4, 18),
+                paymentMode: RDPaymentMode.cash,
+              ),
+            ],
+          },
+        );
+        final container = makeContainer(ledgerRepo);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showRDDepositSheet(
+                      context,
+                      rdId: rd.id,
+                      initialCount: 1,
+                    ),
+                    child: const Text('Open Deposit Sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open Deposit Sheet'));
+        await tester.pumpAndSettle();
+
+        // Enter a counter fee override so draft becomes dirty.
+        await tester.enterText(find.byType(TextField).last, '15');
+        await tester.pumpAndSettle();
+
+        // Attempt close: PopScope intercepts with destructive discard dialog.
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+        expect(find.text(ledger.discardChangesTitle), findsOneWidget);
+
+        await tester.tap(find.text(ledger.discard));
+        await tester.pumpAndSettle();
+        expect(find.text(ledger.depositSubmit(n: '1')), findsNothing);
+      },
+    );
+  });
 
   group('Phase 2 CustomerSelectionField & AppDateField parity', () {
     testWidgets(

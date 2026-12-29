@@ -181,9 +181,8 @@ class _StepChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = MediaQuery.textScalerOf(
-      context,
-    ).scale(AppDimensions.iconXs);
+    final iconSize = MediaQuery.textScalerOf(context)
+        .scale(AppDimensions.iconXs);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(

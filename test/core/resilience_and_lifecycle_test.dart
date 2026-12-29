@@ -232,22 +232,19 @@ void main() {
   });
 
   group('Display guards and formatting helpers', () {
-    test(
-      'NullableStringDisplayX rejects null, empty, whitespace, and literal null',
-      () {
-        const String? nullStr = null;
-        expect(nullStr.isUsable, isFalse);
-        expect(''.isUsable, isFalse);
-        expect('   '.isUsable, isFalse);
-        expect('null'.isUsable, isFalse);
-        expect(' NULL '.isUsable, isFalse);
-        expect('Bruce'.isUsable, isTrue);
+    test('NullableStringDisplayX rejects null, empty, whitespace, and literal null', () {
+      const String? nullStr = null;
+      expect(nullStr.isUsable, isFalse);
+      expect(''.isUsable, isFalse);
+      expect('   '.isUsable, isFalse);
+      expect('null'.isUsable, isFalse);
+      expect(' NULL '.isUsable, isFalse);
+      expect('Bruce'.isUsable, isTrue);
 
-        expect('null'.orPlaceholder(), '-');
-        expect('  Bruce  '.orPlaceholder(), 'Bruce');
-        expect('null'.usableOrNull, isNull);
-      },
-    );
+      expect('null'.orPlaceholder(), '-');
+      expect('  Bruce  '.orPlaceholder(), 'Bruce');
+      expect('null'.usableOrNull, isNull);
+    });
 
     testWidgets('DetailItem hides literal "null" when hideIfNull is true', (
       tester,

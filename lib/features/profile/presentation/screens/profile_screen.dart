@@ -1,4 +1,3 @@
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +14,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
@@ -126,9 +126,8 @@ class ProfileScreen extends ConsumerWidget {
           ? AgentAvatarPhoto(
               initial: initial,
               photoUrl: photoUrl,
-              textStyle: AppTypography.emphasizedOf(
-                context,
-              ).titleLarge?.copyWith(color: scheme.onPrimaryContainer),
+              textStyle: AppTypography.emphasizedOf(context).titleLarge
+                  ?.copyWith(color: scheme.onPrimaryContainer),
             )
           : null,
       title: displayName,
@@ -314,18 +313,10 @@ class ProfileScreen extends ConsumerWidget {
         if (!staggerEntrance || (section is SizedBox && section.child == null))
           section
         else
-          section
-              .animate(delay: AppMotion.stagger * staggerIndex++)
-              .fade(
-                duration: AppMotion.effectsDuration,
-                curve: AppMotion.effectsCurve,
-              )
-              .moveY(
-                begin: AppMotion.slideDistance,
-                end: 0,
-                duration: AppMotion.spatialFastDuration,
-                curve: AppMotion.spatialFastCurve,
-              ),
+          AppEntrance(
+            delay: AppMotion.stagger * staggerIndex++,
+            child: section,
+          ),
     ];
 
     return Scaffold(

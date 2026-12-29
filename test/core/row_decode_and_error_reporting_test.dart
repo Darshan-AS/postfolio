@@ -59,88 +59,76 @@ void main() {
     );
   });
 
-  test(
-    'fetchAllPages reports which row was unreadable instead of a bare decoder error',
-    () async {
-      Object? thrown;
-      try {
-        await SupabasePaginatedQuery.fetchAllPages<RDTransaction>(
-          pageSize: 2,
-          fetchPage: (from, to) async => [
-            _txRow('t1'),
-            _txRow('t2'),
-            _txRow('t3', paymentMode: 'neft'),
-          ].skip(from).take(to - from + 1).toList(),
-          fromJson: RDTransaction.fromJson,
-        );
-      } catch (e) {
-        thrown = e;
-      }
-      expect(thrown, isA<RowDecodeException>());
-      expect((thrown! as RowDecodeException).rowId, 't3');
-    },
-  );
+  test('fetchAllPages reports which row was unreadable instead of a bare decoder error', () async {
+    Object? thrown;
+    try {
+      await SupabasePaginatedQuery.fetchAllPages<RDTransaction>(
+        pageSize: 2,
+        fetchPage: (from, to) async => [
+          _txRow('t1'),
+          _txRow('t2'),
+          _txRow('t3', paymentMode: 'neft'),
+        ].skip(from).take(to - from + 1).toList(),
+        fromJson: RDTransaction.fromJson,
+      );
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown, isA<RowDecodeException>());
+    expect((thrown! as RowDecodeException).rowId, 't3');
+  });
 
   group('SupabaseErrorMapper', () {
-    test(
-      'unreadable data gets its own message and the cause is reported, not discarded',
-      () {
-        final rowFailure = RowDecodeException(
-          rowId: '0193f2aa-1111',
-          cause: ArgumentError('`neft`'),
-        );
-        final message = SupabaseErrorMapper.describe(rowFailure);
-        expect(message, startsWith(SupabaseErrorMapper.unreadableDataMessage));
-        expect(
-          message,
-          contains('0193f2aa'),
-          reason: 'a short record reference helps find the row',
-        );
-        expect(
-          message,
-          isNot(contains('neft')),
-          reason: 'decoder internals stay out of the UI',
-        );
+    test('unreadable data gets its own message and the cause is reported, not discarded', () {
+      final rowFailure = RowDecodeException(
+        rowId: '0193f2aa-1111',
+        cause: ArgumentError('`neft`'),
+      );
+      final message = SupabaseErrorMapper.describe(rowFailure);
+      expect(message, startsWith(SupabaseErrorMapper.unreadableDataMessage));
+      expect(
+        message,
+        contains('0193f2aa'),
+        reason: 'a short record reference helps find the row',
+      );
+      expect(
+        message,
+        isNot(contains('neft')),
+        reason: 'decoder internals stay out of the UI',
+      );
 
-        // The Realtime `.stream()` path decodes outside decodeRows; a bare decoder error is
-        // still recognised as unreadable data.
-        expect(
-          SupabaseErrorMapper.describe(
-            ArgumentError('`neft` is not one of the supported values'),
-          ),
-          SupabaseErrorMapper.unreadableDataMessage,
-        );
-        expect(
-          SupabaseErrorMapper.describe(const FormatException('Invalid date')),
-          SupabaseErrorMapper.unreadableDataMessage,
-        );
+      // The Realtime `.stream()` path decodes outside decodeRows; a bare decoder error is
+      // still recognised as unreadable data.
+      expect(
+        SupabaseErrorMapper.describe(
+          ArgumentError('`neft` is not one of the supported values'),
+        ),
+        SupabaseErrorMapper.unreadableDataMessage,
+      );
+      expect(
+        SupabaseErrorMapper.describe(const FormatException('Invalid date')),
+        SupabaseErrorMapper.unreadableDataMessage,
+      );
 
-        expect(reported, hasLength(3));
-        expect(reported.first, same(rowFailure));
-      },
-    );
+      expect(reported, hasLength(3));
+      expect(reported.first, same(rowFailure));
+    });
 
-    test(
-      'an error with no specific mapping keeps the fallback text but is reported',
-      () {
-        final unknown = Exception('socket closed');
-        expect(
-          SupabaseErrorMapper.describe(unknown, fallback: 'Try again.'),
-          'Try again.',
-        );
+    test('an error with no specific mapping keeps the fallback text but is reported', () {
+      final unknown = Exception('socket closed');
+      expect(
+        SupabaseErrorMapper.describe(unknown, fallback: 'Try again.'),
+        'Try again.',
+      );
 
-        const unmappedDb = PostgrestException(
-          message: 'internal',
-          code: 'XX000',
-        );
-        expect(
-          SupabaseErrorMapper.describe(unmappedDb, fallback: 'Try again.'),
-          'Try again.',
-        );
+      const unmappedDb = PostgrestException(message: 'internal', code: 'XX000');
+      expect(
+        SupabaseErrorMapper.describe(unmappedDb, fallback: 'Try again.'),
+        'Try again.',
+      );
 
-        expect(reported, [same(unknown), same(unmappedDb)]);
-      },
-    );
+      expect(reported, [same(unknown), same(unmappedDb)]);
+    });
 
     test(
       'errors with a specific user message are not reported as unexpected',

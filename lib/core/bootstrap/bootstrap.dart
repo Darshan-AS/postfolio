@@ -48,10 +48,14 @@ abstract final class Bootstrap {
 
   static Future<SharedPreferences> _init() async {
     Env.assertFlavorSafe(flavor: appFlavor);
+    Env.assertConfigured();
 
     await Supabase.initialize(
       url: Env.supabaseUrl,
       publishableKey: Env.supabasePublishableKey,
+      realtimeLifecycleOptions: const RealtimeLifecycleOptions(
+        disconnectAfterPause: Duration(seconds: 45),
+      ),
     );
 
     if (_supportsCrashlytics) {

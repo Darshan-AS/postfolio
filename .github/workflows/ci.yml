@@ -42,9 +42,12 @@ jobs:
               - 'test/**'
               - 'tool/**'
               - 'assets/**'
+              - 'config/**'
               - 'web/**'
               - 'android/**'
               - 'ios/**'
+              - 'build.yaml'
+              - 'firebase.json'
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - 'analysis_options.yaml'
@@ -54,6 +57,7 @@ jobs:
               - '.github/actions/setup-flutter/**'
             supabase:
               - 'supabase/**'
+              - 'config/**'
               - 'lib/**'
               - 'test/**'
               - 'pubspec.yaml'
@@ -76,15 +80,6 @@ jobs:
       - name: Set up Flutter & Dependencies
         uses: ./.github/actions/setup-flutter
 
-      - name: Generate Local CI Environment Stub
-        run: |
-          cat <<'EOF' > .env
-          SUPABASE_URL=http://127.0.0.1:54321
-          SUPABASE_PUBLISHABLE_KEY=ci-anon-stub-key
-          GOOGLE_WEB_CLIENT_ID=ci-google-web-client-id.apps.googleusercontent.com
-          GOOGLE_IOS_CLIENT_ID=ci-google-ios-client-id.apps.googleusercontent.com
-          EOF
-
       - name: Run Code Generation (Slang & Build Runner)
         run: |
           dart run slang
@@ -105,7 +100,7 @@ jobs:
         run: dart run tool/check_coverage.dart --min-domain=87 --min-controllers=83 --min-data=75 --min-ui=83 --min-total=83
 
       - name: Verify WebAssembly (Wasm) Build
-        run: flutter build web --wasm
+        run: flutter build web --wasm --web-content-hash --no-deprecated-js-interop --dart-define-from-file=config/local.json
 
   supabase-contracts-and-e2e:
     name: Supabase Migrations, SQL Contracts & E2E Tests
@@ -142,16 +137,10 @@ jobs:
             psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f - \
             < supabase/tests/rd_ledger_facts_rls.sql
 
-      - name: Generate CI Environment & Code
+      - name: Generate Code (Slang & Build Runner)
         run: |
-          cat <<'EOF' > .env
-          SUPABASE_URL=http://127.0.0.1:54321
-          SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
-          GOOGLE_WEB_CLIENT_ID=ci-google-web-client-id.apps.googleusercontent.com
-          GOOGLE_IOS_CLIENT_ID=ci-google-ios-client-id.apps.googleusercontent.com
-          EOF
           dart run slang
           dart run build_runner build
 
       - name: Run Dart Supabase Integration & E2E Suites
-        run: flutter test --tags integration
+        run: flutter test --tags integration --dart-define-from-file=config/local.json

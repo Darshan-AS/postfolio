@@ -244,22 +244,14 @@ class AppExpressiveSheetRoute<T> extends PopupRoute<T> {
   }
 }
 
-class _ClampedAnimation extends Animation<double>
+class _ClampedAnimation(@override final Animation<double> parent)
+    extends Animation<double>
     with AnimationWithParentMixin<double> {
-  _ClampedAnimation(this.parent);
-
-  @override
-  final Animation<double> parent;
-
   @override
   double get value => parent.value.clamp(0.0, 1.0);
 }
 
-class _InstantSimulation extends Simulation {
-  _InstantSimulation(this.target);
-
-  final double target;
-
+class _InstantSimulation(final double target) extends Simulation {
   @override
   double x(double time) => target;
 

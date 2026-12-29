@@ -28,27 +28,20 @@ If you are starting work on a new machine, follow these steps to get fully opera
     ```
     Generates the gitignored Antigravity (`.agents/`) and Claude Code (`.claude/`, `.mcp.json`) skills, rules, and MCP configs from `rulesync.jsonc`, `rulesync.lock`, and `.rulesync/`.
 
-### C. Environment & Flavor Configuration (`Env`, `--dart-define-from-file` & `envied`)
-`Env` takes its values from `--dart-define-from-file=config/<backend>.json` when one is passed, and otherwise from `.env`, compiled into the app by `envied`.
+### C. Environment & Flavor Configuration (`Env` & `--dart-define-from-file`)
+`Env` reads its values strictly from `--dart-define-from-file=config/<backend>.json` (or explicit `--dart-define` flags) at build/run time.
 
-1. **One file per backend (what you run with day to day)**:
+1. **One file per backend (local, staging, prod, CI & Release)**:
 
    | File | Backend | In git |
    | :--- | :--- | :--- |
-   | `config/local.json` | Local Supabase stack in Docker, seed data | Yes |
-   | `config/prod.json` | Hosted project, real customer data | No. Copy `config/prod.json.example` and fill it in from the Supabase dashboard and Google Cloud console |
+   | `config/local.json` | Local Supabase stack in Docker, seed data (`APP_ENV=local`, `USE_EMULATOR=true`, public `GOOGLE_WEB_CLIENT_ID`) | Yes |
+   | `config/prod.json` | Hosted project, real customer data | No. Copy `config/prod.json.example` and fill it in from the Supabase dashboard and Google Cloud console (CI generates this file at build time from GitHub Secrets) |
    | `config/staging.json` | A hosted staging project, if one is ever created | No. Template: `config/staging.json.example` |
 
-   Every VS Code launch entry passes one of these, and is named `Local: …` or `PRODUCTION: …`, so an entry cannot reach a backend other than the one in its name.
-2. **`.env` (the fallback, and what CI's release build uses)**:
-   - Local stack: `cp .env.local .env` (or copy `.env.example` to `.env`).
-   - Production build without a config file: `cp .env.prod .env`.
-   - `.env` is read when code is generated, not when the app starts. After changing it, regenerate `lib/core/env/env.g.dart`:
-     ```bash
-     dart run build_runner build
-     ```
-   - A run that passes no config file (`flutter run` on its own) uses these values, so it reaches whichever backend `.env` held when code was last generated.
-3. **Local Stack Bootstrap & Android Forwarding (`tool/ensure_local_stack.sh`)**:
+   Every VS Code launch entry passes one of these (`Local: …` or `PRODUCTION: …`), so an entry cannot reach a backend other than the one in its name. Launching a non-local build without `--dart-define-from-file` fails fast in `Env.assertConfigured()` with the exact command to run.
+   - **Local Google OAuth secret (`.env`)**: Flutter reads only `config/<backend>.json` (never `.env`), so `config/local.json` carries the public Web OAuth client ID (`GOOGLE_WEB_CLIENT_ID`, already public in `android/app/google-services.json`). For local Google Sign-In against Docker Supabase, `supabase start` (`supabase/config.toml` `[auth.external.google]`) still reads `GOOGLE_WEB_CLIENT_ID` (matching `config/local.json`) and `GOOGLE_WEB_CLIENT_SECRET` from a local git-ignored `.env` file in the repo root.
+2. **Local Stack Bootstrap & Android Forwarding (`tool/ensure_local_stack.sh`)**:
    - `config/local.json` points the app at `http://127.0.0.1:54321`. On an Android phone or emulator that address is the device itself, so port 54321 must be forwarded (`adb reverse tcp:54321 tcp:54321`).
    - Run the idempotent bootstrap script before launching from the CLI (VS Code's `Local: …` launch entries run it automatically as their `preLaunchTask`):
      ```bash
@@ -56,7 +49,7 @@ If you are starting work on a new machine, follow these steps to get fully opera
      ```
      It resolves `supabase` (or falls back to `npx supabase`), starts the local stack if it is down, resets & reseeds automatically when migrations are missing or seed data rolled over from a previous IST month (pass `--no-reset` to skip), and runs `adb reverse tcp:54321 tcp:54321` for every connected USB or Wireless Debugging device. A device forgets the forwarding when it disconnects.
    - The iOS Simulator shares this machine's network and needs nothing (`tool/ensure_local_stack.sh` without `--android`). A physical iPhone or iPad cannot use `adb reverse`; it would need this machine's network address passed as `--dart-define=SUPABASE_URL=http://<address>:54321`, which has not been tried.
-4. **Flavor Isolation (`staging` vs `prod`)**:
+3. **Flavor Isolation (`staging` vs `prod`)**:
    - The Android `staging` flavor (`dev.darshanas.postfolio.staging`, "Postfolio Staging", its own icon) installs beside the production app.
    - `Env.assertFlavorSafe(flavor: appFlavor)` stops it from connecting to production Supabase. It runs against the local stack:
      ```bash
@@ -295,5 +288,5 @@ Because we use **Google Play App Signing**, you can recover:
 -   **"Keystore file not found"**: Check the path in `android/key.properties`. It is relative to the `android/app` directory.
 -   **"Snapshot generator failed (exit code -9)"**: This is an Out-Of-Memory error. Close heavy applications and try building for a single architecture:
     ```bash
-    flutter build appbundle --target-platform android-arm64
+    flutter build appbundle --flavor prod --release --target-platform android-arm64 --dart-define-from-file=config/prod.json
     ```

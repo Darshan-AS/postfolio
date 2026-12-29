@@ -42,13 +42,12 @@ AppUpdateService appUpdateService(Ref ref) {
 /// desktop, iOS, debug builds, and the Android `staging` flavor).
 class GooglePlayAppUpdateService implements AppUpdateService {
   GooglePlayAppUpdateService({
-    bool? isSupportedOverride,
+    this._isSupportedOverride,
     Future<AppUpdateInfo> Function()? checkForUpdateFn,
     Future<AppUpdateResult> Function()? performImmediateUpdateFn,
     Future<AppUpdateResult> Function()? startFlexibleUpdateFn,
     Future<void> Function()? completeFlexibleUpdateFn,
-  }) : _isSupportedOverride = isSupportedOverride,
-       _checkForUpdateFn = checkForUpdateFn ?? InAppUpdate.checkForUpdate,
+  }) : _checkForUpdateFn = checkForUpdateFn ?? InAppUpdate.checkForUpdate,
        _performImmediateUpdateFn =
            performImmediateUpdateFn ?? InAppUpdate.performImmediateUpdate,
        _startFlexibleUpdateFn =

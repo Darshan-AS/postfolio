@@ -45,100 +45,92 @@ void main() {
   );
 
   group('Deposit Account Notes (RD & OTD)', () {
-    test(
-      'RecurringDeposit.create/update and OneTimeDeposit.create trim notes and allow note edits when ledger-locked',
-      () {
-        final createdRd = RecurringDeposit.create(
-          id: 'rd-1',
-          customerId: customer.id,
-          schemeType: RecurringSchemeType.recurringDeposit,
-          installmentAmount: 1000,
+    test('RecurringDeposit.create/update and OneTimeDeposit.create trim notes and allow note edits when ledger-locked', () {
+      final createdRd = RecurringDeposit.create(
+        id: 'rd-1',
+        customerId: customer.id,
+        schemeType: RecurringSchemeType.recurringDeposit,
+        installmentAmount: 1000,
+        startDate: DateTime(2026, 1, 5),
+        notes: '  Bakery MG Road  ',
+      );
+      expect(createdRd, isA<Success<RecurringDeposit, String>>());
+      final rd = (createdRd as Success<RecurringDeposit, String>).value;
+      expect(rd.notes, 'Bakery MG Road');
+
+      final updatedRd = RecurringDeposit.update(
+        existing: rd,
+        customerId: rd.customerId,
+        schemeType: rd.schemeType,
+        installmentAmount: rd.installmentAmount,
+        termYears: rd.termYears,
+        termMonths: rd.termMonths,
+        interestRate: rd.interestRate,
+        startDate: rd.startDate,
+        hasPayments: true,
+        notes: 'Daughter RD',
+      );
+      expect(updatedRd, isA<Success<RecurringDeposit, String>>());
+      expect(
+        (updatedRd as Success<RecurringDeposit, String>).value.notes,
+        'Daughter RD',
+      );
+
+      final blankOtd = OneTimeDeposit.create(
+        id: 'otd-1',
+        customerId: customer.id,
+        schemeType: OneTimeSchemeType.timeDeposit,
+        principalAmount: 25000,
+        startDate: DateTime(2026, 1, 5),
+        notes: '   ',
+      );
+      expect(blankOtd, isA<Success<OneTimeDeposit, String>>());
+      expect((blankOtd as Success<OneTimeDeposit, String>).value.notes, isNull);
+
+      // Domain note clamping & sheet identity inclusion.
+      final longNote = 'x' * (BaseDeposit.maxNoteLength + 20);
+      expect(
+        BaseDeposit.normalizeNote(longNote)?.length,
+        BaseDeposit.maxNoteLength,
+      );
+      expect(
+        rdAccountIdentity(rd.copyWith(serialNo: '10', accountNo: '0200010010')),
+        'Sl 10 · A/c …0010 · Bakery MG Road',
+      );
+
+      // Domain onboarding preview & owed breakdown helpers.
+      expect(
+        RDScheduleFactory.formatOnboardingPreview(
           startDate: DateTime(2026, 1, 5),
-          notes: '  Bakery MG Road  ',
-        );
-        expect(createdRd, isA<Success<RecurringDeposit, String>>());
-        final rd = (createdRd as Success<RecurringDeposit, String>).value;
-        expect(rd.notes, 'Bakery MG Road');
-
-        final updatedRd = RecurringDeposit.update(
-          existing: rd,
-          customerId: rd.customerId,
-          schemeType: rd.schemeType,
-          installmentAmount: rd.installmentAmount,
-          termYears: rd.termYears,
-          termMonths: rd.termMonths,
-          interestRate: rd.interestRate,
-          startDate: rd.startDate,
-          hasPayments: true,
-          notes: 'Daughter RD',
-        );
-        expect(updatedRd, isA<Success<RecurringDeposit, String>>());
-        expect(
-          (updatedRd as Success<RecurringDeposit, String>).value.notes,
-          'Daughter RD',
-        );
-
-        final blankOtd = OneTimeDeposit.create(
-          id: 'otd-1',
-          customerId: customer.id,
-          schemeType: OneTimeSchemeType.timeDeposit,
-          principalAmount: 25000,
-          startDate: DateTime(2026, 1, 5),
-          notes: '   ',
-        );
-        expect(blankOtd, isA<Success<OneTimeDeposit, String>>());
-        expect(
-          (blankOtd as Success<OneTimeDeposit, String>).value.notes,
-          isNull,
-        );
-
-        // Domain note clamping & sheet identity inclusion.
-        final longNote = 'x' * (BaseDeposit.maxNoteLength + 20);
-        expect(
-          BaseDeposit.normalizeNote(longNote)?.length,
-          BaseDeposit.maxNoteLength,
-        );
-        expect(
-          rdAccountIdentity(
-            rd.copyWith(serialNo: '10', accountNo: '0200010010'),
-          ),
-          'Sl 10 · A/c …0010 · Bakery MG Road',
-        );
-
-        // Domain onboarding preview & owed breakdown helpers.
-        expect(
-          RDScheduleFactory.formatOnboardingPreview(
-            startDate: DateTime(2026, 1, 5),
-            totalMonths: 60,
-            rawPaidCount: '12',
-          ),
-          t.recurringDeposits.fields.initialPaidPreview(
-            through: 'Dec 2026',
-            next: 'Jan 2027',
-          ),
-        );
-        expect(
-          RDLedgerSummary(
-            rdId: rd.id,
-            factsVersion: 1,
-            projectedOn: today,
-            owedByCustomer: 1000,
-            receivable: 1000,
-          ).owedBreakdown,
-          isA<RDOwedAllFromPocket>(),
-        );
-        expect(
-          RDLedgerSummary(
-            rdId: rd.id,
-            factsVersion: 1,
-            projectedOn: today,
-            owedByCustomer: 2000,
-            receivable: 1000,
-          ).owedBreakdown,
-          isA<RDOwedMixed>(),
-        );
-      },
-    );
+          totalMonths: 60,
+          rawPaidCount: '12',
+        ),
+        t.recurringDeposits.fields.initialPaidPreview(
+          through: 'Dec 2026',
+          next: 'Jan 2027',
+        ),
+      );
+      expect(
+        RDLedgerSummary(
+          rdId: rd.id,
+          factsVersion: 1,
+          projectedOn: today,
+          owedByCustomer: 1000,
+          receivable: 1000,
+        ).owedBreakdown,
+        isA<RDOwedAllFromPocket>(),
+      );
+      expect(
+        RDLedgerSummary(
+          rdId: rd.id,
+          factsVersion: 1,
+          projectedOn: today,
+          owedByCustomer: 2000,
+          receivable: 1000,
+        ).owedBreakdown,
+        isA<RDOwedMixed>(),
+      );
+    });
 
     test(
       'RD list, OTD list, and Monthly Hub search match deposit notes',
@@ -403,105 +395,100 @@ void main() {
       },
     );
 
-    test(
-      'editing notes succeeds on extended 10-year RD with >60 initial paid installments while raw 10-year tenure remains rejected',
-      () async {
-        final extended10YrRd = RecurringDeposit(
-          id: 'rd-ext-10y',
-          serialNo: '352',
-          accountNo: '0200010352',
-          customerId: customer.id,
-          customerName: customer.name,
-          schemeType: RecurringSchemeType.recurringDeposit,
-          status: RecurringDepositStatus.active,
-          installmentAmount: 1000,
-          interestRate: 7.3,
-          termYears: 5,
-          termMonths: 0,
-          startDate: DateTime(2017, 2, 22),
-          initialPaidInstallments: 118,
-          extensions: [
-            DepositExtension(
-              id: 'ext-1',
-              extensionNo: 1,
-              extendedFromDate: DateTime(2022, 2, 22),
-              addedYears: 5,
-              addedMonths: 0,
-              interestRate: 7.3,
-              rdMode: RDExtensionMode.withDeposits,
-            ),
-          ],
-        );
+    test('editing notes succeeds on extended 10-year RD with >60 initial paid installments while raw 10-year tenure remains rejected', () async {
+      final extended10YrRd = RecurringDeposit(
+        id: 'rd-ext-10y',
+        serialNo: '352',
+        accountNo: '0200010352',
+        customerId: customer.id,
+        customerName: customer.name,
+        schemeType: RecurringSchemeType.recurringDeposit,
+        status: RecurringDepositStatus.active,
+        installmentAmount: 1000,
+        interestRate: 7.3,
+        termYears: 5,
+        termMonths: 0,
+        startDate: DateTime(2017, 2, 22),
+        initialPaidInstallments: 118,
+        extensions: [
+          DepositExtension(
+            id: 'ext-1',
+            extensionNo: 1,
+            extendedFromDate: DateTime(2022, 2, 22),
+            addedYears: 5,
+            addedMonths: 0,
+            interestRate: 7.3,
+            rdMode: RDExtensionMode.withDeposits,
+          ),
+        ],
+      );
 
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final rdRepo = FakeRecurringDepositRepository(
-          deposits: [extended10YrRd],
-        );
-        final ledgerRepo = FakeRDLedgerRepository();
-        addTearDown(ledgerRepo.dispose);
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            clockProvider.overrideWithValue(() => today),
-            customerRepositoryProvider.overrideWithValue(
-              FakeCustomerRepository(customers: [customer]),
-            ),
-            recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
-            rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final rdRepo = FakeRecurringDepositRepository(deposits: [extended10YrRd]);
+      final ledgerRepo = FakeRDLedgerRepository();
+      addTearDown(ledgerRepo.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => today),
+          customerRepositoryProvider.overrideWithValue(
+            FakeCustomerRepository(customers: [customer]),
+          ),
+          recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
+          rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final rdSub = container.listen(
-          recurringDepositsControllerProvider,
-          (_, _) {},
-        );
-        addTearDown(rdSub.close);
-        await container.read(recurringDepositsControllerProvider.future);
+      final rdSub = container.listen(
+        recurringDepositsControllerProvider,
+        (_, _) {},
+      );
+      addTearDown(rdSub.close);
+      await container.read(recurringDepositsControllerProvider.future);
 
-        // 1. Extended 10-year RD with 118 initial paid (>60 base): saving note succeeds.
-        final extRes = await container
-            .read(recurringDepositsControllerProvider.notifier)
-            .saveRecurringDeposit(
-              id: extended10YrRd.id,
-              serialNo: extended10YrRd.serialNo,
-              accountNo: extended10YrRd.accountNo,
-              installmentAmount: extended10YrRd.installmentAmount.toString(),
-              customerId: extended10YrRd.customerId,
-              schemeType: extended10YrRd.schemeType,
-              startDate: extended10YrRd.startDate,
-              termYears: extended10YrRd.termYears,
-              termMonths: extended10YrRd.termMonths,
-              interestRate: extended10YrRd.interestRate.toString(),
-              initialPaidInstallments: extended10YrRd.initialPaidInstallments
-                  .toString(),
-              notes: 'Extended 10Y note',
-            );
-        expect(extRes, isA<Success<void, String>>());
-        final savedExt =
-            (await rdRepo.watchRecurringDepositById(extended10YrRd.id).first
-                    as Success<RecurringDeposit, String>)
-                .value;
-        expect(savedExt.notes, 'Extended 10Y note');
-        expect(savedExt.extensions.length, 1);
-        expect(savedExt.initialPaidInstallments, 118);
+      // 1. Extended 10-year RD with 118 initial paid (>60 base): saving note succeeds.
+      final extRes = await container
+          .read(recurringDepositsControllerProvider.notifier)
+          .saveRecurringDeposit(
+            id: extended10YrRd.id,
+            serialNo: extended10YrRd.serialNo,
+            accountNo: extended10YrRd.accountNo,
+            installmentAmount: extended10YrRd.installmentAmount.toString(),
+            customerId: extended10YrRd.customerId,
+            schemeType: extended10YrRd.schemeType,
+            startDate: extended10YrRd.startDate,
+            termYears: extended10YrRd.termYears,
+            termMonths: extended10YrRd.termMonths,
+            interestRate: extended10YrRd.interestRate.toString(),
+            initialPaidInstallments: extended10YrRd.initialPaidInstallments
+                .toString(),
+            notes: 'Extended 10Y note',
+          );
+      expect(extRes, isA<Success<void, String>>());
+      final savedExt =
+          (await rdRepo.watchRecurringDepositById(extended10YrRd.id).first
+                  as Success<RecurringDeposit, String>)
+              .value;
+      expect(savedExt.notes, 'Extended 10Y note');
+      expect(savedExt.extensions.length, 1);
+      expect(savedExt.initialPaidInstallments, 118);
 
-        // 2. Non-canonical 10-year base tenure remains strictly rejected.
-        final raw10YrRes = await container
-            .read(recurringDepositsControllerProvider.notifier)
-            .saveRecurringDeposit(
-              installmentAmount: '1000',
-              customerId: customer.id,
-              schemeType: RecurringSchemeType.recurringDeposit,
-              startDate: today,
-              termYears: 10,
-              termMonths: 0,
-              interestRate: '6.7',
-            );
-        expect(raw10YrRes, isA<Failure<void, String>>());
-      },
-    );
+      // 2. Non-canonical 10-year base tenure remains strictly rejected.
+      final raw10YrRes = await container
+          .read(recurringDepositsControllerProvider.notifier)
+          .saveRecurringDeposit(
+            installmentAmount: '1000',
+            customerId: customer.id,
+            schemeType: RecurringSchemeType.recurringDeposit,
+            startDate: today,
+            termYears: 10,
+            termMonths: 0,
+            interestRate: '6.7',
+          );
+      expect(raw10YrRes, isA<Failure<void, String>>());
+    });
 
     testWidgets(
       'RecurringDepositFormScreen lets user edit and save notes on an extended 10-year RD with >60 initial paid installments',

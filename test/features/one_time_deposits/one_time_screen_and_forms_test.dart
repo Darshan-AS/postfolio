@@ -189,9 +189,8 @@ void main() {
         await tester.tap(find.text(t.customers.createCustomer));
         await tester.pumpAndSettle();
         expect(find.textContaining('Customer save blocked'), findsOneWidget);
-        ScaffoldMessenger.of(
-          tester.element(find.byType(Scaffold).last),
-        ).clearSnackBars();
+        ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
+            .clearSnackBars();
         await tester.pumpAndSettle();
 
         // 2. Edit mode hydrates DOB + nominees, clears DOB via clear button, and pops on save.
@@ -277,9 +276,8 @@ void main() {
           find.text(t.oneTimeDeposits.selectCustomerPrompt),
           findsOneWidget,
         );
-        ScaffoldMessenger.of(
-          tester.element(find.byType(Scaffold).last),
-        ).clearSnackBars();
+        ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
+            .clearSnackBars();
         await tester.pumpAndSettle();
 
         // With initialCustomerId and failing repo, shows failure toast; then succeeding repo pops.
@@ -300,9 +298,8 @@ void main() {
         await tester.tap(find.text(t.oneTimeDeposits.createDeposit));
         await tester.pumpAndSettle();
         expect(find.textContaining('Deposit save blocked'), findsOneWidget);
-        ScaffoldMessenger.of(
-          tester.element(find.byType(Scaffold).last),
-        ).clearSnackBars();
+        ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
+            .clearSnackBars();
         await tester.pumpAndSettle();
 
         final savingRepo = FakeOneTimeDepositRepository();

@@ -377,9 +377,8 @@ Widget _buildLockedFinancialTerms(
             Expanded(
               child: Text(
                 t.recurringDeposits.fields.financialTermsLocked,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],

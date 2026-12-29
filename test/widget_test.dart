@@ -176,9 +176,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            oneTimeDepositByIdProvider(
-              'otd-1',
-            ).overrideWith((ref) => Stream.value(deposit)),
+            oneTimeDepositByIdProvider('otd-1')
+                .overrideWith((ref) => Stream.value(deposit)),
           ],
           child: const MaterialApp(
             home: OneTimeDepositDetailScreen(depositId: 'otd-1'),
@@ -232,9 +231,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            recurringDepositByIdProvider(
-              'rd-1',
-            ).overrideWith((ref) => Stream.value(deposit)),
+            recurringDepositByIdProvider('rd-1')
+                .overrideWith((ref) => Stream.value(deposit)),
           ],
           child: const MaterialApp(
             home: RecurringDepositDetailScreen(depositId: 'rd-1'),

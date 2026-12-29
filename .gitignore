@@ -69,10 +69,8 @@ data/*
 # Environment Variables
 .env
 .env.*
-!.env.example
 config/staging.json
 config/prod.json
-lib/core/env/env.g.dart
 
 # Generated Dart files
 *.g.dart
@@ -94,6 +92,7 @@ postfolio_backup*.sql
 .agents/rules/flutter-hot-reload.md
 .agents/skills/*
 !.agents/skills/release-manager/
+!.agents/skills/upgrade-dependencies/
 .claude/
 .mcp.json
 

@@ -62,9 +62,8 @@ class _AppUpdateBannerCard extends ConsumerWidget {
 
     final messageText = Text(
       t.appUpdate.readyToInstall,
-      style: AppTypography.emphasizedOf(
-        context,
-      ).bodyMedium?.copyWith(color: scheme.onPrimaryContainer),
+      style: AppTypography.emphasizedOf(context).bodyMedium
+          ?.copyWith(color: scheme.onPrimaryContainer),
     );
 
     final restartButton = AppButton(

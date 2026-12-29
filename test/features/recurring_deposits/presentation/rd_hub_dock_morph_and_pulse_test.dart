@@ -66,93 +66,87 @@ void main() {
       }
     }
 
-    test(
-      'mobile 2-Row Micro-Dock keeps all 7 slots bounded and disjoint at 0.0 and 1.0 across 1.0x and 1.3x',
-      () {
-        for (final width in const [360.0, 412.0]) {
-          for (final scale in const [1.0, 1.3]) {
-            final expanded = RDHubDockGeometry.compute(
-              width: width,
-              textScale: scale,
-              progress: 0.0,
-              isRtl: false,
-              isExpandedWide: false,
-            );
-            expectDisjointAndBounded(expanded, width: width);
-            expect(expanded.detailsFactor, 1.0);
-            expect(expanded.detailsOpacity, 1.0);
-            expect(expanded.searchActionReveal, 0.0);
-            expect(expanded.inHand.rect.left, AppDimensions.pageMargin);
-            expect(
-              expanded.inHand.rect.right,
-              width - AppDimensions.pageMargin,
-            );
-            expect(
-              expanded.custody.rect.top,
-              expanded.inHand.rect.bottom + AppShapes.groupGap,
-            );
-            expect(
-              expanded.due.rect.top,
-              greaterThan(expanded.custody.rect.bottom),
-            );
-            expect(
-              expanded.receivable.rect.top,
-              greaterThan(expanded.due.rect.bottom),
-            );
+    test('mobile 2-Row Micro-Dock keeps all 7 slots bounded and disjoint at 0.0 and 1.0 across 1.0x and 1.3x', () {
+      for (final width in const [360.0, 412.0]) {
+        for (final scale in const [1.0, 1.3]) {
+          final expanded = RDHubDockGeometry.compute(
+            width: width,
+            textScale: scale,
+            progress: 0.0,
+            isRtl: false,
+            isExpandedWide: false,
+          );
+          expectDisjointAndBounded(expanded, width: width);
+          expect(expanded.detailsFactor, 1.0);
+          expect(expanded.detailsOpacity, 1.0);
+          expect(expanded.searchActionReveal, 0.0);
+          expect(expanded.inHand.rect.left, AppDimensions.pageMargin);
+          expect(expanded.inHand.rect.right, width - AppDimensions.pageMargin);
+          expect(
+            expanded.custody.rect.top,
+            expanded.inHand.rect.bottom + AppShapes.groupGap,
+          );
+          expect(
+            expanded.due.rect.top,
+            greaterThan(expanded.custody.rect.bottom),
+          );
+          expect(
+            expanded.receivable.rect.top,
+            greaterThan(expanded.due.rect.bottom),
+          );
 
-            final condensed = RDHubDockGeometry.compute(
-              width: width,
-              textScale: scale,
-              progress: 1.0,
-              isRtl: false,
-              isExpandedWide: false,
-            );
-            expectDisjointAndBounded(condensed, width: width);
-            expect(condensed.detailsFactor, 0.0);
-            expect(condensed.detailsOpacity, 0.0);
-            expect(condensed.searchActionReveal, 1.0);
-            // Row 1: In hand | Custody | Search toggle (48dp).
-            expect(condensed.inHand.rect.left, AppDimensions.pageMargin);
-            expect(condensed.custody.rect.top, condensed.inHand.rect.top);
-            expect(
-              condensed.custody.rect.left,
-              condensed.inHand.rect.right + AppShapes.groupGap,
-            );
-            expect(condensed.searchAction.rect.top, condensed.inHand.rect.top);
-            expect(
-              condensed.searchAction.rect.left,
-              condensed.custody.rect.right + AppShapes.groupGap,
-            );
-            expect(
-              condensed.searchAction.rect.right,
-              width - AppDimensions.pageMargin,
-            );
-            expect(
-              condensed.searchAction.rect.width,
-              AppDimensions.actionButtonSize,
-            );
-            // Row 2: 1x4 connected strip directly below Row 1.
-            final row2Top = condensed.inHand.rect.bottom + AppShapes.groupGap;
-            expect(condensed.due.rect.top, row2Top);
-            expect(condensed.overdue.rect.top, row2Top);
-            expect(condensed.receivable.rect.top, row2Top);
-            expect(condensed.settled.rect.top, row2Top);
-            expect(
-              condensed.overdue.rect.left,
-              condensed.due.rect.right + AppShapes.groupGap,
-            );
-            expect(
-              condensed.receivable.rect.left,
-              condensed.overdue.rect.right + AppShapes.groupGap,
-            );
-            expect(
-              condensed.settled.rect.left,
-              condensed.receivable.rect.right + AppShapes.groupGap,
-            );
-          }
+          final condensed = RDHubDockGeometry.compute(
+            width: width,
+            textScale: scale,
+            progress: 1.0,
+            isRtl: false,
+            isExpandedWide: false,
+          );
+          expectDisjointAndBounded(condensed, width: width);
+          expect(condensed.detailsFactor, 0.0);
+          expect(condensed.detailsOpacity, 0.0);
+          expect(condensed.searchActionReveal, 1.0);
+          // Row 1: In hand | Custody | Search toggle (48dp).
+          expect(condensed.inHand.rect.left, AppDimensions.pageMargin);
+          expect(condensed.custody.rect.top, condensed.inHand.rect.top);
+          expect(
+            condensed.custody.rect.left,
+            condensed.inHand.rect.right + AppShapes.groupGap,
+          );
+          expect(condensed.searchAction.rect.top, condensed.inHand.rect.top);
+          expect(
+            condensed.searchAction.rect.left,
+            condensed.custody.rect.right + AppShapes.groupGap,
+          );
+          expect(
+            condensed.searchAction.rect.right,
+            width - AppDimensions.pageMargin,
+          );
+          expect(
+            condensed.searchAction.rect.width,
+            AppDimensions.actionButtonSize,
+          );
+          // Row 2: 1x4 connected strip directly below Row 1.
+          final row2Top = condensed.inHand.rect.bottom + AppShapes.groupGap;
+          expect(condensed.due.rect.top, row2Top);
+          expect(condensed.overdue.rect.top, row2Top);
+          expect(condensed.receivable.rect.top, row2Top);
+          expect(condensed.settled.rect.top, row2Top);
+          expect(
+            condensed.overdue.rect.left,
+            condensed.due.rect.right + AppShapes.groupGap,
+          );
+          expect(
+            condensed.receivable.rect.left,
+            condensed.overdue.rect.right + AppShapes.groupGap,
+          );
+          expect(
+            condensed.settled.rect.left,
+            condensed.receivable.rect.right + AppShapes.groupGap,
+          );
         }
-      },
-    );
+      }
+    });
 
     test('wide desktop morphs Bento into 1-Row 7-Tile Dock', () {
       const width = 1280.0;
@@ -217,33 +211,30 @@ void main() {
       expect(rtl.overdue.rect.left, greaterThan(rtl.receivable.rect.right));
       expect(rtl.receivable.rect.left, greaterThan(rtl.settled.rect.right));
     });
-    test(
-      'all 7 dock slots stay strictly disjoint and bounded across EVERY mid-morph step (0.0..1.0) on mobile, desktop, and RTL',
-      () {
-        for (final isExpandedWide in const [false, true]) {
-          final widths = isExpandedWide
-              ? const [840.0, 1280.0]
-              : const [360.0, 412.0];
-          for (final width in widths) {
-            for (final scale in const [1.0, 1.3]) {
-              for (final isRtl in const [false, true]) {
-                for (var step = 0; step <= 20; step++) {
-                  final progress = step / 20.0;
-                  final g = RDHubDockGeometry.compute(
-                    width: width,
-                    textScale: scale,
-                    progress: progress,
-                    isRtl: isRtl,
-                    isExpandedWide: isExpandedWide,
-                  );
-                  expectDisjointAndBounded(g, width: width);
-                }
+    test('all 7 dock slots stay strictly disjoint and bounded across EVERY mid-morph step (0.0..1.0) on mobile, desktop, and RTL', () {
+      for (final isExpandedWide in const [false, true]) {
+        final widths = isExpandedWide
+            ? const [840.0, 1280.0]
+            : const [360.0, 412.0];
+        for (final width in widths) {
+          for (final scale in const [1.0, 1.3]) {
+            for (final isRtl in const [false, true]) {
+              for (var step = 0; step <= 20; step++) {
+                final progress = step / 20.0;
+                final g = RDHubDockGeometry.compute(
+                  width: width,
+                  textScale: scale,
+                  progress: progress,
+                  isRtl: isRtl,
+                  isExpandedWide: isExpandedWide,
+                );
+                expectDisjointAndBounded(g, width: width);
               }
             }
           }
         }
-      },
-    );
+      }
+    });
 
     test('clamps widths safely to >= 0 for degenerate zero/tiny widths', () {
       for (final isExpandedWide in const [false, true]) {

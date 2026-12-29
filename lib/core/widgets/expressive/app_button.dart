@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/components/buttons/m3e_buttons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
@@ -21,14 +20,13 @@ enum AppButtonSize {
   large,
 }
 
-/// A Material 3 Expressive button: a pill that pulls its corners in on a spring while it
-/// is pressed.
+/// A Material 3 Expressive button backed by official `material_ui` buttons
+/// (`FilledButton`, `FilledButton.tonal`, `OutlinedButton`, and `TextButton`) using
+/// `StyleVariant.material3Expressive`.
 ///
-/// One widget covers what `FilledButton`, `FilledButton.tonal`, `OutlinedButton` and
-/// `TextButton` did, so every action in the app shares the same shape, motion and sizes.
-/// The label stays on one line and scales down when the button is too narrow for it.
-/// The official `material_ui` buttons have no Expressive variant yet (only `ElevatedButton`
-/// does); when they do, this wrapper is the one place to switch.
+/// One wrapper keeps every action in the app on the same sizes, destructive color roles,
+/// inline loading indicator, non-truncating `FittedBox.scaleDown` rupee labels, and
+/// merged Tooltip / toggle semantics.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -144,18 +142,11 @@ class AppButton extends StatelessWidget {
   /// above it starts. The button keeps its size and its pressed shape hangs over that edge.
   final bool flushStart;
 
-  M3EButtonStyle get _style => switch (variant) {
-    AppButtonVariant.filled => M3EButtonStyle.filled,
-    AppButtonVariant.tonal => M3EButtonStyle.tonal,
-    AppButtonVariant.outlined => M3EButtonStyle.outlined,
-    AppButtonVariant.text => M3EButtonStyle.text,
-  };
-
-  M3EButtonSize get _size => switch (size) {
-    AppButtonSize.extraSmall => M3EButtonSize.xs,
-    AppButtonSize.small => M3EButtonSize.sm,
-    AppButtonSize.medium => M3EButtonSize.md,
-    AppButtonSize.large => M3EButtonSize.lg,
+  ButtonSizeVariant get _sizeVariant => switch (size) {
+    AppButtonSize.extraSmall => ButtonSizeVariant.xSmall,
+    AppButtonSize.small => ButtonSizeVariant.small,
+    AppButtonSize.medium => ButtonSizeVariant.medium,
+    AppButtonSize.large => ButtonSizeVariant.large,
   };
 
   double get _iconSize => switch (size) {
@@ -193,59 +184,151 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isOn = selected ?? false;
-    // A toggle that is on takes the selected colours of a tonal toggle, the ones a selected
-    // segment of an `AppButtonGroup` has.
-    final colors = isOn
-        ? (background: scheme.secondary, foreground: scheme.onSecondary)
+    final colors = selected != null
+        ? (background: null, foreground: null)
         : _colors(scheme);
-    final decoration = (colors.background != null || colors.foreground != null)
-        ? M3EButtonDecoration.styleFrom(
-            backgroundColor: colors.background,
-            foregroundColor: colors.foreground,
-          )
-        : null;
+    final effectiveOnPressed = isLoading ? null : onPressed;
 
     final Widget? leading = isLoading
-        ? AppLoadingIndicator(size: _iconSize, color: colors.foreground)
+        ? Builder(
+            builder: (context) => AppLoadingIndicator(
+              size: _iconSize,
+              color: IconTheme.of(context).color,
+            ),
+          )
         : icon != null
-        ? AppIcon(icon!, size: _iconSize, color: colors.foreground)
+        ? AppIcon(icon!, size: _iconSize)
         : null;
 
-    final button = M3EButton(
-      onPressed: isLoading ? null : onPressed,
-      enabled: onPressed != null,
-      style: _style,
-      size: _size,
-      // A toggle is drawn as a standard button with the selected colours and shape, not
-      // through the package's `isSelected`. On its own, outside a group, that path sizes
-      // the content box by aspect ratio and the button comes out about twice as wide as
-      // its label.
-      shape: isOn ? M3EButtonShape.square : M3EButtonShape.round,
-      decoration: decoration,
-      icon: leading,
-      // A label that does not fit shrinks; it is never cut. Labels carry amounts
-      // ("Collect ₹1,25,000"), and an ellipsis there hides the money.
-      label: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.visible,
-        ),
+    // A label that does not fit shrinks; it is never cut. Labels carry amounts
+    // ("Collect ₹1,25,000"), and an ellipsis there hides the money.
+    final labelWidget = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.visible,
       ),
     );
 
-    // The official Tooltip (the one `find.byTooltip` looks for), merged with the button so
-    // a screen reader gets one node carrying the label, the tooltip and the action. The
-    // community tooltip only labels its own bubble. A toggle's state joins the same node.
+    final Widget button;
+    if (selected != null) {
+      final style = FilledButton.styleFrom(
+        sizeVariant: _sizeVariant,
+        shapeVariant: ButtonShapeVariant.round,
+      );
+      button = leading != null
+          ? FilledButton.tonalIcon(
+              onPressed: effectiveOnPressed,
+              isSelected: selected,
+              style: style,
+              icon: leading,
+              label: labelWidget,
+            )
+          : FilledButton.tonal(
+              onPressed: effectiveOnPressed,
+              isSelected: selected,
+              style: style,
+              child: labelWidget,
+            );
+    } else {
+      button = switch (variant) {
+        AppButtonVariant.filled => () {
+          final style = FilledButton.styleFrom(
+            sizeVariant: _sizeVariant,
+            shapeVariant: ButtonShapeVariant.round,
+            backgroundColor: colors.background,
+            foregroundColor: colors.foreground,
+          );
+          return leading != null
+              ? FilledButton.icon(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  icon: leading,
+                  label: labelWidget,
+                )
+              : FilledButton(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  child: labelWidget,
+                );
+        }(),
+        AppButtonVariant.tonal => () {
+          final style = FilledButton.styleFrom(
+            sizeVariant: _sizeVariant,
+            shapeVariant: ButtonShapeVariant.round,
+            backgroundColor: colors.background,
+            foregroundColor: colors.foreground,
+          );
+          return leading != null
+              ? FilledButton.tonalIcon(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  icon: leading,
+                  label: labelWidget,
+                )
+              : FilledButton.tonal(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  child: labelWidget,
+                );
+        }(),
+        AppButtonVariant.outlined => () {
+          final style = OutlinedButton.styleFrom(
+            sizeVariant: _sizeVariant,
+            shapeVariant: ButtonShapeVariant.round,
+            backgroundColor: colors.background,
+            disabledBackgroundColor: colors.background != null
+                ? scheme.onSurface.withValues(alpha: 0.1)
+                : null,
+            foregroundColor: colors.foreground,
+          );
+          return leading != null
+              ? OutlinedButton.icon(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  icon: leading,
+                  label: labelWidget,
+                )
+              : OutlinedButton(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  child: labelWidget,
+                );
+        }(),
+        AppButtonVariant.text => () {
+          final style = TextButton.styleFrom(
+            sizeVariant: _sizeVariant,
+            shapeVariant: ButtonShapeVariant.round,
+            backgroundColor: colors.background,
+            disabledBackgroundColor: colors.background != null
+                ? scheme.onSurface.withValues(alpha: 0.1)
+                : null,
+            foregroundColor: colors.foreground,
+          );
+          return leading != null
+              ? TextButton.icon(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  icon: leading,
+                  label: labelWidget,
+                )
+              : TextButton(
+                  onPressed: effectiveOnPressed,
+                  style: style,
+                  child: labelWidget,
+                );
+        }(),
+      };
+    }
+
+    // Wrap Tooltip and toggle buttons in MergeSemantics so a screen reader gets one node
+    // carrying the label, tooltip, selected state, and tap action (and `find.byTooltip`
+    // resolves cleanly in widget tests).
     Widget labelled = button;
     if (tooltip != null) {
       labelled = Tooltip(message: tooltip, child: labelled);
-    }
-    if (selected != null) {
-      labelled = Semantics(selected: selected, child: labelled);
     }
     if (tooltip != null || selected != null) {
       labelled = MergeSemantics(child: labelled);

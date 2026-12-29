@@ -119,9 +119,8 @@ class _AppMenuState extends State<AppMenu> {
         : m3eOverlayRectFor(anchorContext);
     if (_isOpen || anchor == null) return;
 
-    final theme = M3ETheme.of(
-      context,
-    ).menuTheme.metricsFor(M3EMenuVariant.vertical);
+    final theme = M3ETheme.of(context).menuTheme
+        .metricsFor(M3EMenuVariant.vertical);
     final room = MediaQuery.sizeOf(context).width - 2 * _edgeGap;
     final width = math.max(
       theme.minWidth,

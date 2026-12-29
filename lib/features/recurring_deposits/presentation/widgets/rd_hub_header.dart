@@ -58,9 +58,9 @@ class RDHubHeaderSliver extends StatelessWidget {
     if (RDHubLayout.isLargeText(context)) {
       return SliverToBoxAdapter(child: RDHubHeader(key: fallbackHeaderKey));
     }
-    final textScale = MediaQuery.textScalerOf(
-      context,
-    ).scale(1.0).clamp(1.0, AppDimensions.largeTextScale);
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, AppDimensions.largeTextScale);
 
     return SliverLayoutBuilder(
       builder: (context, constraints) {

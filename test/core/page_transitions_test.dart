@@ -1,4 +1,3 @@
-import 'package:animations/animations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
@@ -39,10 +38,10 @@ void main() {
         ]) {
           expect(
             builders[desktop],
-            isA<SharedAxisPageTransitionsBuilder>().having(
-              (builder) => builder.transitionType,
-              'transitionType',
-              SharedAxisTransitionType.horizontal,
+            isA<FadeForwardsPageTransitionsBuilder>().having(
+              (builder) => builder.allowSnapshotting,
+              'allowSnapshotting',
+              isFalse,
             ),
             reason: '$desktop',
           );
@@ -117,7 +116,7 @@ void main() {
         );
         expect(
           nativeTheme.builders[TargetPlatform.macOS],
-          isA<SharedAxisPageTransitionsBuilder>(),
+          isA<FadeForwardsPageTransitionsBuilder>(),
         );
       },
     );

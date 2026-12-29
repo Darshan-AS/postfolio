@@ -114,26 +114,23 @@ void main() {
     expect(schemeShapes, isNot(contains(AppAvatarShape.neutral)));
   });
 
-  test(
-    'a person\'s shape comes from their name: always the same one, never a scheme\'s',
-    () {
-      final names = [
-        for (final customer in source.customers) customer.name,
-        'A',
-        'Zoya',
-        'Venkateshwara Subramanian',
-        'ಕಿರಣ್',
-        '',
-      ];
-      for (final name in names) {
-        final shape = AppAvatarShape.forPerson(name);
-        expect(AppAvatarShape.forPerson(name), shape);
-        expect(schemeShapes, isNot(contains(shape)), reason: name);
-        expect(shape, isNot(AppAvatarShape.neutral), reason: name);
-        expect(shape, isNot(AppAvatarShape.puffy), reason: name);
-      }
-    },
-  );
+  test('a person\'s shape comes from their name: always the same one, never a scheme\'s', () {
+    final names = [
+      for (final customer in source.customers) customer.name,
+      'A',
+      'Zoya',
+      'Venkateshwara Subramanian',
+      'ಕಿರಣ್',
+      '',
+    ];
+    for (final name in names) {
+      final shape = AppAvatarShape.forPerson(name);
+      expect(AppAvatarShape.forPerson(name), shape);
+      expect(schemeShapes, isNot(contains(shape)), reason: name);
+      expect(shape, isNot(AppAvatarShape.neutral), reason: name);
+      expect(shape, isNot(AppAvatarShape.puffy), reason: name);
+    }
+  });
 
   testWidgets(
     'the customer list shows a mix of shapes, each customer their own',
@@ -165,23 +162,20 @@ void main() {
     ('a settled month', DateTime(2026, 4, 20)),
     ('a month with arrears', DateTime(2026, 10, 20)),
   ]) {
-    testWidgets(
-      'Monthly Hub rows have the recurring scheme\'s shape whatever their status '
-      '($name)',
-      (tester) async {
-        await pumpScreen(
-          tester,
-          const RecurringDepositsScreen(initialView: 'hub'),
-          now: now,
-        );
-        final rows = find.descendant(
-          of: find.byType(RDMonthlyOperationsView),
-          matching: find.byType(EntityListTile),
-        );
-        expect(rows, findsWidgets);
-        expect(shapesIn(tester, rows), {rdShape});
-      },
-    );
+    testWidgets('Monthly Hub rows have the recurring scheme\'s shape whatever their status '
+        '($name)', (tester) async {
+      await pumpScreen(
+        tester,
+        const RecurringDepositsScreen(initialView: 'hub'),
+        now: now,
+      );
+      final rows = find.descendant(
+        of: find.byType(RDMonthlyOperationsView),
+        matching: find.byType(EntityListTile),
+      );
+      expect(rows, findsWidgets);
+      expect(shapesIn(tester, rows), {rdShape});
+    });
   }
 
   testWidgets('a payment\'s avatar is the plain shape: its mode is the icon', (

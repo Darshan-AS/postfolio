@@ -244,9 +244,9 @@ CustomerDepositsSummary customerDeposits(Ref ref, String customerId) {
         ..sort(RecurringDeposit.defaultCompare);
 
   return (
-    activeOneTime: List.unmodifiable(activeOneTime),
-    closedOneTime: List.unmodifiable(closedOneTime),
-    activeRecurring: List.unmodifiable(activeRecurring),
-    closedRecurring: List.unmodifiable(closedRecurring),
+    activeOneTime: List.unmodifiableOf(activeOneTime),
+    closedOneTime: List.unmodifiableOf(closedOneTime),
+    activeRecurring: List.unmodifiableOf(activeRecurring),
+    closedRecurring: List.unmodifiableOf(closedRecurring),
   );
 }

@@ -285,7 +285,7 @@ abstract final class SupabasePaginatedQuery {
       emitTimer ??= Timer(debounce, () {
         emitTimer = null;
         if (current && !controller.isClosed) {
-          controller.add(Success(List<T>.unmodifiable(rows.values)));
+          controller.add(Success(List<T>.unmodifiableOf(rows.values)));
         }
       });
     }
