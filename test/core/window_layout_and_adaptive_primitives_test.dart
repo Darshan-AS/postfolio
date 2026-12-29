@@ -12,13 +12,12 @@ import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
-import 'package:postfolio/core/widgets/layout/adaptive_grid.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/core/widgets/shells/list_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 
@@ -238,119 +237,235 @@ void main() {
     );
   });
 
-  group('AppAdaptiveSliverGrid row-aligned behavior', () {
-    test(
-      'computeAdaptiveColumnCount respects width, maxColumns, and largeText',
-      () {
-        expect(
-          computeAdaptiveColumnCount(
-            availableWidth: 380,
-            minTileWidth: 340,
-            crossAxisSpacing: 8,
-            maxColumns: 3,
-            isLargeText: false,
-          ),
-          1,
-        );
-        expect(
-          computeAdaptiveColumnCount(
-            availableWidth: 720,
-            minTileWidth: 340,
-            crossAxisSpacing: 8,
-            maxColumns: 3,
-            isLargeText: false,
-          ),
-          2,
-        );
-        expect(
-          computeAdaptiveColumnCount(
-            availableWidth: 1200,
-            minTileWidth: 340,
-            crossAxisSpacing: 8,
-            maxColumns: 3,
-            isLargeText: false,
-          ),
-          3,
-        );
-        expect(
-          computeAdaptiveColumnCount(
-            availableWidth: 1800,
-            minTileWidth: 340,
-            crossAxisSpacing: 8,
-            maxColumns: 3,
-            isLargeText: true,
-          ),
-          1,
-        );
-      },
-    );
+  group(
+    'TwoColumnFormBody, FormScreenBody, and ListDetailScaffold proportions',
+    () {
+      test(
+        'ListDetailScaffold.resolveListPaneWidth clamps across desktop widths',
+        () {
+          const large = WindowLayoutData(
+            widthClass: WindowWidthClass.large,
+            heightClass: WindowHeightClass.expanded,
+          );
+          const extraLarge = WindowLayoutData(
+            widthClass: WindowWidthClass.extraLarge,
+            heightClass: WindowHeightClass.expanded,
+          );
 
-    testWidgets(
-      'aligns card tops and bottoms per row on desktop and keeps 1-col seams on phone',
-      (tester) async {
-        final seenPositions = <AppGroupPosition>[];
-        Widget buildList() => Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              AppAdaptiveSliverGrid(
-                itemCount: 3,
-                minTileWidth: 340,
-                maxColumns: 3,
-                itemBuilder: (context, index, position) {
-                  seenPositions.add(position);
-                  return EntityListTile(
-                    key: ValueKey('card_$index'),
-                    position: position,
-                    indicatorColor: index == 0 ? Colors.teal : Colors.orange,
-                    title: index == 1
-                        ? 'Very Long Customer Name\nSecond Line Details\nThird Line Extra'
-                        : 'Short Name $index',
-                    footer: Text('Footer $index'),
-                  );
-                },
+          expect(
+            ListDetailScaffold.resolveListPaneWidth(
+              availableWidth: 960,
+              layout: large,
+            ),
+            AppDimensions.listPaneWidthLarge,
+          );
+          expect(
+            ListDetailScaffold.resolveListPaneWidth(
+              availableWidth: 1040,
+              layout: large,
+            ),
+            AppDimensions.listPaneWidthLarge,
+          );
+          expect(
+            ListDetailScaffold.resolveListPaneWidth(
+              availableWidth: 1440,
+              layout: extraLarge,
+            ),
+            AppDimensions.listPaneWidthMax,
+          );
+          expect(
+            ListDetailScaffold.resolveListPaneWidth(
+              availableWidth: 2000,
+              layout: extraLarge,
+            ),
+            AppDimensions.listPaneWidthMax,
+          );
+        },
+      );
+
+      testWidgets(
+        'TwoColumnFormBody aligns with FormScreenBody footer and preserves mobile section order across breakpoints',
+        (tester) async {
+          final formKey = GlobalKey<FormState>();
+          Widget buildForm() => Scaffold(
+            body: FormScreenBody(
+              isSaving: false,
+              submitLabel: 'Save',
+              hasSupportingPane: true,
+              expandedFooterWidth: AppPageWidth.workspace,
+              minSplitWidth: AppDimensions.minTwoPaneFormWidth,
+              onSave: () {},
+              child: TwoColumnFormBody(
+                formKey: formKey,
+                header: const SizedBox(
+                  key: ValueKey('form_header'),
+                  width: double.infinity,
+                  height: 40,
+                ),
+                stackedSections: const [
+                  SizedBox(
+                    key: ValueKey('sec_personal'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                  SizedBox(
+                    key: ValueKey('sec_identity'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                  SizedBox(
+                    key: ValueKey('sec_notes'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                ],
+                leftSections: const [
+                  SizedBox(
+                    key: ValueKey('sec_personal'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                  SizedBox(
+                    key: ValueKey('sec_notes'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                ],
+                rightSections: const [
+                  SizedBox(
+                    key: ValueKey('sec_identity'),
+                    width: double.infinity,
+                    height: 60,
+                  ),
+                ],
               ),
-            ],
-          ),
-        );
+            ),
+          );
 
-        // Phone: 1 column with positional M3E group corners.
-        seenPositions.clear();
-        await ViewportMatrix.pumpPreset(
-          tester,
-          ViewportMatrix.standardPhone,
-          buildList(),
-        );
-        expect(seenPositions.take(3).toList(), [
-          AppGroupPosition.first,
-          AppGroupPosition.middle,
-          AppGroupPosition.last,
-        ]);
+          // 900dp (< 960dp): stacked in canonical mobile order, header & Save right edges match.
+          await ViewportMatrix.pumpPreset(
+            tester,
+            const ViewportPreset(
+              name: '900dp stacked',
+              size: Size(900, 800),
+              expectedWidthClass: WindowWidthClass.expanded,
+              expectedHeightClass: WindowHeightClass.medium,
+            ),
+            buildForm(),
+          );
+          final header900 = tester.getRect(
+            find.byKey(const ValueKey('form_header')),
+          );
+          final save900 = tester.getRect(find.text('Save'));
+          final personal900 = tester.getRect(
+            find.byKey(const ValueKey('sec_personal')),
+          );
+          final identity900 = tester.getRect(
+            find.byKey(const ValueKey('sec_identity')),
+          );
+          final notes900 = tester.getRect(
+            find.byKey(const ValueKey('sec_notes')),
+          );
+          expect(header900.width, AppDimensions.maxFormWidth);
+          expect(identity900.top, greaterThan(personal900.bottom));
+          expect(notes900.top, greaterThan(identity900.bottom));
+          expect(save900.right, lessThanOrEqualTo(header900.right + 1.0));
 
-        // Desktop: 3 columns, every card in row 0 shares the exact same top and bottom edge.
-        seenPositions.clear();
-        await ViewportMatrix.pumpPreset(
-          tester,
-          ViewportMatrix.largeDesktop,
-          buildList(),
-        );
-        expect(
-          seenPositions.every((p) => p == AppGroupPosition.single),
-          isTrue,
-        );
-        final rect0 = tester.getRect(find.byKey(const ValueKey('card_0')));
-        final rect1 = tester.getRect(find.byKey(const ValueKey('card_1')));
-        final rect2 = tester.getRect(find.byKey(const ValueKey('card_2')));
-        expect(rect0.top, closeTo(rect1.top, 0.5));
-        expect(rect1.top, closeTo(rect2.top, 0.5));
-        expect(rect0.bottom, closeTo(rect1.bottom, 0.5));
-        expect(rect1.bottom, closeTo(rect2.bottom, 0.5));
-        // Footers align along the same horizontal baseline across columns.
-        final footer0 = tester.getRect(find.text('Footer 0'));
-        final footer1 = tester.getRect(find.text('Footer 1'));
-        expect(footer0.bottom, closeTo(footer1.bottom, 0.5));
-      },
-    );
-  });
+          // 980dp (>= 960dp, inside old 960..1007 dead-zone): BOTH body and footer split together.
+          await ViewportMatrix.pumpPreset(
+            tester,
+            const ViewportPreset(
+              name: '980dp split',
+              size: Size(980, 800),
+              expectedWidthClass: WindowWidthClass.expanded,
+              expectedHeightClass: WindowHeightClass.medium,
+            ),
+            buildForm(),
+          );
+          final personal980 = tester.getRect(
+            find.byKey(const ValueKey('sec_personal')),
+          );
+          final identity980 = tester.getRect(
+            find.byKey(const ValueKey('sec_identity')),
+          );
+          expect(identity980.left, greaterThan(personal980.right));
+
+          // 1280dp @ 1.0x: split to 1120dp workspace width.
+          await ViewportMatrix.pumpPreset(
+            tester,
+            const ViewportPreset(
+              name: '1280dp split',
+              size: Size(1280, 800),
+              expectedWidthClass: WindowWidthClass.large,
+              expectedHeightClass: WindowHeightClass.medium,
+            ),
+            buildForm(),
+          );
+          final header1280 = tester.getRect(
+            find.byKey(const ValueKey('form_header')),
+          );
+          expect(header1280.width, AppDimensions.maxWorkspaceWidth);
+
+          // 1280dp @ 2.0x text: stacks back to 720dp reading width in canonical mobile order.
+          await ViewportMatrix.pumpPreset(
+            tester,
+            const ViewportPreset(
+              name: '1280dp 2.0x',
+              size: Size(1280, 800),
+              expectedWidthClass: WindowWidthClass.large,
+              expectedHeightClass: WindowHeightClass.medium,
+              textScale: 2.0,
+            ),
+            buildForm(),
+          );
+          final header2x = tester.getRect(
+            find.byKey(const ValueKey('form_header')),
+          );
+          final identity2x = tester.getRect(
+            find.byKey(const ValueKey('sec_identity')),
+          );
+          final notes2x = tester.getRect(
+            find.byKey(const ValueKey('sec_notes')),
+          );
+          expect(header2x.width, AppDimensions.maxFormWidth);
+          expect(notes2x.top, greaterThan(identity2x.bottom));
+        },
+      );
+
+      testWidgets(
+        'embedded EntityDetailScaffold caps content width at AppPageWidth.reading (720dp)',
+        (tester) async {
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.extraLargeDesktop,
+            Scaffold(
+              body: EntityDetailScaffold(
+                appBarTitle: 'Detail',
+                embedded: true,
+                onEdit: () {},
+                onDelete: () async => null,
+                deleteDialogTitle: 'Delete',
+                deleteDialogContent: 'Confirm',
+                header: const SizedBox(
+                  key: ValueKey('embedded_detail_header'),
+                  width: double.infinity,
+                  height: 60,
+                ),
+                body: const [Text('Section')],
+              ),
+            ),
+          );
+
+          expect(
+            tester
+                .getRect(find.byKey(const ValueKey('embedded_detail_header')))
+                .width,
+            AppDimensions.maxFormWidth,
+          );
+        },
+      );
+    },
+  );
 
   group('SupportingPaneScaffold and ListDetailScaffold', () {
     testWidgets(

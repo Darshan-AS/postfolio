@@ -6,7 +6,6 @@ import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
-import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -14,10 +13,8 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
-import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
-import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
 import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 
@@ -89,48 +86,33 @@ class _CustomerForm extends HookConsumerWidget {
         ? '${t.customers.fields.cif}: ${editCustomer.cifNumber!.trim()}'
         : editCustomer.phone?.toPhoneFormat();
 
-    final paneGap = WindowLayout.paneGapOf(context);
-    final leftColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildPersonalInfo(
-          context,
-          nameController: state.nameController,
-          phoneController: state.phoneController,
-          emailController: state.emailController,
-          dateOfBirthController: state.dateOfBirthController,
-          addressController: state.addressController,
-          onSelectDate: () => state.selectDate(context),
-          onClearDate: state.clearDate,
-        ),
-        AppSpacings.gapLg,
-        _buildNotes(notesController: state.notesController),
-      ],
+    final personalInfo = _buildPersonalInfo(
+      context,
+      nameController: state.nameController,
+      phoneController: state.phoneController,
+      emailController: state.emailController,
+      dateOfBirthController: state.dateOfBirthController,
+      addressController: state.addressController,
+      onSelectDate: () => state.selectDate(context),
+      onClearDate: state.clearDate,
     );
-
-    final rightColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildIdentityDocuments(
-          context,
-          cifNumberController: state.cifNumberController,
-          aadhaarNumberController: state.aadhaarNumberController,
-          panNumberController: state.panNumberController,
-        ),
-        AppSpacings.gapLg,
-        _buildSavingsBank(
-          savingsAccountNumberController: state.savingsAccountNumberController,
-          nominees: state.nominees,
-        ),
-        AppSpacings.gapLg,
-        NomineesInputSection(
-          nominees: state.nominees.value,
-          onChanged: (newNominees) {
-            state.nominees.value = newNominees;
-          },
-        ),
-      ],
+    final identityDocuments = _buildIdentityDocuments(
+      context,
+      cifNumberController: state.cifNumberController,
+      aadhaarNumberController: state.aadhaarNumberController,
+      panNumberController: state.panNumberController,
     );
+    final savingsBank = _buildSavingsBank(
+      savingsAccountNumberController: state.savingsAccountNumberController,
+      nominees: state.nominees,
+    );
+    final nominees = NomineesInputSection(
+      nominees: state.nominees.value,
+      onChanged: (newNominees) {
+        state.nominees.value = newNominees;
+      },
+    );
+    final notes = _buildNotes(notesController: state.notesController);
 
     return UnsavedChangesPopScope(
       isDirty: isDirty && !state.isSaving.value,
@@ -151,39 +133,29 @@ class _CustomerForm extends HookConsumerWidget {
           expandedFooterWidth: AppPageWidth.workspace,
           minSplitWidth: AppDimensions.minTwoPaneFormWidth,
           onSave: () => state.save(context),
-          child: AppScrollPage(
-            width: AppPageWidth.workspace,
-            safeArea: false,
-            bottomPadding: AppDimensions.paddingLg,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Form(
-              key: state.formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (editCustomer != null) ...[
-                    EntityListTile(
-                      leadingText: editCustomer.name.isNotEmpty
-                          ? editCustomer.name[0].toUpperCase()
-                          : '?',
-                      leadingShape: AppAvatarShape.forPerson(editCustomer.name),
-                      title: editCustomer.name,
-                      subtitle: editSubtitle != null && editSubtitle.isNotEmpty
-                          ? Text(editSubtitle)
-                          : null,
-                    ),
-                    AppSpacings.gapLg,
-                  ],
-                  AdaptivePair(
-                    minPairWidth: AppDimensions.minTwoPaneFormWidth,
-                    spacing: paneGap,
-                    stackedSpacing: AppDimensions.paddingLg,
-                    left: leftColumn,
-                    right: rightColumn,
+          child: TwoColumnFormBody(
+            formKey: state.formKey,
+            header: editCustomer == null
+                ? null
+                : EntityListTile(
+                    leadingText: editCustomer.name.isNotEmpty
+                        ? editCustomer.name[0].toUpperCase()
+                        : '?',
+                    leadingShape: AppAvatarShape.forPerson(editCustomer.name),
+                    title: editCustomer.name,
+                    subtitle: editSubtitle != null && editSubtitle.isNotEmpty
+                        ? Text(editSubtitle)
+                        : null,
                   ),
-                ],
-              ),
-            ),
+            stackedSections: [
+              personalInfo,
+              identityDocuments,
+              savingsBank,
+              nominees,
+              notes,
+            ],
+            leftSections: [personalInfo, notes],
+            rightSections: [identityDocuments, savingsBank, nominees],
           ),
         ),
       ),
@@ -223,6 +195,7 @@ Widget _buildPersonalInfo(
       ),
       AppSpacings.gapLg,
       AppFormRow(
+        minPairWidth: AppDimensions.minWideFormPairWidth,
         left: AppTextField(
           controller: phoneController,
           labelText: t.customers.fields.phoneNumber,

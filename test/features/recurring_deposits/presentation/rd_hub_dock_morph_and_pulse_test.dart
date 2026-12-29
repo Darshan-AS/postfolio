@@ -792,6 +792,33 @@ void main() {
         // Accounts flow strictly vertically in 1 sequential column (no multi-col grid).
         expect(secondCardRect.left, closeTo(firstCardRect.left, 1.0));
         expect(secondCardRect.top, greaterThan(firstCardRect.bottom));
+        // Right stream keeps AlwaysScrollableScrollPhysics for pull-to-refresh.
+        final streamScroll = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(streamScroll.physics, isA<AlwaysScrollableScrollPhysics>());
+        // Scrolling down and toggling a filter jumps back to 0.0 cleanly.
+        streamScroll.controller!.jumpTo(200);
+        await tester.pump();
+        expect(streamScroll.controller!.offset, greaterThan(0));
+        await tester.tap(find.text(ops.kpis.overdue));
+        await tester.pump();
+        expect(streamScroll.controller!.offset, 0.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop workbench (>=1040dp) renders cleanly at 1.3x text with zero overflow',
+      (tester) async {
+        await pumpHub(
+          tester,
+          width: 1280,
+          height: 800,
+          textScale: 1.3,
+          disableAnimations: true,
+        );
+        expect(find.byType(RDMonthlyOperationCard), findsWidgets);
         expect(tester.takeException(), isNull);
       },
     );

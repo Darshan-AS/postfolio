@@ -521,36 +521,6 @@ void main() {
     expect(canvaskitCache, isNot(contains('immutable')));
   });
 
-  test('only lib/core/widgets/layout/adaptive_grid.dart imports flutter_staggered_grid_view', () {
-    const allowedPath = 'lib/core/widgets/layout/adaptive_grid.dart';
-    final offenders = <String>[];
-    var wrapperUsesIt = false;
-
-    for (final file in handWrittenDartFiles('lib')) {
-      final path = file.path.replaceAll(r'\', '/');
-      final importsIt = file.readAsLinesSync().any(
-        (line) =>
-            (line.startsWith('import ') || line.startsWith('export ')) &&
-            line.contains('package:flutter_staggered_grid_view/'),
-      );
-      if (!importsIt) continue;
-      if (path == allowedPath) {
-        wrapperUsesIt = true;
-      } else {
-        offenders.add(path);
-      }
-    }
-
-    expect(
-      offenders,
-      isEmpty,
-      reason:
-          'Use AppAdaptiveSliverGrid ($allowedPath) instead '
-          'of importing flutter_staggered_grid_view directly (.agents/rules/ui.md §1).',
-    );
-    expect(wrapperUsesIt, isTrue);
-  });
-
   test('feature UI uses WindowLayout / canonical layout templates instead of raw breakpoint checks', () {
     // Pure scroll-morphing geometry engine for the Monthly Hub 7-slot dock.
     const allowedPaths = {
@@ -583,9 +553,10 @@ void main() {
       isEmpty,
       reason:
           'Use WindowLayout (lib/core/layout/window_layout.dart) and canonical '
-          'layout templates (AppPageContainer, AdaptivePair, AppAdaptiveSliverGrid, '
-          'SupportingPaneScaffold, ListDetailScaffold) instead of raw width/breakpoint '
-          'branching in lib/features/ (.agents/rules/ui.md §1).',
+          'layout templates (AppPageContainer, AdaptivePair, '
+          'SupportingPaneScaffold, ListDetailScaffold, TwoColumnFormBody) instead '
+          'of raw width/breakpoint branching in lib/features/ '
+          '(.agents/rules/ui.md §1).',
     );
     expect(checkedFiles, greaterThan(0));
   });

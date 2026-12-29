@@ -8,6 +8,8 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/presentation/screens/login_screen.dart';
@@ -465,6 +467,23 @@ void main() {
             lessThanOrEqualTo(40.0),
             reason:
                 '${entry.name} SearchBar should span the List-Detail master pane width',
+          );
+          // Desktop Large+ promotes the Create CTA to ShellAppBar and omits the
+          // overlapping floating AppExtendedFab.
+          expect(
+            find.descendant(
+              of: find.byType(ShellAppBar),
+              matching: find.byType(AppButton),
+            ),
+            findsOneWidget,
+            reason:
+                '${entry.name} should host desktop Create CTA in ShellAppBar',
+          );
+          expect(
+            find.byType(FloatingActionButton),
+            findsNothing,
+            reason:
+                '${entry.name} should omit mobile FAB when ShellAppBar Create CTA is shown',
           );
 
           final tiles = find.byType(EntityListTile);

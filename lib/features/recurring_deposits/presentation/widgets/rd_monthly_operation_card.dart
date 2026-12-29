@@ -32,12 +32,12 @@ typedef RDOperationActionSpec = ({
 /// from [RDMonthlyOperationItem].
 ///
 /// Layout:
-/// * Leading avatar: `#<serial>` inside the scheme shape + status colour.
-/// * Title / subtitle: Customer name, `Inst <installment> · A/c …XXXX · <due date>`.
-/// * Top-right money column: headline amount + base `/mo` sub-label.
-/// * Footer left: uniform-tonal 2-step flipbook track (`Customer | PO`).
-/// * Footer right: Call icon (when customer phone is present) beside filled
-///   `Collect` on unpaid rows or tonal `Deposit` on collected rows.
+/// * Narrow (`< 780 dp * textScale` or `isLargeText`): two-row card with `#<serial>` avatar,
+///   customer name/due subtitle, top-right money column, and footer carrying the 2-step
+///   status capsule beside Call / Collect / Deposit actions.
+/// * Wide desktop workbench (`>= 780 dp * textScale` and `!isLargeText`): dense single-row
+///   horizontal ledger aligning status capsule, rupee amount, Call, and Collect/Deposit
+///   down straight vertical columns without truncating rupee captions.
 class RDMonthlyOperationCard extends StatelessWidget {
   final RDMonthlyOperationItem item;
   final DateTime evaluationDate;
@@ -386,8 +386,6 @@ class RDMonthlyOperationCard extends StatelessWidget {
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ],

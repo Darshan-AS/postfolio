@@ -12,10 +12,10 @@ import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 ///   only [listPaneBuilder] (`isTwoPane: false`), leaving route pushes,
 ///   `EntityHero` flights, and Android predictive back untouched.
 /// * At or above [minTwoPaneWidth] (typically `Large+` viewports beside the
-///   navigation rail): splits into a fixed-width master list pane on the left
-///   and a live detail workspace on the right, respecting vertical foldable
-///   hinges when present and isolating scroll ownership via
-///   [PrimaryScrollController.none].
+///   navigation rail): splits into a proportional master list pane (`42%`,
+///   clamped `440–540 dp`) on the left and a live detail workspace on the right
+///   inside a `1440 dp` max canvas, respecting vertical foldable hinges when
+///   present and isolating scroll ownership via [PrimaryScrollController.none].
 ///
 /// Selection resolution automatically falls back to [fallbackSelectedId] (the
 /// first visible item in the list) whenever [selectedId] is null or not present

@@ -32,8 +32,8 @@ class AppDimensions {
   static const double minTwoPaneFormWidth = 960.0;
   static const double minHubWorkbenchWidth = 1040.0;
   static const double minWideHubCardWidth = 780.0;
-  static const double minAlignedGridTileWidth = 340.0;
   static const double minFormPairWidth = 260.0;
+  static const double minWideFormPairWidth = 380.0;
   static const double minStatCardWidth = 140.0;
 
   // Components

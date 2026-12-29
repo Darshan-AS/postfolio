@@ -5,6 +5,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
@@ -156,6 +157,95 @@ class FormScreenBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Canonical two-column desktop / single-column mobile form scroll body.
+///
+/// Evaluates the exact same unpadded [SupportingPaneScaffold.canSplit] predicate
+/// as [FormScreenBody] so the form content width (`reading` vs `workspace`) and
+/// the sticky Save footer always align pixel-for-pixel with zero split dead-zone,
+/// while preserving the canonical mobile [stackedSections] reading order when
+/// collapsed to one column.
+class TwoColumnFormBody extends StatelessWidget {
+  const TwoColumnFormBody({
+    super.key,
+    required this.formKey,
+    this.header,
+    required this.stackedSections,
+    required this.leftSections,
+    required this.rightSections,
+    this.footerNote,
+    this.minSplitWidth = AppDimensions.minTwoPaneFormWidth,
+    this.workspaceWidth = AppPageWidth.workspace,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final Widget? header;
+  final List<Widget> stackedSections;
+  final List<Widget> leftSections;
+  final List<Widget> rightSections;
+  final Widget? footerNote;
+  final double minSplitWidth;
+  final AppPageWidth workspaceWidth;
+
+  static List<Widget> _spaced(List<Widget> sections) => [
+    for (var i = 0; i < sections.length; i++) ...[
+      if (i > 0) AppSpacings.gapLg,
+      sections[i],
+    ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final paneGap = WindowLayout.paneGapOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isSplit = SupportingPaneScaffold.canSplit(
+          context,
+          availableWidth: constraints.maxWidth,
+          minTwoPaneWidth: minSplitWidth,
+        );
+
+        return AppScrollPage(
+          width: isSplit ? workspaceWidth : AppPageWidth.reading,
+          safeArea: false,
+          bottomPadding: AppDimensions.paddingLg,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header != null) ...[header!, AppSpacings.gapLg],
+                if (isSplit)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _spaced(leftSections),
+                        ),
+                      ),
+                      SizedBox(width: paneGap),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _spaced(rightSections),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  ..._spaced(stackedSections),
+                if (footerNote != null) ...[AppSpacings.gapMd, footerNote!],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

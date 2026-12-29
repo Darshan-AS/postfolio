@@ -176,7 +176,7 @@ class CustomersScreen extends HookConsumerWidget {
           if (showHeaderCreate)
             Padding(
               padding: const EdgeInsetsDirectional.only(
-                end: AppDimensions.paddingMd,
+                end: AppDimensions.paddingLg,
               ),
               child: Center(
                 child: AppButton(

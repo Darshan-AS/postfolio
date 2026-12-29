@@ -19,7 +19,7 @@ enum AppPageWidth {
   /// Full expanded Bento / aligned-grid / supporting-pane canvas (`1440 dp`).
   expanded(AppDimensions.maxExpandedCanvasWidth),
 
-  /// Edge-to-edge workspace (e.g. Two-Pane List-Detail).
+  /// Edge-to-edge full-width canvas.
   full(double.infinity);
 
   const AppPageWidth(this.maxWidth);

@@ -1,6 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
@@ -8,9 +7,7 @@ import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
-import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
-import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
 import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
@@ -77,7 +74,11 @@ class _ProfileForm extends HookConsumerWidget {
       t.settings.profileFields.emailManagedByGoogle,
     ].join(t.format.bulletSeparator);
 
-    final paneGap = WindowLayout.paneGapOf(context);
+    final personal = ProfilePersonalFormSection(form: form);
+    final agency = ProfileAgencyFormSection(form: form);
+    final kyc = ProfileKycFormSection(form: form);
+    final notes = ProfileNotesFormSection(form: form);
+
     return UnsavedChangesPopScope(
       isDirty: form.isDirty && !form.isSaving.value,
       child: Scaffold(
@@ -91,60 +92,34 @@ class _ProfileForm extends HookConsumerWidget {
           expandedFooterWidth: AppPageWidth.workspace,
           minSplitWidth: AppDimensions.minTwoPaneFormWidth,
           onSave: form.save,
-          child: AppScrollPage(
-            width: AppPageWidth.workspace,
-            safeArea: false,
-            bottomPadding: AppDimensions.paddingLg,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Form(
-              key: form.formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EntityListTile(
-                    leading: AppShapeAvatar(
-                      size: AppDimensions.avatarMd,
-                      shape: AppAvatarShape.cookie9,
-                      backgroundColor: scheme.primaryContainer,
-                      foregroundColor: scheme.onPrimaryContainer,
-                      child: AgentAvatarPhoto(
-                        initial: avatarInitial,
-                        photoUrl: photoUrl,
-                      ),
-                    ),
-                    title: displayName.isNotEmpty ? displayName : avatarInitial,
-                    subtitle: Text(accountSubtitle),
-                  ),
-                  AppSpacings.gapLg,
-                  AdaptivePair(
-                    minPairWidth: AppDimensions.minTwoPaneFormWidth,
-                    spacing: paneGap,
-                    stackedSpacing: AppDimensions.paddingLg,
-                    left: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ProfilePersonalFormSection(form: form),
-                        AppSpacings.gapLg,
-                        ProfileKycFormSection(form: form),
-                        AppSpacings.gapLg,
-                        ProfileNotesFormSection(form: form),
-                      ],
-                    ),
-                    right: ProfileAgencyFormSection(form: form),
-                  ),
-                  if (isDemoMode) ...[
-                    AppSpacings.gapMd,
-                    Text(
-                      t.settings.demoProfileNotice,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ],
+          child: TwoColumnFormBody(
+            formKey: form.formKey,
+            header: EntityListTile(
+              leading: AppShapeAvatar(
+                size: AppDimensions.avatarMd,
+                shape: AppAvatarShape.cookie9,
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.onPrimaryContainer,
+                child: AgentAvatarPhoto(
+                  initial: avatarInitial,
+                  photoUrl: photoUrl,
+                ),
               ),
+              title: displayName.isNotEmpty ? displayName : avatarInitial,
+              subtitle: Text(accountSubtitle),
             ),
+            stackedSections: [personal, agency, kyc, notes],
+            leftSections: [personal, kyc, notes],
+            rightSections: [agency],
+            footerNote: isDemoMode
+                ? Text(
+                    t.settings.demoProfileNotice,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  )
+                : null,
           ),
         ),
       ),

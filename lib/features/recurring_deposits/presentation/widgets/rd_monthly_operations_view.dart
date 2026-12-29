@@ -20,14 +20,14 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hu
 /// Monthly Hub shell. Composition only — each zone is its own consumer so a search
 /// keystroke rebuilds the toolbar + list and nothing else.
 ///
-/// * Zone 1 — [RDHubHeaderSliver]: morphs `In hand`, `Custody`, `🔍` Search toggle, and the
-///   4 cluster KPIs into a pinned 2-Row Micro-Dock (1-Row on wide desktop).
-/// * Zone 1b — Pinned spring search drawer: expands directly beneath the condensed dock when
-///   the user taps `🔍` while scrolled past the inline toolbar (0dp when closed).
-/// * Zone 2 — [RDHubPaidToPoStrip]: scrolls away (`‹ MMM yyyy › | Paid to PO`).
-/// * Zone 3 — [RDHubToolbar]: scrolls away inline (`AppSearchBar`, sort toggle, due window /
-///   in-hand payment mode pills), reclaiming vertical list space when scrolled.
-/// * Zone 4 — [RDHubList]: the rows.
+/// * Below [AppDimensions.minHubWorkbenchWidth] (`1040 dp`):
+///   - Zone 1 — [RDHubHeaderSliver]: morphs `In hand`, `Custody`, `🔍` Search toggle, and the
+///     4 cluster KPIs into a pinned 2-Row Micro-Dock (1-Row on `840..1039 dp`).
+///   - Zone 1b — Pinned spring search drawer beneath the condensed dock.
+///   - Zone 2 — [RDHubPaidToPoStrip], Zone 3 — [RDHubToolbar], Zone 4 — [RDHubList].
+/// * At or above [AppDimensions.minHubWorkbenchWidth] (`1040 dp`, when not unpinned):
+///   - Renders a 2-Pane Operations Workbench with a sticky left KPI/Month sidebar beside
+///     the pinned single-row toolbar and 1-column sequential horizontal ledger stream.
 class RDMonthlyOperationsView extends HookConsumerWidget {
   const RDMonthlyOperationsView({super.key});
 
@@ -228,92 +228,90 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       return null;
     }, [isUnpinned]);
 
-    return PopScope(
-      canPop: isUnpinned || !isSearchDrawerOpen.value,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !isUnpinned && isSearchDrawerOpen.value) {
-          closeSearchDrawer();
-        }
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          viewportWidthRef.value = constraints.maxWidth;
-          final isWorkbench =
-              !isUnpinned &&
-              constraints.maxWidth >= AppDimensions.minHubWorkbenchWidth;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        viewportWidthRef.value = constraints.maxWidth;
+        final isWorkbench =
+            !isUnpinned &&
+            constraints.maxWidth >= AppDimensions.minHubWorkbenchWidth;
 
-          if (isWorkbench) {
-            final pageMargin = WindowLayout.pageMarginOf(context);
-            final paneGap = WindowLayout.paneGapOf(context);
-            return Padding(
-              padding: EdgeInsets.symmetric(horizontal: pageMargin),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: AppDimensions.supportingPaneWidthLarge,
-                    child: AppRefreshIndicator(
-                      onRefresh: onRefresh,
-                      child: SingleChildScrollView(
-                        primary: false,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.only(
-                          bottom:
-                              AppDimensions.paddingXl +
-                              MediaQuery.viewPaddingOf(context).bottom,
-                        ),
-                        child: const Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            RDHubPaidToPoStrip(horizontalPadding: 0),
-                            RDHubHeader(progress: null, horizontalPadding: 0),
-                          ],
-                        ),
+        if (isWorkbench && isSearchDrawerOpen.value) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) closeSearchDrawer();
+          });
+        }
+
+        final Widget body;
+        if (isWorkbench) {
+          final pageMargin = WindowLayout.pageMarginOf(context);
+          final paneGap = WindowLayout.paneGapOf(context);
+          body = Padding(
+            padding: EdgeInsets.symmetric(horizontal: pageMargin),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: AppDimensions.supportingPaneWidthLarge,
+                  child: AppRefreshIndicator(
+                    onRefresh: onRefresh,
+                    child: SingleChildScrollView(
+                      primary: false,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.only(
+                        bottom:
+                            AppDimensions.paddingXl +
+                            MediaQuery.viewPaddingOf(context).bottom,
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          RDHubPaidToPoStrip(horizontalPadding: 0),
+                          RDHubHeader(progress: null, horizontalPadding: 0),
+                        ],
                       ),
                     ),
                   ),
-                  SizedBox(width: paneGap),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        RDHubToolbar(
-                          searchFocusNode: inlineSearchFocusNode,
-                          horizontalPadding: 0,
-                          inlineRowOnWide: true,
-                        ),
-                        Expanded(
-                          child: PrimaryScrollController(
-                            controller: scrollController,
-                            child: AppRefreshIndicator(
-                              onRefresh: onRefresh,
-                              child: CustomScrollView(
-                                key: PageStorageKey<String>(
-                                  'rd_monthly_hub_scroll_$sessionKey',
-                                ),
-                                controller: scrollController,
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.onDrag,
-                                slivers: const [
-                                  RDHubList(horizontalPadding: 0),
-                                ],
+                ),
+                SizedBox(width: paneGap),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      RDHubToolbar(
+                        searchFocusNode: inlineSearchFocusNode,
+                        horizontalPadding: 0,
+                        inlineRowOnWide: true,
+                      ),
+                      Expanded(
+                        child: PrimaryScrollController(
+                          controller: scrollController,
+                          child: AppRefreshIndicator(
+                            onRefresh: onRefresh,
+                            child: CustomScrollView(
+                              key: PageStorageKey<String>(
+                                'rd_monthly_hub_scroll_$sessionKey',
                               ),
+                              controller: scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              slivers: const [RDHubList(horizontalPadding: 0)],
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            );
-          }
-
+                ),
+              ],
+            ),
+          );
+        } else {
           final morphRange = isUnpinned ? 0.0 : currentMorphRange();
           final stabilizerRange = (!isUnpinned && isSearchDrawerOpen.value)
               ? currentToolbarOffscreenOffset()
               : morphRange;
-          return PrimaryScrollController(
+          body = PrimaryScrollController(
             controller: scrollController,
             child: AppRefreshIndicator(
               onRefresh: onRefresh,
@@ -399,8 +397,21 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
               ),
             ),
           );
-        },
-      ),
+        }
+
+        return PopScope(
+          canPop: isUnpinned || isWorkbench || !isSearchDrawerOpen.value,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop &&
+                !isUnpinned &&
+                !isWorkbench &&
+                isSearchDrawerOpen.value) {
+              closeSearchDrawer();
+            }
+          },
+          child: body,
+        );
+      },
     );
   }
 }

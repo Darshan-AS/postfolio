@@ -42,6 +42,7 @@ class ProfilePersonalFormSection extends ConsumerWidget {
         ),
         AppSpacings.gapLg,
         AppFormRow(
+          minPairWidth: AppDimensions.minWideFormPairWidth,
           left: AppTextField(
             controller: form.phoneController,
             labelText: t.settings.profileFields.phone,
@@ -125,6 +126,7 @@ class ProfileAgencyFormSection extends StatelessWidget {
             FormFieldSupportingText(t.settings.profileFields.agencyTypeHint),
             AppSpacings.gapLg,
             AppFormRow(
+              minPairWidth: AppDimensions.minWideFormPairWidth,
               left: AppTextField(
                 controller: form.agencyCodeController,
                 labelText: t.settings.profileFields.dopAgentId,
@@ -310,6 +312,7 @@ class _LicenseFormSection extends StatelessWidget {
           title: title,
           children: [
             AppFormRow(
+              minPairWidth: AppDimensions.minWideFormPairWidth,
               left: AppTextField(
                 controller: numberController,
                 labelText: numberLabel,
