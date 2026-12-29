@@ -824,6 +824,48 @@ void main() {
     );
 
     testWidgets(
+      'resizing from condensed drawer (<1040dp) into desktop workbench (>=1040dp) closes drawer and unblocks PopScope',
+      (tester) async {
+        await pumpHub(tester, width: 960, height: 800, disableAnimations: true);
+
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(
+          scrollView.controller!.position.maxScrollExtent,
+        );
+        await tester.pump();
+
+        PopScope findHubPopScope() => tester.widget<PopScope>(
+          find
+              .descendant(
+                of: find.byType(RDMonthlyOperationsView),
+                matching: find.byWidgetPredicate((w) => w is PopScope),
+              )
+              .first,
+        );
+
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+        expect(findHubPopScope().canPop, isFalse);
+
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(findHubPopScope().canPop, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'stopping mid-scroll inside the morph range snaps cleanly to expanded or condensed',
       (tester) async {
         await pumpHub(tester, disableAnimations: false);

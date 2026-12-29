@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_side_sheet.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
@@ -268,6 +269,13 @@ void main() {
           );
           expect(
             ListDetailScaffold.resolveListPaneWidth(
+              availableWidth: 1200,
+              layout: large,
+            ),
+            closeTo(504.0, 0.01),
+          );
+          expect(
+            ListDetailScaffold.resolveListPaneWidth(
               availableWidth: 1440,
               layout: extraLarge,
             ),
@@ -356,7 +364,7 @@ void main() {
           final header900 = tester.getRect(
             find.byKey(const ValueKey('form_header')),
           );
-          final save900 = tester.getRect(find.text('Save'));
+          final save900 = tester.getRect(find.byType(AppButton));
           final personal900 = tester.getRect(
             find.byKey(const ValueKey('sec_personal')),
           );
@@ -369,7 +377,7 @@ void main() {
           expect(header900.width, AppDimensions.maxFormWidth);
           expect(identity900.top, greaterThan(personal900.bottom));
           expect(notes900.top, greaterThan(identity900.bottom));
-          expect(save900.right, lessThanOrEqualTo(header900.right + 1.0));
+          expect(save900.right, closeTo(header900.right, 1.0));
 
           // 980dp (>= 960dp, inside old 960..1007 dead-zone): BOTH body and footer split together.
           await ViewportMatrix.pumpPreset(
@@ -382,15 +390,21 @@ void main() {
             ),
             buildForm(),
           );
+          final header980 = tester.getRect(
+            find.byKey(const ValueKey('form_header')),
+          );
+          final save980 = tester.getRect(find.byType(AppButton));
           final personal980 = tester.getRect(
             find.byKey(const ValueKey('sec_personal')),
           );
           final identity980 = tester.getRect(
             find.byKey(const ValueKey('sec_identity')),
           );
+          expect(header980.width, greaterThan(AppDimensions.maxFormWidth));
           expect(identity980.left, greaterThan(personal980.right));
+          expect(save980.right, closeTo(header980.right, 1.0));
 
-          // 1280dp @ 1.0x: split to 1120dp workspace width.
+          // 1280dp @ 1.0x: split to 1120dp workspace width with aligned Save button.
           await ViewportMatrix.pumpPreset(
             tester,
             const ViewportPreset(
@@ -404,7 +418,9 @@ void main() {
           final header1280 = tester.getRect(
             find.byKey(const ValueKey('form_header')),
           );
+          final save1280 = tester.getRect(find.byType(AppButton));
           expect(header1280.width, AppDimensions.maxWorkspaceWidth);
+          expect(save1280.right, closeTo(header1280.right, 1.0));
 
           // 1280dp @ 2.0x text: stacks back to 720dp reading width in canonical mobile order.
           await ViewportMatrix.pumpPreset(
@@ -421,6 +437,7 @@ void main() {
           final header2x = tester.getRect(
             find.byKey(const ValueKey('form_header')),
           );
+          final save2x = tester.getRect(find.byType(AppButton));
           final identity2x = tester.getRect(
             find.byKey(const ValueKey('sec_identity')),
           );
@@ -428,6 +445,7 @@ void main() {
             find.byKey(const ValueKey('sec_notes')),
           );
           expect(header2x.width, AppDimensions.maxFormWidth);
+          expect(save2x.right, closeTo(header2x.right, 1.0));
           expect(notes2x.top, greaterThan(identity2x.bottom));
         },
       );

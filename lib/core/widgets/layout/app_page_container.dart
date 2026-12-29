@@ -16,7 +16,7 @@ enum AppPageWidth {
   /// Wide multi-column content width (`1280 dp`).
   wide(AppDimensions.maxContentWidth),
 
-  /// Full expanded Bento / aligned-grid / supporting-pane canvas (`1440 dp`).
+  /// Full expanded Bento / List-Detail / supporting-pane canvas (`1440 dp`).
   expanded(AppDimensions.maxExpandedCanvasWidth),
 
   /// Edge-to-edge full-width canvas.

@@ -101,22 +101,22 @@ class FormScreenBody extends StatelessWidget {
               ),
             ),
           ),
-          child: SafeArea(
-            top: false,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isSplit =
-                    hasSupportingPane &&
-                    SupportingPaneScaffold.canSplit(
-                      context,
-                      availableWidth: constraints.maxWidth,
-                      minTwoPaneWidth: minSplitWidth,
-                    );
-                final resolvedWidth = isSplit
-                    ? expandedFooterWidth
-                    : AppPageWidth.reading;
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isSplit =
+                  hasSupportingPane &&
+                  SupportingPaneScaffold.canSplit(
+                    context,
+                    availableWidth: constraints.maxWidth,
+                    minTwoPaneWidth: minSplitWidth,
+                  );
+              final resolvedWidth = isSplit
+                  ? expandedFooterWidth
+                  : AppPageWidth.reading;
 
-                return Padding(
+              return SafeArea(
+                top: false,
+                child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: layout.pageMargin,
                     vertical: AppDimensions.paddingSm,
@@ -151,9 +151,9 @@ class FormScreenBody extends StatelessWidget {
                             ],
                           ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ],
