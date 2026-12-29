@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
@@ -130,6 +131,7 @@ class AppGroupListView extends StatelessWidget {
     required this.itemBuilder,
     this.controller,
     this.listKey,
+    this.horizontalPadding,
     this.bottomPadding = AppDimensions.listBottomPaddingFAB,
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.onDrag,
   });
@@ -143,19 +145,23 @@ class AppGroupListView extends StatelessWidget {
   itemBuilder;
   final ScrollController? controller;
   final Key? listKey;
+
+  /// Horizontal inset on both sides. Defaults to [WindowLayout.pageMarginOf].
+  final double? horizontalPadding;
   final double bottomPadding;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
   @override
   Widget build(BuildContext context) {
+    final inset = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     return ListView.builder(
       key: listKey,
       controller: controller,
       keyboardDismissBehavior: keyboardDismissBehavior,
       padding: EdgeInsets.fromLTRB(
-        AppDimensions.pageMargin,
+        inset,
         0,
-        AppDimensions.pageMargin,
+        inset,
         bottomPadding + MediaQuery.viewPaddingOf(context).bottom,
       ),
       itemCount: itemCount,

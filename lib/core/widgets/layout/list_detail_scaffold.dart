@@ -1,0 +1,135 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/theme/app_surfaces.dart';
+import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
+
+/// Canonical Material 3 **List-Detail** adaptive template.
+///
+/// * Below [minTwoPaneWidth] (or above [AppDimensions.largeTextScale]): renders
+///   only [listPaneBuilder] (`isTwoPane: false`), leaving route pushes,
+///   `EntityHero` flights, and Android predictive back untouched.
+/// * At or above [minTwoPaneWidth] (typically `Large+` viewports beside the
+///   navigation rail): splits into a fixed-width master list pane on the left
+///   and a live detail workspace on the right, respecting vertical foldable
+///   hinges when present and isolating scroll ownership via
+///   [PrimaryScrollController.none].
+///
+/// Selection resolution automatically falls back to [fallbackSelectedId] (the
+/// first visible item in the list) whenever [selectedId] is null or not present
+/// in the current list, avoiding a blank right pane. While [isLoading] is true
+/// and no [selectedId] is provided, displays a calm loading indicator instead
+/// of flashing an empty state.
+class ListDetailScaffold extends StatelessWidget {
+  const ListDetailScaffold({
+    super.key,
+    required this.listPaneBuilder,
+    required this.detailPaneBuilder,
+    required this.selectedId,
+    required this.emptyDetailPlaceholder,
+    this.fallbackSelectedId,
+    this.isSelectedIdValid = true,
+    this.isLoading = false,
+    this.minTwoPaneWidth = AppDimensions.minTwoPaneBodyWidth,
+  });
+
+  final Widget Function(BuildContext context, bool isTwoPane) listPaneBuilder;
+  final Widget Function(BuildContext context, String selectedId)
+  detailPaneBuilder;
+  final String? selectedId;
+  final String? fallbackSelectedId;
+  final bool isSelectedIdValid;
+  final bool isLoading;
+  final Widget emptyDetailPlaceholder;
+  final double minTwoPaneWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = WindowLayout.of(context);
+    final largeText = AppDimensions.isLargeText(context);
+
+    final normalizedSelectedId = (selectedId?.trim().isNotEmpty ?? false)
+        ? selectedId!.trim()
+        : null;
+
+    // During initial load, honor a deep-linked ?selected=<id> immediately so the
+    // detail pane can render its own skeleton instead of flashing empty state.
+    final String? effectiveSelectedId;
+    if (isLoading) {
+      effectiveSelectedId = normalizedSelectedId;
+    } else if (normalizedSelectedId != null && isSelectedIdValid) {
+      effectiveSelectedId = normalizedSelectedId;
+    } else {
+      effectiveSelectedId = fallbackSelectedId;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isTwoPane = !largeText && constraints.maxWidth >= minTwoPaneWidth;
+        if (!isTwoPane) {
+          return listPaneBuilder(context, false);
+        }
+
+        final isRtl = Directionality.of(context) == TextDirection.rtl;
+        final hingeSplit = WindowLayout.resolveLocalHingeSplit(
+          hingeBounds: layout.hingeBounds,
+          viewportWidth: MediaQuery.sizeOf(context).width,
+          localWidth: constraints.maxWidth,
+          isRtl: isRtl,
+          minStartWidth: 300,
+          minEndWidth: 360,
+          fallbackGap: layout.paneGap,
+        );
+        final listWidth = hingeSplit?.startWidth ?? layout.listPaneWidth;
+        final gap = hingeSplit?.gapWidth ?? layout.paneGap;
+        final margin = layout.pageMargin;
+
+        final scheme = Theme.of(context).colorScheme;
+        final Widget detailChild;
+        if (effectiveSelectedId != null) {
+          detailChild = KeyedSubtree(
+            key: ValueKey<String>(effectiveSelectedId),
+            child: detailPaneBuilder(context, effectiveSelectedId),
+          );
+        } else if (isLoading) {
+          detailChild = const Center(child: AppLoadingIndicator());
+        } else {
+          detailChild = emptyDetailPlaceholder;
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: listWidth, child: listPaneBuilder(context, true)),
+            SizedBox(width: gap),
+            Expanded(
+              child: PrimaryScrollController.none(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    top: AppDimensions.paddingSm,
+                    end: margin,
+                    bottom: AppDimensions.paddingLg,
+                  ),
+                  child: Material(
+                    color: scheme.page,
+                    shape: AppShapes.rounded(
+                      AppShapes.extraLarge,
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(
+                          alpha: AppDimensions.opacityHairline,
+                        ),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: detailChild,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

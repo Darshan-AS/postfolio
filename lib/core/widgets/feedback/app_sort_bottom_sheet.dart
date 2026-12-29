@@ -32,13 +32,17 @@ class AppSortBottomSheet<T> extends StatelessWidget {
     this.onReset,
   });
 
-  /// A bottom sheet on a phone, a dialog on a wide window. The sheet takes the height its
-  /// content needs: capped at half the screen, the fields had room for two at large text.
+  /// A bottom sheet on a phone, a dialog on medium screens, and a trailing M3E
+  /// modal side sheet on expanded/desktop windows.
   static Future<void> show<T>({
     required BuildContext context,
     required WidgetBuilder builder,
   }) {
-    return AppAdaptiveSheet.show<void>(context, builder: builder);
+    return AppAdaptiveSheet.show<void>(
+      context,
+      builder: builder,
+      widePresentation: AppSheetPresentation.sideSheet,
+    );
   }
 
   @override

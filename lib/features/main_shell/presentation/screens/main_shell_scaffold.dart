@@ -14,7 +14,10 @@ import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dar
 import 'package:postfolio/features/whats_new/presentation/controllers/whats_new_controller.dart';
 import 'package:postfolio/features/whats_new/presentation/widgets/whats_new_sheet.dart';
 import 'package:postfolio/i18n/strings.g.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_shapes.dart';
+import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
@@ -122,45 +125,23 @@ class MainShellScaffold extends HookConsumerWidget {
       ),
     ];
 
+    final navMode = WindowLayout.navigationModeOf(context);
+    final useRail = navMode != ShellNavigationMode.bottomBar;
+
     return TabScrollScope(
       notifier: reselectNotifier,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= AppDimensions.breakpointTablet) {
-            // Tablet / Desktop layout: rail carries Settings + Avatar, so ShellAppBar omits it.
-            return Scaffold(
+      child: useRail
+          ? Scaffold(
               body: Row(
                 children: [
                   AppNavigationRail(
                     destinations: destinations,
                     selectedIndex: navigationShell.currentIndex,
-                    expandable:
-                        constraints.maxWidth >=
-                        AppDimensions.breakpointExpanded,
+                    mode: navMode,
                     onSelected: (index) =>
                         _goBranch(context, index, reselectNotifier),
-                    trailing: Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppDimensions.paddingLg,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            key: const ValueKey('rail_settings_button'),
-                            tooltip: t.settings.title,
-                            icon: const AppIcon(
-                              HugeIcons.strokeRoundedSettings01,
-                              size: AppDimensions.iconMd,
-                            ),
-                            onPressed: () =>
-                                const SettingsRoute().push(context),
-                          ),
-                          AppSpacings.gapSm,
-                          const AgentAvatarButton(),
-                        ],
-                      ),
-                    ),
+                    trailingBuilder: (context, isExpanded) =>
+                        _RailFooter(isExpanded: isExpanded),
                   ),
                   Expanded(
                     child: Stack(
@@ -182,35 +163,135 @@ class MainShellScaffold extends HookConsumerWidget {
                   ),
                 ],
               ),
-            );
-          }
+            )
+          : Scaffold(
+              body: Stack(
+                children: [
+                  ShellLayoutScope(
+                    hasRail: false,
+                    trailingAction: const AgentAvatarButton(),
+                    child: navigationShell,
+                  ),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: AppUpdateBanner(),
+                  ),
+                ],
+              ),
+              bottomNavigationBar: AppNavigationBar(
+                destinations: destinations,
+                selectedIndex: navigationShell.currentIndex,
+                onSelected: (index) =>
+                    _goBranch(context, index, reselectNotifier),
+              ),
+            ),
+    );
+  }
+}
 
-          // Mobile layout
-          return Scaffold(
-            body: Stack(
+class _RailFooter extends StatelessWidget {
+  const _RailFooter({required this.isExpanded});
+
+  final bool isExpanded;
+
+  /// Minimum inner rail width before expanded labeled footer rows can render
+  /// without overflowing during the `96dp -> 240dp` expand spring.
+  static const double _minExpandedContentWidth = 140.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    // `M3ENavigationRail._buildTrailing` already applies `horizontal: 16` padding,
+    // so `_RailFooter` only adds bottom padding and gates labeled rows on actual
+    // animated width via `LayoutBuilder`.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showExpandedRows =
+            isExpanded && constraints.maxWidth >= _minExpandedContentWidth;
+
+        if (!showExpandedRows) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppDimensions.paddingLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ShellLayoutScope(
-                  hasRail: false,
-                  trailingAction: const AgentAvatarButton(),
-                  child: navigationShell,
+                IconButton(
+                  key: const ValueKey('rail_settings_button'),
+                  tooltip: t.settings.title,
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedSettings01,
+                    size: AppDimensions.iconMd,
+                  ),
+                  onPressed: () => const SettingsRoute().push(context),
                 ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: AppUpdateBanner(),
-                ),
+                AppSpacings.gapSm,
+                const AgentAvatarButton(),
               ],
             ),
-            bottomNavigationBar: AppNavigationBar(
-              destinations: destinations,
-              selectedIndex: navigationShell.currentIndex,
-              onSelected: (index) =>
-                  _goBranch(context, index, reselectNotifier),
-            ),
           );
-        },
-      ),
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(
+            top: AppDimensions.paddingSm,
+            bottom: AppDimensions.paddingLg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Tooltip(
+                message: t.settings.title,
+                child: Material(
+                  color: Colors.transparent,
+                  shape: AppShapes.pill,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('rail_settings_button'),
+                    onTap: () => const SettingsRoute().push(context),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppDimensions.minTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.paddingMd,
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              HugeIcons.strokeRoundedSettings01,
+                              size: AppDimensions.iconMd,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            AppSpacings.gapMd,
+                            Expanded(
+                              child: Text(
+                                t.settings.title,
+                                style: AppTypography.emphasizedOf(context)
+                                    .labelLarge
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              AppSpacings.gapXs,
+              const AgentAvatarButton(showLabel: true),
+            ],
+          ),
+        );
+      },
     );
   }
 }

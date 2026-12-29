@@ -1,0 +1,231 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+
+/// Which horizontal side hosts the secondary pane in [SupportingPaneScaffold].
+enum SupportingPanePosition {
+  /// Secondary pane sits at the leading edge (e.g. account summary beside passbook).
+  start,
+
+  /// Secondary pane sits at the trailing edge (e.g. live projection beside form).
+  end,
+}
+
+/// Canonical Material 3 **Supporting Pane** layout.
+///
+/// * Below [minTwoPaneWidth] (or above [AppDimensions.largeTextScale]): renders
+///   [primary] and [supporting] in one single-column scrollable view capped to
+///   [stackedWidth] (`720 dp` by default) so pull-to-refresh works anywhere.
+/// * At or above [minTwoPaneWidth]: splits into two side-by-side panes capped to
+///   [expandedWidth] (`1440 dp` by default), respecting vertical foldable hinges
+///   when present. [primary] owns pull-to-refresh and primary scrolling while
+///   [supporting] stays pinned at the top (with its own independent scroll fallback
+///   for short viewports).
+class SupportingPaneScaffold extends StatelessWidget {
+  const SupportingPaneScaffold({
+    super.key,
+    required this.primary,
+    required this.supporting,
+    this.supportingPosition = SupportingPanePosition.end,
+    this.supportingWidth,
+    this.minTwoPaneWidth = AppDimensions.breakpointExpanded,
+    this.supportingFirstWhenStacked = false,
+    this.stackedWidth = AppPageWidth.reading,
+    this.expandedWidth = AppPageWidth.expanded,
+    this.onRefresh,
+    this.scrollController,
+    this.topPadding = AppDimensions.paddingSm,
+    this.bottomPadding,
+    this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.onDrag,
+  });
+
+  final Widget primary;
+  final Widget supporting;
+  final SupportingPanePosition supportingPosition;
+  final double? supportingWidth;
+  final double minTwoPaneWidth;
+  final bool supportingFirstWhenStacked;
+  final AppPageWidth stackedWidth;
+  final AppPageWidth expandedWidth;
+  final Future<void> Function()? onRefresh;
+  final ScrollController? scrollController;
+  final double topPadding;
+  final double? bottomPadding;
+  final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = WindowLayout.of(context);
+    final largeText = AppDimensions.isLargeText(context);
+    final effectiveBottom =
+        bottomPadding ??
+        (AppDimensions.paddingLg + MediaQuery.viewPaddingOf(context).bottom);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canSplit = !largeText && constraints.maxWidth >= minTwoPaneWidth;
+        if (!canSplit) {
+          return _buildStacked(
+            pageMargin: layout.pageMargin,
+            effectiveBottom: effectiveBottom,
+          );
+        }
+        return _buildTwoPane(
+          context: context,
+          availableWidth: constraints.maxWidth,
+          layout: layout,
+          effectiveBottom: effectiveBottom,
+        );
+      },
+    );
+  }
+
+  Widget _buildStacked({
+    required double pageMargin,
+    required double effectiveBottom,
+  }) {
+    final scroll = SingleChildScrollView(
+      controller: scrollController,
+      keyboardDismissBehavior: keyboardDismissBehavior,
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        pageMargin,
+        topPadding,
+        pageMargin,
+        effectiveBottom,
+      ),
+      child: AppPageContainer(
+        width: stackedWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: supportingFirstWhenStacked
+              ? [supporting, AppSpacings.gapLg, primary]
+              : [primary, AppSpacings.gapLg, supporting],
+        ),
+      ),
+    );
+
+    return onRefresh == null
+        ? scroll
+        : AppRefreshIndicator(onRefresh: onRefresh!, child: scroll);
+  }
+
+  Widget _buildTwoPane({
+    required BuildContext context,
+    required double availableWidth,
+    required WindowLayoutData layout,
+    required double effectiveBottom,
+  }) {
+    final margin = layout.pageMargin;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final hingeSplit = WindowLayout.resolveLocalHingeSplit(
+      hingeBounds: layout.hingeBounds,
+      viewportWidth: viewportWidth,
+      localWidth: availableWidth,
+      isRtl: isRtl,
+      minStartWidth: 280 + margin,
+      minEndWidth: 280 + margin,
+      fallbackGap: layout.paneGap,
+    );
+
+    final primaryScroll = SingleChildScrollView(
+      controller: scrollController,
+      primary: scrollController == null,
+      keyboardDismissBehavior: keyboardDismissBehavior,
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: topPadding, bottom: effectiveBottom),
+      child: primary,
+    );
+
+    final wrappedPrimary = onRefresh == null
+        ? primaryScroll
+        : AppRefreshIndicator(onRefresh: onRefresh!, child: primaryScroll);
+
+    final supportingScroll = SingleChildScrollView(
+      primary: false,
+      keyboardDismissBehavior: keyboardDismissBehavior,
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: topPadding, bottom: effectiveBottom),
+      child: supporting,
+    );
+
+    final wrappedSupporting = onRefresh == null
+        ? supportingScroll
+        : AppRefreshIndicator(onRefresh: onRefresh!, child: supportingScroll);
+
+    if (hingeSplit != null) {
+      // Align panes directly to both sides of the physical foldable hinge,
+      // bypassing max-width centering so content never straddles the fold.
+      final startPaneWidth = (hingeSplit.startWidth - margin).clamp(
+        280.0,
+        availableWidth,
+      );
+      final endPaneWidth =
+          (availableWidth -
+                  hingeSplit.startWidth -
+                  hingeSplit.gapWidth -
+                  margin)
+              .clamp(280.0, availableWidth);
+      final isSupportingStart =
+          supportingPosition == SupportingPanePosition.start;
+
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: margin),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: startPaneWidth,
+              child: isSupportingStart ? wrappedSupporting : wrappedPrimary,
+            ),
+            SizedBox(width: hingeSplit.gapWidth),
+            SizedBox(
+              width: endPaneWidth,
+              child: isSupportingStart ? wrappedPrimary : wrappedSupporting,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final maxCanvas = expandedWidth == AppPageWidth.full
+        ? availableWidth
+        : expandedWidth.maxWidth;
+    final innerWidth = (availableWidth - 2 * margin).clamp(0.0, maxCanvas);
+    var resolvedSupportingWidth = supportingWidth ?? layout.supportingPaneWidth;
+    final gap = layout.paneGap;
+    final maxSupporting = (innerWidth - gap) * 0.44;
+    if (resolvedSupportingWidth > maxSupporting && maxSupporting >= 280) {
+      resolvedSupportingWidth = maxSupporting;
+    }
+
+    final supportingPane = SizedBox(
+      width: resolvedSupportingWidth,
+      child: wrappedSupporting,
+    );
+
+    final rowChildren = supportingPosition == SupportingPanePosition.start
+        ? [
+            supportingPane,
+            SizedBox(width: gap),
+            Expanded(child: wrappedPrimary),
+          ]
+        : [
+            Expanded(child: wrappedPrimary),
+            SizedBox(width: gap),
+            supportingPane,
+          ];
+
+    return AppPageContainer(
+      width: expandedWidth,
+      applyHorizontalPadding: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rowChildren,
+      ),
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
@@ -64,6 +65,9 @@ class AppSearchBar extends HookWidget {
   /// Optional external focus node for programmatic focus control.
   final FocusNode? focusNode;
 
+  /// Horizontal inset around the bar. Defaults to [WindowLayout.pageMarginOf].
+  final double? horizontalPadding;
+
   const AppSearchBar({
     super.key,
     this.query,
@@ -72,6 +76,7 @@ class AppSearchBar extends HookWidget {
     this.onClose,
     this.trailing,
     this.focusNode,
+    this.horizontalPadding,
   });
 
   @override
@@ -134,8 +139,9 @@ class AppSearchBar extends HookWidget {
       return null;
     }, []);
 
+    final inset = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.pageMargin),
+      padding: EdgeInsets.symmetric(horizontal: inset),
       child: Row(
         children: [
           Expanded(

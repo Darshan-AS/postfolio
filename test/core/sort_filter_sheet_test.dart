@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
@@ -188,8 +189,10 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
-    testWidgets('a dialog on a wide window', (tester) async {
-      await openSort(tester, size: desktop);
+    testWidgets('a dialog on medium and a trailing side sheet on desktop', (
+      tester,
+    ) async {
+      await openSort(tester, size: const Size(768, 800));
       expect(tester.takeException(), isNull);
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
@@ -206,6 +209,21 @@ void main() {
         tester.getRect(find.text('Sort By')).top - surface.top,
         greaterThanOrEqualTo(16),
       );
+
+      await tester.tap(find.byTooltip(t.common.close));
+      await tester.pumpAndSettle();
+
+      await openSort(tester, size: desktop);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      final sheetRect = tester.getRect(
+        find
+            .ancestor(of: find.text('Sort By'), matching: find.byType(Material))
+            .first,
+      );
+      expect(sheetRect.right, closeTo(desktop.width, 1));
+      expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1));
     });
   });
 
@@ -365,11 +383,28 @@ void main() {
       }
     });
 
-    testWidgets('a dialog on a wide window', (tester) async {
-      await openFilters(tester, size: desktop);
+    testWidgets('a dialog on medium and a trailing side sheet on desktop', (
+      tester,
+    ) async {
+      await openFilters(tester, size: const Size(768, 800));
       expect(tester.takeException(), isNull);
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
+
+      await tester.tap(find.byTooltip(t.common.close));
+      await tester.pumpAndSettle();
+
+      await openFilters(tester, size: desktop);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      final sheetRect = tester.getRect(
+        find
+            .ancestor(of: find.text('Filters'), matching: find.byType(Material))
+            .first,
+      );
+      expect(sheetRect.right, closeTo(desktop.width, 1));
+      expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1));
     });
   });
 

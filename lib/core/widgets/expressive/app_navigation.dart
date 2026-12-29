@@ -2,6 +2,7 @@ import 'package:material_3_expressive/components/navigation_bar/m3e_navigation_b
 import 'package:material_3_expressive/components/navigation_rail/m3e_navigation_rail.dart';
 import 'package:material_3_expressive/foundations/theme/m3e_theme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -73,32 +74,82 @@ class AppNavigationBar extends StatelessWidget {
   }
 }
 
-/// The Material 3 Expressive navigation rail for medium and expanded windows.
-class AppNavigationRail extends StatelessWidget {
+/// The Material 3 Expressive navigation rail for medium, expanded, and large windows.
+class AppNavigationRail extends StatefulWidget {
   const AppNavigationRail({
     super.key,
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
+    this.mode,
     this.expandable = false,
     this.trailing,
+    this.trailingBuilder,
   });
 
   final List<AppDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  /// Responsive rail behavior from [WindowLayout.navigationModeOf]. When omitted,
+  /// falls back to [expandable].
+  final ShellNavigationMode? mode;
   final bool expandable;
 
-  /// Pinned to the bottom of the rail (e.g. sign out).
+  /// Pinned to the bottom of the rail when [trailingBuilder] is null.
   final Widget? trailing;
 
+  /// Builds the rail's bottom trailing slot with the current expanded state so
+  /// wide rails can display full labeled rows and collapsed rails compact icons.
+  final Widget Function(BuildContext context, bool isExpanded)? trailingBuilder;
+
+  @override
+  State<AppNavigationRail> createState() => _AppNavigationRailState();
+}
+
+class _AppNavigationRailState extends State<AppNavigationRail> {
   /// The community rail pads its 96dp width by 20dp a side, which leaves 56dp for a label
   /// and clips "Dashboard" and "Customers" without an ellipsis. 8dp a side leaves 80dp.
   static const double _horizontalPadding = 8;
 
+  late bool _isExpanded;
+
+  M3ENavigationRailType get _resolvedType {
+    final mode = widget.mode;
+    if (mode != null) {
+      return switch (mode) {
+        ShellNavigationMode.expandedRail => M3ENavigationRailType.expanded,
+        ShellNavigationMode.expandableRail => M3ENavigationRailType.collapsed,
+        ShellNavigationMode.collapsedRail ||
+        ShellNavigationMode.bottomBar => M3ENavigationRailType.alwaysCollapse,
+      };
+    }
+    return widget.expandable
+        ? M3ENavigationRailType.collapsed
+        : M3ENavigationRailType.alwaysCollapse;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _isExpanded = _resolvedType == M3ENavigationRailType.expanded;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppNavigationRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode ||
+        oldWidget.expandable != widget.expandable) {
+      _isExpanded = _resolvedType == M3ENavigationRailType.expanded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final expressive = M3ETheme.of(context);
+    final trailingWidget = widget.trailingBuilder != null
+        ? widget.trailingBuilder!(context, _isExpanded)
+        : widget.trailing;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _maxLabelTextScale,
@@ -109,16 +160,21 @@ class AppNavigationRail extends StatelessWidget {
           ),
         ),
         child: M3ENavigationRail(
-          type: expandable
-              ? M3ENavigationRailType.collapsed
-              : M3ENavigationRailType.alwaysCollapse,
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onSelected,
-          trailing: trailing,
+          type: _resolvedType,
+          expandedWidth: AppDimensions.railExpandedWidth,
+          selectedIndex: widget.selectedIndex,
+          onDestinationSelected: widget.onSelected,
+          onTypeChanged: (nextType) {
+            final nextExpanded = nextType == M3ENavigationRailType.expanded;
+            if (nextExpanded != _isExpanded) {
+              setState(() => _isExpanded = nextExpanded);
+            }
+          },
+          trailing: trailingWidget,
           sections: [
             M3ENavigationRailSection(
               destinations: [
-                for (final destination in destinations)
+                for (final destination in widget.destinations)
                   M3ENavigationRailDestination(
                     icon: AppIcon(destination.icon, size: AppDimensions.iconMd),
                     selectedIcon: AppIcon(

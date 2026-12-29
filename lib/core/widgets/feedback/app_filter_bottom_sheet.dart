@@ -15,12 +15,17 @@ class AppFilterBottomSheet extends StatelessWidget {
     required this.filterSections,
   });
 
-  /// A bottom sheet on a phone, a dialog on a wide window.
+  /// A bottom sheet on a phone, a dialog on medium screens, and a trailing M3E
+  /// modal side sheet on expanded/desktop windows.
   static Future<void> show({
     required BuildContext context,
     required WidgetBuilder builder,
   }) {
-    return AppAdaptiveSheet.show<void>(context, builder: builder);
+    return AppAdaptiveSheet.show<void>(
+      context,
+      builder: builder,
+      widePresentation: AppSheetPresentation.sideSheet,
+    );
   }
 
   @override

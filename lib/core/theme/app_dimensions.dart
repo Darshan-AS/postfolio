@@ -1,15 +1,39 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppDimensions {
-  // Breakpoints & Constrained Widths
+  // Breakpoints & Constrained Widths (Material 3 5-tier width + 3-tier height)
   static const double breakpointTablet = 600.0;
   static const double breakpointExpanded = 840.0;
+  static const double breakpointLarge = 1200.0;
+  static const double breakpointExtraLarge = 1600.0;
+  static const double breakpointShortHeight = 480.0;
+  static const double breakpointExpandedHeight = 900.0;
+
   static const double maxLoginWidth = 420.0;
+  static const double maxLoginWideWidth = 920.0;
   static const double maxFormWidth = 720.0;
   static const double maxContentWidth = 1280.0;
+  static const double maxExpandedCanvasWidth = 1440.0;
+
+  // Adaptive Panes, Grids & Chrome
+  static const double pageMarginWide = 24.0;
+  static const double paneGapCompact = 16.0;
+  static const double paneGapWide = 24.0;
+  static const double railExpandedWidth = 240.0;
+  static const double sideSheetWidth = 380.0;
+  static const double listPaneWidthExpanded = 360.0;
+  static const double listPaneWidthLarge = 380.0;
+  static const double listPaneWidthExtraLarge = 400.0;
+  static const double supportingPaneWidthExpanded = 360.0;
+  static const double supportingPaneWidthLarge = 400.0;
+  static const double minTwoPaneBodyWidth = 960.0;
+  static const double minAlignedGridTileWidth = 340.0;
+  static const double minFormPairWidth = 260.0;
+  static const double minStatCardWidth = 140.0;
 
   // Components
   static const double chartHeight = 250.0;
+  static const double chartHeightWide = 320.0;
   static const double chartBarWidth = 20.0;
   static const double chartYAxisReservedSize = 40.0;
   static const double chartXAxisReservedSize = 32.0;

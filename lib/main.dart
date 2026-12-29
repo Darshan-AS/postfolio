@@ -11,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/bootstrap/bootstrap.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/providers/app_provider_observer.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
@@ -231,7 +232,7 @@ class _AppBannerFrameState extends ConsumerState<_AppBannerFrame> {
               padding: mq.padding.copyWith(top: effectiveTop),
               viewPadding: mq.viewPadding.copyWith(top: effectiveViewTop),
             ),
-            child: widget.child,
+            child: WindowLayoutHost(child: widget.child),
           ),
         ),
         Positioned(

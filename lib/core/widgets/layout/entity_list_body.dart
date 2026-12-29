@@ -26,6 +26,7 @@ class EntityListBody<T> extends StatelessWidget {
     this.onClearFilters,
     this.scrollController,
     this.listKey,
+    this.horizontalPadding,
   });
 
   final AsyncValue<List<T>> state;
@@ -52,6 +53,10 @@ class EntityListBody<T> extends StatelessWidget {
   /// scroll offset survives unmounting across view-mode toggles.
   final Key? listKey;
 
+  /// Optional horizontal inset forwarded to [AppGroupListView]. Defaults to
+  /// `WindowLayout.pageMarginOf(context)`.
+  final double? horizontalPadding;
+
   static const int _skeletonRows = 5;
 
   @override
@@ -69,6 +74,7 @@ class EntityListBody<T> extends StatelessWidget {
       AsyncLoading() => Skeletonizer(
         enabled: true,
         child: AppGroupListView(
+          horizontalPadding: horizontalPadding,
           itemCount: _skeletonRows,
           itemBuilder: (context, index, position) => skeletonBuilder(position),
         ),
@@ -93,6 +99,7 @@ class EntityListBody<T> extends StatelessWidget {
       child: AppGroupListView(
         listKey: listKey,
         controller: scrollController,
+        horizontalPadding: horizontalPadding,
         itemCount: items.length,
         itemBuilder: (context, index, position) =>
             itemBuilder(context, items[index], position),

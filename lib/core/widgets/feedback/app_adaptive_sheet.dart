@@ -1,11 +1,25 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_sheet.dart';
+import 'package:postfolio/core/widgets/expressive/app_expressive_side_sheet.dart';
 import 'package:stupid_simple_sheet/stupid_simple_sheet.dart';
 
+/// How [AppAdaptiveSheet.show] presents a sheet on wide screens (`>= 840 dp`).
+enum AppSheetPresentation {
+  /// Centered Material 3 dialog (`560 dp` max width) — best for focused
+  /// transactional actions (Collect, Deposit, Transfer, Close/Extend).
+  dialog,
+
+  /// Trailing Material 3 Expressive modal side sheet (`380 dp` wide) — best for
+  /// contextual overlays (Filters, Sort, RD Month Inspector) so the underlying
+  /// list or passbook stays visible beside the sheet.
+  sideSheet,
+}
+
 /// Presents [builder] as a spring-physics modal bottom sheet on compact screens
-/// and as a centred dialog on tablet/desktop widths, per the UI convention
-/// "bottom sheets become dialogs on desktop".
+/// (`< 600 dp`), a centered dialog on medium screens (`600..839 dp`), and either
+/// a centered dialog or a trailing M3E modal side sheet on expanded+ screens
+/// (`>= 840 dp`) according to [widePresentation].
 ///
 /// Compact non-scrollable sheets use [AppExpressiveSheetRoute]; scrollable
 /// sheets (`isScrollable: true`) use [StupidSimpleSheetRoute] for seamless
@@ -16,18 +30,21 @@ abstract final class AppAdaptiveSheet {
   static const double _dialogMaxWidth = 560.0;
 
   static bool isCompact(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < AppDimensions.breakpointTablet;
+      WindowLayout.widthClassOf(context) == WindowWidthClass.compact;
 
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
     bool isDismissible = true,
     bool isScrollable = false,
+    AppSheetPresentation widePresentation = AppSheetPresentation.dialog,
   }) {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (isCompact(context)) {
-      final navigator = Navigator.of(context, rootNavigator: true);
-      final localizations = MaterialLocalizations.of(context);
+    final widthClass = WindowLayout.widthClassOf(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final localizations = MaterialLocalizations.of(context);
+
+    if (widthClass == WindowWidthClass.compact) {
       final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
       if (isScrollable) {
@@ -67,6 +84,20 @@ abstract final class AppAdaptiveSheet {
           barrierLabel: localizations.scrimLabel,
           barrierOnTapHint: localizations.scrimOnTapHint(
             localizations.bottomSheetLabel,
+          ),
+        ),
+      );
+    }
+
+    if (widePresentation == AppSheetPresentation.sideSheet &&
+        widthClass >= WindowWidthClass.expanded) {
+      return navigator.push<T>(
+        AppExpressiveSideSheetRoute<T>(
+          builder: builder,
+          isDismissible: isDismissible,
+          barrierLabel: localizations.scrimLabel,
+          barrierOnTapHint: localizations.scrimOnTapHint(
+            localizations.dialogLabel,
           ),
         ),
       );
