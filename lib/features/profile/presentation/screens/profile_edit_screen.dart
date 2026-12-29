@@ -66,7 +66,7 @@ class _ProfileForm extends HookConsumerWidget {
     final isDemoMode = ref.watch(demoModeProvider);
     final form = useProfileForm(context, ref, initialProfile);
     final scheme = Theme.of(context).colorScheme;
-    final email = (authUser?.email ?? initialProfile.email ?? '').trim();
+    final email = (initialProfile.email ?? '').trim();
     final photoUrl = isDemoMode ? null : authUser?.photoUrl?.trim();
     final avatarInitial = initialProfile.resolveInitial(fallbackUser: authUser);
     final displayName = initialProfile.name?.trim() ?? '';

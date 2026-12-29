@@ -243,24 +243,8 @@ class EntityDetailScaffold extends StatelessWidget {
         !embedded &&
         !MediaQuery.disableAnimationsOf(context);
 
-    final wrappedPrimary = _wrapSections(
-      body,
-      heroTag: heroTag,
-      staggerEntrance: staggerEntrance,
-      startIndex: 0,
-    );
     final secondary = secondaryBody;
     final hasSecondary = secondary != null && secondary.isNotEmpty;
-    final wrappedSecondary = hasSecondary
-        ? _wrapSections(
-            secondary,
-            heroTag: heroTag,
-            staggerEntrance: staggerEntrance,
-            startIndex: body
-                .where((w) => w is! SizedBox || w.child != null)
-                .length,
-          )
-        : const <Widget>[];
 
     final bottomPadding =
         (floatingActionButton != null
@@ -290,6 +274,20 @@ class EntityDetailScaffold extends StatelessWidget {
               onRefresh: onRefresh,
             );
           }
+          final wrappedPrimary = _wrapSections(
+            body,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: 0,
+          );
+          final wrappedSecondary = _wrapSections(
+            secondary,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: body
+                .where((w) => w is! SizedBox || w.child != null)
+                .length,
+          );
           return SupportingPaneScaffold(
             supportingPosition: SupportingPanePosition.start,
             supportingFirstWhenStacked: true,
@@ -321,13 +319,31 @@ class EntityDetailScaffold extends StatelessWidget {
             staggerEntrance: staggerEntrance,
             startIndex: 0,
           )
-        : [
-            ...wrappedPrimary,
-            if (wrappedSecondary.isNotEmpty) ...[
-              if (wrappedPrimary.isNotEmpty) AppSpacings.gapLg,
-              ...wrappedSecondary,
-            ],
-          ];
+        : () {
+            final wrappedPrimary = _wrapSections(
+              body,
+              heroTag: heroTag,
+              staggerEntrance: staggerEntrance,
+              startIndex: 0,
+            );
+            final wrappedSecondary = hasSecondary
+                ? _wrapSections(
+                    secondary,
+                    heroTag: heroTag,
+                    staggerEntrance: staggerEntrance,
+                    startIndex: body
+                        .where((w) => w is! SizedBox || w.child != null)
+                        .length,
+                  )
+                : const <Widget>[];
+            return [
+              ...wrappedPrimary,
+              if (wrappedSecondary.isNotEmpty) ...[
+                if (wrappedPrimary.isNotEmpty) AppSpacings.gapLg,
+                ...wrappedSecondary,
+              ],
+            ];
+          }();
 
     return _buildSingleColumn(
       context,

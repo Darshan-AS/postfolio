@@ -165,17 +165,8 @@ class _RecurringDepositForm extends HookConsumerWidget {
                             projection: state.projection,
                           )
                         : RDInvestmentDetailsFormSection(
-                            selectedScheme: state.selectedScheme,
-                            selectedTermYears: state.selectedTermYears,
-                            selectedTermMonths: state.selectedTermMonths,
-                            installmentAmountController:
-                                state.installmentAmountController,
-                            interestRateController:
-                                state.interestRateController,
-                            startDate: state.startDate,
-                            startDateController: state.startDateController,
-                            showOnboarding: showOnboarding,
                             state: state,
+                            showOnboarding: showOnboarding,
                             isExtensionLocked: editDeposit?.isExtended ?? false,
                           ),
                   ),

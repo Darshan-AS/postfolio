@@ -16,6 +16,7 @@ import 'package:postfolio/core/widgets/layout/adaptive_grid.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/shells/list_detail_scaffold.dart';
@@ -829,6 +830,182 @@ void main() {
           expect(find.text('List:true'), findsOneWidget);
           expect(builtDetailIds, isEmpty);
           expect(find.text('Empty'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'AppScrollPage applies responsive pageMargin and caps width',
+        (tester) async {
+          const bodyKey = ValueKey('scroll_page_body');
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.largeDesktop,
+            const Scaffold(
+              body: AppScrollPage(
+                width: AppPageWidth.reading,
+                child: SizedBox(
+                  key: bodyKey,
+                  width: double.infinity,
+                  height: 120,
+                ),
+              ),
+            ),
+          );
+          expect(
+            tester.getRect(find.byKey(bodyKey)).width,
+            AppDimensions.maxFormWidth,
+          );
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.compactPhone,
+            const Scaffold(
+              body: AppScrollPage(
+                width: AppPageWidth.full,
+                child: SizedBox(
+                  key: bodyKey,
+                  width: double.infinity,
+                  height: 120,
+                ),
+              ),
+            ),
+          );
+          expect(
+            tester.getRect(find.byKey(bodyKey)).left,
+            AppDimensions.pageMargin,
+          );
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.mediumTablet,
+            const Scaffold(
+              body: AppScrollPage(
+                width: AppPageWidth.full,
+                child: SizedBox(
+                  key: bodyKey,
+                  width: double.infinity,
+                  height: 120,
+                ),
+              ),
+            ),
+          );
+          expect(
+            tester.getRect(find.byKey(bodyKey)).left,
+            AppDimensions.pageMarginWide,
+          );
+        },
+      );
+
+      testWidgets(
+        'EntityDetailScaffold uses stackedBody on compact, embedded, and large text, and splits on expanded+',
+        (tester) async {
+          Widget buildDetail({bool embedded = false}) => EntityDetailScaffold(
+            appBarTitle: 'RD Detail',
+            embedded: embedded,
+            onEdit: () {},
+            onDelete: () async => null,
+            deleteDialogTitle: 'Delete',
+            deleteDialogContent: 'Confirm',
+            header: const Text('Header'),
+            body: const [Text('Info Pane')],
+            stackedBody: const [Text('Stacked Tab View')],
+            secondaryBody: const [Text('Passbook Pane')],
+          );
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.compactPhone,
+            buildDetail(),
+          );
+          expect(find.text('Stacked Tab View'), findsOneWidget);
+          expect(find.text('Passbook Pane'), findsNothing);
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.expandedTablet,
+            buildDetail(),
+          );
+          expect(find.text('Info Pane'), findsOneWidget);
+          expect(find.text('Passbook Pane'), findsOneWidget);
+          expect(find.text('Stacked Tab View'), findsNothing);
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.expandedTablet,
+            buildDetail(embedded: true),
+          );
+          expect(find.text('Stacked Tab View'), findsOneWidget);
+          expect(find.text('Passbook Pane'), findsNothing);
+
+          await ViewportMatrix.pumpPreset(
+            tester,
+            ViewportMatrix.expandedTablet,
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(1024, 768),
+                textScaler: TextScaler.linear(1.5),
+              ),
+              child: buildDetail(),
+            ),
+          );
+          expect(find.text('Stacked Tab View'), findsOneWidget);
+          expect(find.text('Passbook Pane'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'AppAdaptiveSheet bounds sheet height across compact scrollable, compact non-scrollable, and dialog',
+        (tester) async {
+          Future<void> verifyBounded(
+            ViewportPreset preset, {
+            required bool isScrollable,
+          }) async {
+            await ViewportMatrix.pumpPreset(
+              tester,
+              preset,
+              Scaffold(
+                body: Builder(
+                  builder: (context) => ElevatedButton(
+                    onPressed: () => AppAdaptiveSheet.show<void>(
+                      context,
+                      isScrollable: isScrollable,
+                      maxHeightFraction: AppAdaptiveSheet.boundedHeightFraction,
+                      builder: (_) => const SizedBox(
+                        key: ValueKey('bounded_sheet_body'),
+                        height: 2000,
+                      ),
+                    ),
+                    child: const Text('Open Bounded'),
+                  ),
+                ),
+              ),
+            );
+
+            await tester.tap(find.text('Open Bounded'));
+            await tester.pumpAndSettle();
+
+            final size = tester.getSize(
+              find.byKey(const ValueKey('bounded_sheet_body')),
+            );
+            expect(
+              size.height,
+              lessThanOrEqualTo(
+                preset.size.height * AppAdaptiveSheet.boundedHeightFraction +
+                    1.0,
+              ),
+              reason: '${preset.name} (isScrollable: $isScrollable)',
+            );
+
+            Navigator.of(
+              tester.element(find.byKey(const ValueKey('bounded_sheet_body'))),
+            ).pop();
+            await tester.pumpAndSettle();
+          }
+
+          await verifyBounded(ViewportMatrix.compactPhone, isScrollable: true);
+          await verifyBounded(ViewportMatrix.compactPhone, isScrollable: false);
+          await verifyBounded(ViewportMatrix.mediumTablet, isScrollable: true);
         },
       );
 

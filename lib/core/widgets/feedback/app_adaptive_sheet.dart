@@ -59,6 +59,11 @@ abstract final class AppAdaptiveSheet {
     double? maxHeightFraction,
     AppSheetPresentation widePresentation = AppSheetPresentation.dialog,
   }) {
+    assert(
+      maxHeightFraction == null ||
+          (maxHeightFraction > 0 && maxHeightFraction <= 1.0),
+      'maxHeightFraction must be in (0.0, 1.0]',
+    );
     FocusManager.instance.primaryFocus?.unfocus();
     final widthClass = WindowLayout.widthClassOf(context);
     final navigator = Navigator.of(context, rootNavigator: true);

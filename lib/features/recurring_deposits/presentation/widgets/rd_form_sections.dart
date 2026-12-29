@@ -190,27 +190,13 @@ class RDLockedFinancialTermsSection extends StatelessWidget {
 class RDInvestmentDetailsFormSection extends StatelessWidget {
   const RDInvestmentDetailsFormSection({
     super.key,
-    required this.selectedScheme,
-    required this.selectedTermYears,
-    required this.selectedTermMonths,
-    required this.installmentAmountController,
-    required this.interestRateController,
-    required this.startDate,
-    required this.startDateController,
-    required this.showOnboarding,
     required this.state,
+    required this.showOnboarding,
     this.isExtensionLocked = false,
   });
 
-  final ValueNotifier<RecurringSchemeType> selectedScheme;
-  final ValueNotifier<int> selectedTermYears;
-  final ValueNotifier<int> selectedTermMonths;
-  final TextEditingController installmentAmountController;
-  final TextEditingController interestRateController;
-  final ValueNotifier<DateTime> startDate;
-  final TextEditingController startDateController;
-  final ValueNotifier<bool> showOnboarding;
   final RecurringDepositFormState state;
+  final ValueNotifier<bool> showOnboarding;
   final bool isExtensionLocked;
 
   @override
@@ -219,6 +205,13 @@ class RDInvestmentDetailsFormSection extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
     final stacked = AppDimensions.isLargeText(context);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final selectedScheme = state.selectedScheme;
+    final selectedTermYears = state.selectedTermYears;
+    final selectedTermMonths = state.selectedTermMonths;
+    final installmentAmountController = state.installmentAmountController;
+    final interestRateController = state.interestRateController;
+    final startDate = state.startDate;
+    final startDateController = state.startDateController;
 
     final onboardingFields = showOnboarding.value
         ? Column(

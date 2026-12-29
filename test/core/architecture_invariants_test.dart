@@ -613,7 +613,8 @@ void main() {
           if (!line.startsWith('import ') && !line.startsWith('export ')) {
             continue;
           }
-          if (line.contains('package:postfolio/core/widgets/shells/')) {
+          if (line.contains('package:postfolio/core/widgets/shells/') ||
+              line.contains('/shells/')) {
             offenders.add('$path:${i + 1}: $line');
           }
         }
@@ -632,14 +633,8 @@ void main() {
   });
 
   test('Tier 3 feature widgets adapt via container constraints instead of WindowLayout width classes or global sheet height', () {
-    // Pure scroll-morphing geometry engine for the Monthly Hub 7-slot dock.
-    const allowedPaths = {
-      'lib/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart',
-      'lib/features/recurring_deposits/presentation/widgets/rd_hub_header.dart',
-      'lib/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart',
-    };
     final leakedViewportPattern = RegExp(
-      r'WindowLayout\.(?:of|widthClassOf)\(|MediaQuery\.sizeOf\(context\)\.height',
+      r'WindowLayout\.(?:of|widthClassOf)\(|MediaQuery\.sizeOf\([^)]+\)\.height',
     );
     final offenders = <String>[];
     var checkedFiles = 0;
@@ -647,7 +642,6 @@ void main() {
     for (final file in handWrittenDartFiles('lib/features')) {
       final path = file.path.replaceAll(r'\', '/');
       if (!path.contains('/presentation/widgets/')) continue;
-      if (allowedPaths.contains(path)) continue;
       checkedFiles++;
 
       final lines = file.readAsLinesSync();
