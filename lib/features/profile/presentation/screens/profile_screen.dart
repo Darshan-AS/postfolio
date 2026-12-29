@@ -2,17 +2,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
-import 'package:postfolio/features/profile/domain/agency_type.dart';
-import 'package:postfolio/core/extensions/date_time_extension.dart';
-import 'package:postfolio/core/extensions/string_extension.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
-import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
@@ -20,22 +18,21 @@ import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
-import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/admin/presentation/widgets/admin_agent_picker_sheet.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:postfolio/features/profile/presentation/widgets/agent_avatar.dart';
 import 'package:postfolio/features/profile/presentation/widgets/profile_cards.dart';
+import 'package:postfolio/features/profile/presentation/widgets/profile_detail_sections.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.openedFrom});
@@ -182,7 +179,6 @@ class ProfileScreen extends ConsumerWidget {
         (email != null && email.isNotEmpty) ||
         (effective.address != null && effective.address!.trim().isNotEmpty) ||
         effective.dateOfBirth != null;
-
     final hasNotes =
         effective.notes != null && effective.notes!.trim().isNotEmpty;
 
@@ -195,110 +191,26 @@ class ProfileScreen extends ConsumerWidget {
         AppSpacings.gapLg,
       ],
       if (hasContactOrPersonal) ...[
-        DetailSection(
-          title: t.settings.profileFields.contactSection,
-          children: [
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedCall02,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.phone,
-              value: phone?.toPhoneFormat(),
-              copyValue: phone,
-              hideIfNull: true,
-            ),
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedMail01,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.email,
-              value: email,
-              copyValue: email,
-              hideIfNull: true,
-            ),
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedLocation01,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.address,
-              value: effective.address?.trim(),
-              hideIfNull: true,
-              onTap:
-                  (effective.address != null &&
-                      effective.address!.trim().isNotEmpty)
-                  ? () => ref
-                        .read(intentServiceProvider)
-                        .launchMapSearch(effective.address!.trim())
-                  : null,
-            ),
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedCalendar01,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.dateOfBirth,
-              value: effective.dateOfBirth?.toAppFormat(),
-              hideIfNull: true,
-            ),
-          ],
-        ),
+        ProfileContactSection(profile: effective, phone: phone, email: email),
         AppSpacings.gapLg,
       ],
       if (viewProfile.hasSharedAgencyDetails) ...[
-        DetailSection(
-          title: t.settings.profileFields.agencySection,
-          children: [
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedTicket01,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.dopAgentId,
-              value: viewProfile.agencyCode?.trim(),
-              copyValue: viewProfile.agencyCode?.trim(),
-              hideIfNull: true,
-            ),
-            DetailItem(
-              icon: const AppIcon(
-                HugeIcons.strokeRoundedBuilding03,
-                size: AppDimensions.iconMd,
-              ),
-              label: t.settings.profileFields.postOfficeBranch,
-              value: viewProfile.postOfficeBranch?.trim(),
-              copyValue: viewProfile.postOfficeBranch?.trim(),
-              hideIfNull: true,
-            ),
-          ],
-        ),
+        ProfileAgencySection(profile: viewProfile),
         AppSpacings.gapLg,
       ],
       if (viewProfile.hasLicenses) ...[
-        _buildLicensesSection(viewProfile, today),
+        ProfileLicensesSection(profile: viewProfile, today: today),
         AppSpacings.gapLg,
       ],
       if (viewProfile.hasKycOrCommissionDetails) ...[
-        _buildKycSection(viewProfile, maskSensitiveIds: maskSensitiveIds),
+        ProfileKycSection(
+          profile: viewProfile,
+          maskSensitiveIds: maskSensitiveIds,
+        ),
         AppSpacings.gapLg,
       ],
       if (hasNotes) ...[
-        DetailSection(
-          title: t.settings.profileFields.notes,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.paddingLg,
-                vertical: AppDimensions.paddingMd,
-              ),
-              child: Text(
-                effective.notes!.trim(),
-                style: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
-              ),
-            ),
-          ],
-        ),
+        ProfileNotesSection(notes: effective.notes!.trim()),
         AppSpacings.gapLg,
       ],
     ];
@@ -396,81 +308,6 @@ class ProfileScreen extends ConsumerWidget {
       const SizedBox(width: AppDimensions.paddingXs),
     ],
   );
-
-  Widget _buildLicensesSection(AgentProfile profile, DateTime today) {
-    final tiles = <Widget>[
-      if (profile.hasMpkbyLicenseDetails)
-        ProfileLicenseTile(
-          key: const ValueKey('profile_mpkby_license_card'),
-          title: AgencyType.mpkby.displayName,
-          licenseNo: profile.mpkbyLicenseNo?.trim(),
-          validUntil: profile.mpkbyValidUntil,
-          today: today,
-        ),
-      if (profile.hasSasLicenseDetails)
-        ProfileLicenseTile(
-          key: const ValueKey('profile_sas_license_card'),
-          title: AgencyType.sas.displayName,
-          licenseNo: profile.sasLicenseNo?.trim(),
-          validUntil: profile.sasValidUntil,
-          today: today,
-        ),
-    ];
-
-    return DetailSection(
-      title: t.settings.profileFields.licensesSection,
-      children: tiles,
-    );
-  }
-
-  Widget _buildKycSection(
-    AgentProfile profile, {
-    required bool maskSensitiveIds,
-  }) {
-    final pan = profile.panNumber?.trim();
-    final aadhaar = profile.aadhaarNumber?.trim();
-    final sb = profile.commissionSbAccount?.trim();
-
-    return DetailSection(
-      title: t.settings.profileFields.kycSection,
-      children: [
-        DetailItem(
-          icon: const AppIcon(
-            HugeIcons.strokeRoundedCreditCard,
-            size: AppDimensions.iconMd,
-          ),
-          label: t.settings.profileFields.panNumber,
-          value: pan?.toPanFormat(),
-          masked: maskSensitiveIds,
-          maskedValue: pan?.toMaskedPanFormat(),
-          copyValue: pan,
-          hideIfNull: true,
-        ),
-        DetailItem(
-          icon: const AppIcon(
-            HugeIcons.strokeRoundedId,
-            size: AppDimensions.iconMd,
-          ),
-          label: t.settings.profileFields.aadhaarNumber,
-          value: aadhaar?.toAadhaarFormat(),
-          masked: maskSensitiveIds,
-          maskedValue: aadhaar?.toMaskedAadhaarFormat(),
-          copyValue: aadhaar,
-          hideIfNull: true,
-        ),
-        DetailItem(
-          icon: const AppIcon(
-            HugeIcons.strokeRoundedBank,
-            size: AppDimensions.iconMd,
-          ),
-          label: t.settings.profileFields.commissionSbAccount,
-          value: sb,
-          copyValue: sb,
-          hideIfNull: true,
-        ),
-      ],
-    );
-  }
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await AppDialogs.confirmAction(
