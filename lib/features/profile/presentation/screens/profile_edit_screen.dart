@@ -125,17 +125,12 @@ class _ProfileForm extends HookConsumerWidget {
                       children: [
                         ProfilePersonalFormSection(form: form),
                         AppSpacings.gapLg,
+                        ProfileKycFormSection(form: form),
+                        AppSpacings.gapLg,
                         ProfileNotesFormSection(form: form),
                       ],
                     ),
-                    right: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ProfileAgencyFormSection(form: form),
-                        AppSpacings.gapLg,
-                        ProfileKycFormSection(form: form),
-                      ],
-                    ),
+                    right: ProfileAgencyFormSection(form: form),
                   ),
                   if (isDemoMode) ...[
                     AppSpacings.gapMd,
