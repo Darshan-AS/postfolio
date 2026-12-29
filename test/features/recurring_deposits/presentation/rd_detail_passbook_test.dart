@@ -1513,11 +1513,11 @@ void main() {
         }
 
         final skeletonizerFinder = find.bySubtype<Skeletonizer>();
-        final skeletonLeafFinder = find.bySubtype<Skeleton>();
-        final excludeSemanticsFinder = find.descendant(
-          of: find.byType(RDDetailBalanceHeader),
-          matching: find.byType(ExcludeSemantics),
+        final progressShadeFinder = find.ancestor(
+          of: find.byType(AppLinearProgress),
+          matching: find.bySubtype<Skeleton>(),
         );
+        final allSkeletonWrappersFinder = find.bySubtype<Skeleton>();
 
         await tester.pumpWidget(buildHeader(const AsyncLoading()));
         await tester.pump(const Duration(milliseconds: 50));
@@ -1525,30 +1525,32 @@ void main() {
           find.byType(AppLinearProgress),
         );
         expect(loadingProgress.wavy, isFalse);
-        expect(loadingProgress.value, isNull);
+        expect(loadingProgress.value, 0.0);
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
         final loadingSkeletonizers = tester
             .widgetList<Skeletonizer>(skeletonizerFinder)
             .toList();
-        expect(loadingSkeletonizers, hasLength(2));
-        expect(loadingSkeletonizers.every((s) => s.enabled), isTrue);
+        expect(loadingSkeletonizers, hasLength(1));
+        expect(loadingSkeletonizers.single.enabled, isTrue);
 
-        final loadingLeaves = tester
-            .widgetList<Skeleton>(skeletonLeafFinder)
+        // Progress bar uses Skeleton.shade (not Skeleton.leaf) so CustomPaint
+        // track and stop dot both shimmer cleanly; pill uses Skeleton.leaf.
+        final loadingProgressShade = tester.widget<Skeleton>(
+          progressShadeFinder,
+        );
+        expect(loadingProgressShade.enabled, isTrue);
+        expect(loadingProgressShade.runtimeType.toString(), contains('Shade'));
+        final loadingWrappers = tester
+            .widgetList<Skeleton>(allSkeletonWrappersFinder)
             .toList();
-        expect(loadingLeaves, hasLength(1));
-        expect(loadingLeaves.single.enabled, isTrue);
+        expect(loadingWrappers, hasLength(2));
+        expect(loadingWrappers.every((s) => s.enabled), isTrue);
 
-        final loadingExcludes = tester
-            .widgetList<ExcludeSemantics>(excludeSemanticsFinder)
-            .toList();
-        expect(loadingExcludes, hasLength(2));
-        expect(loadingExcludes.every((e) => e.excluding), isTrue);
+        expect(find.bySemanticsLabel(t.common.loading), findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(ExcludeSemantics),
-            matching: find.byType(AppLinearProgress),
+          find.bySemanticsLabel(
+            t.recurringDeposits.detailTabs.passbookBalanceLabel,
           ),
           findsNothing,
         );
@@ -1563,25 +1565,26 @@ void main() {
           find.byType(AppLinearProgress),
         );
         expect(loadedProgress.wavy, isFalse);
-        expect(loadedProgress.value, isNotNull);
+        expect(loadedProgress.value, greaterThan(0.0));
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
         final loadedSkeletonizers = tester
             .widgetList<Skeletonizer>(skeletonizerFinder)
             .toList();
-        expect(loadedSkeletonizers, hasLength(2));
-        expect(loadedSkeletonizers.every((s) => !s.enabled), isTrue);
+        expect(loadedSkeletonizers, hasLength(1));
+        expect(loadedSkeletonizers.single.enabled, isFalse);
+
+        final loadedWrappers = tester
+            .widgetList<Skeleton>(allSkeletonWrappersFinder)
+            .toList();
+        expect(loadedWrappers, hasLength(2));
+        expect(loadedWrappers.every((s) => !s.enabled), isTrue);
+        expect(find.bySemanticsLabel(t.common.loading), findsNothing);
         expect(
-          tester
-              .widgetList<Skeleton>(skeletonLeafFinder)
-              .every((s) => !s.enabled),
-          isTrue,
-        );
-        expect(
-          tester
-              .widgetList<ExcludeSemantics>(excludeSemanticsFinder)
-              .every((e) => !e.excluding),
-          isTrue,
+          find.bySemanticsLabel(
+            t.recurringDeposits.detailTabs.passbookBalanceLabel,
+          ),
+          findsOneWidget,
         );
 
         final loadedTileHeight = tester

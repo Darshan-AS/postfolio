@@ -230,63 +230,57 @@ class RDDetailBalanceHeader extends ConsumerWidget {
           horizontal: AppDimensions.paddingLg,
           vertical: AppDimensions.paddingSm,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (total > 0) ...[
-              ExcludeSemantics(
-                excluding: isFirstLoad,
-                child: Skeletonizer(
-                  enabled: isFirstLoad,
-                  child: stacked
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(tabs.passbookBalanceLabel, style: metaStyle),
-                            heroAmount,
-                            Wrap(
-                              spacing: AppDimensions.paddingSm,
-                              runSpacing: AppDimensions.paddingXxs,
-                              children: [ofTotal, monthsLabel],
-                            ),
-                          ],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Flexible(child: heroAmount),
-                                  AppSpacings.gapXs,
-                                  ofTotal,
-                                ],
-                              ),
-                            ),
-                            AppSpacings.gapSm,
-                            monthsLabel,
-                          ],
+        child: Semantics(
+          container: isFirstLoad,
+          label: isFirstLoad ? t.common.loading : null,
+          excludeSemantics: isFirstLoad,
+          child: Skeletonizer(
+            enabled: isFirstLoad,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (total > 0) ...[
+                  if (stacked) ...[
+                    Text(tabs.passbookBalanceLabel, style: metaStyle),
+                    heroAmount,
+                    Wrap(
+                      spacing: AppDimensions.paddingSm,
+                      runSpacing: AppDimensions.paddingXxs,
+                      children: [ofTotal, monthsLabel],
+                    ),
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Flexible(child: heroAmount),
+                              AppSpacings.gapXs,
+                              ofTotal,
+                            ],
+                          ),
                         ),
+                        AppSpacings.gapSm,
+                        monthsLabel,
+                      ],
+                    ),
+                  AppSpacings.gapXxs,
+                ],
+                Skeleton.shade(
+                  shade: isFirstLoad,
+                  child: AppLinearProgress(
+                    value: isFirstLoad ? 0.0 : progress,
+                    semanticsLabel: tabs.passbookBalanceLabel,
+                  ),
                 ),
-              ),
-              AppSpacings.gapXxs,
-            ],
-            AppLinearProgress(
-              value: isFirstLoad ? null : progress,
-              semanticsLabel: tabs.passbookBalanceLabel,
-            ),
-            if (pills.isNotEmpty) ...[
-              AppSpacings.gapXs,
-              ExcludeSemantics(
-                excluding: isFirstLoad,
-                child: Skeletonizer(
-                  enabled: isFirstLoad,
-                  child: Wrap(
+                if (pills.isNotEmpty) ...[
+                  AppSpacings.gapXs,
+                  Wrap(
                     spacing: AppDimensions.paddingXs,
                     runSpacing: AppDimensions.paddingXs,
                     children: [
@@ -301,10 +295,10 @@ class RDDetailBalanceHeader extends ConsumerWidget {
                         ),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ],
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
