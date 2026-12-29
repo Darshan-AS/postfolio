@@ -454,10 +454,12 @@ void main() {
 
           final searchBarRect = tester.getRect(find.byType(SearchBar));
           searchBarTops[entry.name] = searchBarRect.top;
+          // At 1280dp desktop, list screens use a 380dp Two-Pane List-Detail master pane.
           expect(
-            1280.0 - searchBarRect.width,
+            AppDimensions.listPaneWidthLarge - searchBarRect.width,
             lessThanOrEqualTo(40.0),
-            reason: '${entry.name} SearchBar should span full content width',
+            reason:
+                '${entry.name} SearchBar should span the List-Detail master pane width',
           );
 
           final tiles = find.byType(EntityListTile);

@@ -71,6 +71,7 @@ void main() {
       'lib/core/enums',
       'lib/core/env',
       'lib/core/extensions',
+      'lib/core/layout',
       'lib/core/models',
       'lib/core/services',
       'lib/core/theme',
@@ -518,5 +519,74 @@ void main() {
     );
     expect(canvaskitCache, isNotNull);
     expect(canvaskitCache, isNot(contains('immutable')));
+  });
+
+  test('only lib/core/widgets/layout/adaptive_grid.dart imports flutter_staggered_grid_view', () {
+    const allowedPath = 'lib/core/widgets/layout/adaptive_grid.dart';
+    final offenders = <String>[];
+    var wrapperUsesIt = false;
+
+    for (final file in handWrittenDartFiles('lib')) {
+      final path = file.path.replaceAll(r'\', '/');
+      final importsIt = file.readAsLinesSync().any(
+        (line) =>
+            (line.startsWith('import ') || line.startsWith('export ')) &&
+            line.contains('package:flutter_staggered_grid_view/'),
+      );
+      if (!importsIt) continue;
+      if (path == allowedPath) {
+        wrapperUsesIt = true;
+      } else {
+        offenders.add(path);
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Use AppAdaptiveSliverGrid ($allowedPath) instead '
+          'of importing flutter_staggered_grid_view directly (.agents/rules/ui.md §1).',
+    );
+    expect(wrapperUsesIt, isTrue);
+  });
+
+  test('feature UI uses WindowLayout / canonical layout templates instead of raw breakpoint checks', () {
+    // Pure scroll-morphing geometry engine for the Monthly Hub 7-slot dock.
+    const allowedPaths = {
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_header.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart',
+    };
+    final rawBreakpointPattern = RegExp(
+      r'MediaQuery\.(?:sizeOf\(context\)\.width|of\(context\)\.size)|AppDimensions\.breakpoint(?:Tablet|Large|ExtraLarge|ShortHeight|ExpandedHeight)',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (allowedPaths.contains(path)) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!rawBreakpointPattern.hasMatch(line)) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Use WindowLayout (lib/core/layout/window_layout.dart) and canonical '
+          'layout templates (AppPageContainer, AdaptivePair, AppAdaptiveSliverGrid, '
+          'SupportingPaneScaffold, ListDetailScaffold) instead of raw width/breakpoint '
+          'branching in lib/features/ (.agents/rules/ui.md §1).',
+    );
+    expect(checkedFiles, greaterThan(0));
   });
 }

@@ -63,11 +63,19 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
   /// Where the row that opened the screen is, when a row did (`EntityHero.tagFrom`).
   final String? openedFrom;
 
+  /// True when displayed inside a [ListDetailScaffold] right pane.
+  final bool embedded;
+
+  /// Opens this deposit on its standalone full-screen route when [embedded].
+  final VoidCallback? onExpandFullScreen;
+
   const RecurringDepositDetailScreen({
     super.key,
     required this.depositId,
     this.initialTab,
     this.openedFrom,
+    this.embedded = false,
+    this.onExpandFullScreen,
   });
 
   @override
@@ -112,347 +120,397 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           rate: deposit.interestRate.toStringAsFixed(2),
         );
 
+        final rightPaneTab = activeTab.value == RDDetailTab.transactions
+            ? RDDetailTab.transactions
+            : RDDetailTab.ledger;
+
+        final infoSections = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DetailStatRow(
+              children: [
+                DetailAmountCard(
+                  title: t.recurringDeposits.fields.installmentAmount,
+                  amount: deposit.installmentAmount,
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  textColor: theme.colorScheme.onSecondaryContainer,
+                  heroTag: heroTag,
+                ),
+                DetailStatCard(
+                  title: t.recurringDeposits.fields.interestRate,
+                  value: rateLabel,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  textColor: theme.colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+            AppSpacings.gapLg,
+            switch (deposit.projection) {
+              WealthAccumulation(
+                :final totalInvested,
+                :final maturityAmount,
+                :final totalInterestEarned,
+              ) =>
+                WealthAccumulationGrid(
+                  totalInvested: totalInvested,
+                  projectedInterest: totalInterestEarned,
+                  maturityAmount: maturityAmount,
+                ),
+              IncomeGeneration() => const SizedBox.shrink(),
+            },
+            AppSpacings.gapLg,
+            DetailSection(
+              title: t.recurringDeposits.sections.investmentDetails,
+              children: [
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendar01,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.termYears,
+                  value: fields.termDisplay(
+                    years: deposit.termYears.toString(),
+                    months: deposit.termMonths.toString(),
+                  ),
+                ),
+              ],
+            ),
+            AppSpacings.gapLg,
+            DetailSection(
+              title: t.recurringDeposits.sections.timeline,
+              children: [
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendar02,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.startDate,
+                  value: deposit.startDate.toAppFormat(),
+                ),
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedCalendar03,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.maturityDate,
+                  value: deposit.maturityDate.toAppFormat(),
+                ),
+              ],
+            ),
+            AppSpacings.gapLg,
+            DetailSection(
+              title: t.recurringDeposits.sections.accountInformation,
+              children: [
+                if (deposit.accountNo != null &&
+                    deposit.accountNo!.isNotEmpty) ...[
+                  DetailItem(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedTicket01,
+                      size: AppDimensions.iconMd,
+                    ),
+                    label: t.recurringDeposits.fields.accountNo,
+                    value: deposit.accountNo,
+                    copyValue: deposit.accountNo,
+                  ),
+                ],
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedTag01,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.serialNo,
+                  value: deposit.serialNo,
+                  copyValue: deposit.serialNo,
+                  hideIfNull: true,
+                ),
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedNote,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.notes,
+                  value: deposit.notes,
+                  hideIfNull: true,
+                ),
+                DetailItem(
+                  icon: const AppIcon(
+                    HugeIcons.strokeRoundedUser,
+                    size: AppDimensions.iconMd,
+                  ),
+                  label: t.recurringDeposits.fields.customerId,
+                  value: resolvedCustomerName,
+                  onTap: () =>
+                      CustomerDetailRoute(deposit.customerId).push(context),
+                ),
+              ],
+            ),
+            if (deposit.extensions.isNotEmpty) ...[
+              AppSpacings.gapLg,
+              DepositExtensionsSection(
+                extensions: deposit.extensions,
+                onRemoveExtension: deposit.isActive
+                    ? (extension) => ref
+                          .read(recurringDepositsControllerProvider.notifier)
+                          .deleteDepositExtension(deposit.id, extension.id)
+                    : null,
+              ),
+            ],
+            if (DepositLifecycleSection(
+              isClosed: deposit.isClosed,
+              isDiscontinued: deposit.isDiscontinued,
+              discontinuedAt: deposit.discontinuedAt,
+              closedAt: deposit.closedAt,
+              closureReason: deposit.closureReason,
+              closureNotes: deposit.closureNotes,
+            ).hasMetadata) ...[
+              AppSpacings.gapLg,
+              DepositLifecycleSection(
+                isClosed: deposit.isClosed,
+                isDiscontinued: deposit.isDiscontinued,
+                discontinuedAt: deposit.discontinuedAt,
+                closedAt: deposit.closedAt,
+                closureReason: deposit.closureReason,
+                closureNotes: deposit.closureNotes,
+              ),
+            ],
+            if (deposit.nominees.isNotEmpty) ...[
+              AppSpacings.gapLg,
+              NomineesDetailSection(nominees: deposit.nominees),
+            ],
+          ],
+        );
+
+        final detailContent = LayoutBuilder(
+          builder: (context, constraints) {
+            final isSplitWorkspace =
+                !embedded &&
+                !AppDimensions.isLargeText(context) &&
+                constraints.maxWidth >= AppDimensions.breakpointExpanded;
+
+            return EntityDetailScaffold(
+              appBarTitle: t.common.depositDetails,
+              embedded: embedded,
+              onExpandFullScreen: onExpandFullScreen,
+              onRefresh: () async {
+                // The account and the three streams its ledger is projected from.
+                ref.invalidate(recurringDepositByIdProvider(depositId));
+                ref.invalidate(rdTransactionsStreamProvider(depositId));
+                ref.invalidate(rdPoDepositsStreamProvider(depositId));
+                ref.invalidate(rdFeeAbsorptionsStreamProvider(depositId));
+                await ref.read(rdLedgerProjectionProvider(depositId).future);
+              },
+              // In the menu, with its label, as on the deposit's row in the list. It was a bare
+              // seal icon in the app bar.
+              menuActions: [
+                if (DepositLifecyclePolicy.canExtend(deposit))
+                  EntityAction(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedCalendarAdd01,
+                      size: AppDimensions.iconSm,
+                    ),
+                    label: t.lifecycle.extendDeposit,
+                    onTap: () =>
+                        showExtendRecurringDepositSheet(context, ref, deposit),
+                  ),
+                if (deposit.isActive)
+                  EntityAction(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedPause,
+                      size: AppDimensions.iconSm,
+                    ),
+                    label: t.lifecycle.discontinueRd,
+                    onTap: () => showDiscontinueRecurringDepositSheet(
+                      context,
+                      ref,
+                      deposit,
+                    ),
+                  ),
+                if (deposit.isDiscontinued)
+                  EntityAction(
+                    icon: const AppIcon(
+                      HugeIcons.strokeRoundedPlay,
+                      size: AppDimensions.iconSm,
+                    ),
+                    label: t.lifecycle.reviveRd,
+                    onTap: () =>
+                        confirmReviveRecurringDeposit(context, ref, deposit),
+                  ),
+                EntityAction(
+                  icon: AppIcon(
+                    !deposit.isClosed
+                        ? HugeIcons.strokeRoundedCheckmarkBadge01
+                        : HugeIcons.strokeRoundedArrowTurnBackward,
+                    size: AppDimensions.iconSm,
+                  ),
+                  label: !deposit.isClosed
+                      ? t.common.closeDeposit
+                      : t.common.reopenDeposit,
+                  onTap: () {
+                    if (!deposit.isClosed) {
+                      showCloseRecurringDepositSheet(context, ref, deposit);
+                    } else {
+                      confirmReopenRecurringDeposit(context, ref, deposit);
+                    }
+                  },
+                ),
+              ],
+              onEdit: () => RecurringDepositEditRoute(depositId).push(context),
+              deleteDialogTitle: t.recurringDeposits.deleteDeposit,
+              deleteDialogContent:
+                  t.recurringDeposits.deleteDepositConfirmation,
+              onDelete: () async {
+                final result = await ref
+                    .read(recurringDepositsControllerProvider.notifier)
+                    .deleteRecurringDeposit(depositId);
+                return switch (result) {
+                  Failure(:final error) =>
+                    t.recurringDeposits.failedToDeleteDeposit(
+                      error: error.toString(),
+                    ),
+                  Success() => null,
+                };
+              },
+              header: EntityDetailHeader(
+                heroTag: heroTag,
+                avatarBackgroundColor: theme.colorScheme.secondaryContainer,
+                avatarForegroundColor: theme.colorScheme.onSecondaryContainer,
+                avatarText: deposit.avatarLabel,
+                avatarShape: deposit.schemeType.avatarShape,
+                // Headed as its row in the list is: whose deposit it is, then which. A deposit
+                // without a named customer is titled by its number there too.
+                title: customerName ?? accountNo,
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // An account number broken across two lines reads as two numbers.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: EntityHero(
+                        tag: heroTag,
+                        part: EntityHeroPart.subtitle,
+                        child: Text(
+                          accountNo,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      deposit.schemeType.displayName,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (deposit.isDiscontinued)
+                      _RDMaturityUrgencyLine(deposit: deposit, now: today),
+                    // The way to the customer from any tab. The title already says the name.
+                    AppButton.text(
+                      label: t.customers.customerDetails,
+                      icon: HugeIcons.strokeRoundedUser,
+                      size: AppButtonSize.extraSmall,
+                      flushStart: true,
+                      onPressed: () =>
+                          CustomerDetailRoute(deposit.customerId).push(context),
+                    ),
+                  ],
+                ),
+                footer: RDDetailBalanceHeader(
+                  deposit: deposit,
+                  projectionAsync: projectionAsync,
+                  poDeposits: ref.watch(
+                    rdLedgerFactsProvider(deposit.id).select(
+                      (async) =>
+                          async.value?.poDeposits ?? const <RDPoDeposit>[],
+                    ),
+                  ),
+                  isBusy: ref.watch(rDLedgerControllerProvider).isLoading,
+                ),
+                badge: StatusBadge(
+                  status: deposit.statusDisplayName,
+                  isClosed: deposit.isClosed,
+                  isDiscontinued: deposit.isDiscontinued,
+                  urgency: deposit.maturityUrgencyAt(today),
+                  relativeTimeText: deposit.maturityRelativeTimeAt(today),
+                ),
+              ),
+              body: isSplitWorkspace
+                  ? [infoSections]
+                  : [
+                      AppButtonGroup<RDDetailTab>(
+                        selected: activeTab.value,
+                        onChanged: (tab) => activeTab.value = tab,
+                        segments: [
+                          AppSegment(value: RDDetailTab.info, label: tabs.info),
+                          AppSegment(
+                            value: RDDetailTab.ledger,
+                            label: tabs.ledger,
+                          ),
+                          AppSegment(
+                            value: RDDetailTab.transactions,
+                            label: tabs.transactions,
+                          ),
+                        ],
+                      ),
+                      AppSpacings.gapLg,
+                      switch (activeTab.value) {
+                        RDDetailTab.ledger => RDInstallmentsSection(
+                          deposit: deposit,
+                          isEmbeddedTab: true,
+                        ),
+                        RDDetailTab.transactions => RDTransactionsSection(
+                          deposit: deposit,
+                          isEmbeddedTab: true,
+                        ),
+                        RDDetailTab.info => infoSections,
+                      },
+                    ],
+              secondaryBody: isSplitWorkspace
+                  ? [
+                      AppButtonGroup<RDDetailTab>(
+                        selected: rightPaneTab,
+                        onChanged: (tab) => activeTab.value = tab,
+                        segments: [
+                          AppSegment(
+                            value: RDDetailTab.ledger,
+                            label: tabs.ledger,
+                          ),
+                          AppSegment(
+                            value: RDDetailTab.transactions,
+                            label: tabs.transactions,
+                          ),
+                        ],
+                      ),
+                      AppSpacings.gapLg,
+                      switch (rightPaneTab) {
+                        RDDetailTab.transactions => RDTransactionsSection(
+                          deposit: deposit,
+                          isEmbeddedTab: true,
+                        ),
+                        RDDetailTab.ledger ||
+                        RDDetailTab.info => RDInstallmentsSection(
+                          deposit: deposit,
+                          isEmbeddedTab: true,
+                        ),
+                      },
+                    ]
+                  : null,
+            );
+          },
+        );
+
+        if (embedded) return detailContent;
+
         return Title(
           color: Theme.of(context).colorScheme.primary,
           title: RouteTitle.format(
             isKnown ? 'RD · $resolvedCustomerName' : t.common.depositDetails,
           ),
-          child: EntityDetailScaffold(
-            appBarTitle: t.common.depositDetails,
-            onRefresh: () async {
-              // The account and the three streams its ledger is projected from.
-              ref.invalidate(recurringDepositByIdProvider(depositId));
-              ref.invalidate(rdTransactionsStreamProvider(depositId));
-              ref.invalidate(rdPoDepositsStreamProvider(depositId));
-              ref.invalidate(rdFeeAbsorptionsStreamProvider(depositId));
-              await ref.read(rdLedgerProjectionProvider(depositId).future);
-            },
-            // In the menu, with its label, as on the deposit's row in the list. It was a bare
-            // seal icon in the app bar.
-            menuActions: [
-              if (DepositLifecyclePolicy.canExtend(deposit))
-                EntityAction(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendarAdd01,
-                    size: AppDimensions.iconSm,
-                  ),
-                  label: t.lifecycle.extendDeposit,
-                  onTap: () =>
-                      showExtendRecurringDepositSheet(context, ref, deposit),
-                ),
-              if (deposit.isActive)
-                EntityAction(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedPause,
-                    size: AppDimensions.iconSm,
-                  ),
-                  label: t.lifecycle.discontinueRd,
-                  onTap: () => showDiscontinueRecurringDepositSheet(
-                    context,
-                    ref,
-                    deposit,
-                  ),
-                ),
-              if (deposit.isDiscontinued)
-                EntityAction(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedPlay,
-                    size: AppDimensions.iconSm,
-                  ),
-                  label: t.lifecycle.reviveRd,
-                  onTap: () =>
-                      confirmReviveRecurringDeposit(context, ref, deposit),
-                ),
-              EntityAction(
-                icon: AppIcon(
-                  !deposit.isClosed
-                      ? HugeIcons.strokeRoundedCheckmarkBadge01
-                      : HugeIcons.strokeRoundedArrowTurnBackward,
-                  size: AppDimensions.iconSm,
-                ),
-                label: !deposit.isClosed
-                    ? t.common.closeDeposit
-                    : t.common.reopenDeposit,
-                onTap: () {
-                  if (!deposit.isClosed) {
-                    showCloseRecurringDepositSheet(context, ref, deposit);
-                  } else {
-                    confirmReopenRecurringDeposit(context, ref, deposit);
-                  }
-                },
-              ),
-            ],
-            onEdit: () => RecurringDepositEditRoute(depositId).push(context),
-            deleteDialogTitle: t.recurringDeposits.deleteDeposit,
-            deleteDialogContent: t.recurringDeposits.deleteDepositConfirmation,
-            onDelete: () async {
-              final result = await ref
-                  .read(recurringDepositsControllerProvider.notifier)
-                  .deleteRecurringDeposit(depositId);
-              return switch (result) {
-                Failure(:final error) =>
-                  t.recurringDeposits.failedToDeleteDeposit(
-                    error: error.toString(),
-                  ),
-                Success() => null,
-              };
-            },
-            header: EntityDetailHeader(
-              heroTag: heroTag,
-              avatarBackgroundColor: theme.colorScheme.secondaryContainer,
-              avatarForegroundColor: theme.colorScheme.onSecondaryContainer,
-              avatarText: deposit.avatarLabel,
-              avatarShape: deposit.schemeType.avatarShape,
-              // Headed as its row in the list is: whose deposit it is, then which. A deposit
-              // without a named customer is titled by its number there too.
-              title: customerName ?? accountNo,
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // An account number broken across two lines reads as two numbers.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: EntityHero(
-                      tag: heroTag,
-                      part: EntityHeroPart.subtitle,
-                      child: Text(
-                        accountNo,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    deposit.schemeType.displayName,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (deposit.isDiscontinued)
-                    _RDMaturityUrgencyLine(deposit: deposit, now: today),
-                  // The way to the customer from any tab. The title already says the name.
-                  AppButton.text(
-                    label: t.customers.customerDetails,
-                    icon: HugeIcons.strokeRoundedUser,
-                    size: AppButtonSize.extraSmall,
-                    flushStart: true,
-                    onPressed: () =>
-                        CustomerDetailRoute(deposit.customerId).push(context),
-                  ),
-                ],
-              ),
-              footer: RDDetailBalanceHeader(
-                deposit: deposit,
-                projectionAsync: projectionAsync,
-                poDeposits: ref.watch(
-                  rdLedgerFactsProvider(deposit.id).select(
-                    (async) => async.value?.poDeposits ?? const <RDPoDeposit>[],
-                  ),
-                ),
-                isBusy: ref.watch(rDLedgerControllerProvider).isLoading,
-              ),
-              badge: StatusBadge(
-                status: deposit.statusDisplayName,
-                isClosed: deposit.isClosed,
-                isDiscontinued: deposit.isDiscontinued,
-                urgency: deposit.maturityUrgencyAt(today),
-                relativeTimeText: deposit.maturityRelativeTimeAt(today),
-              ),
-            ),
-            body: [
-              AppButtonGroup<RDDetailTab>(
-                selected: activeTab.value,
-                onChanged: (tab) => activeTab.value = tab,
-                segments: [
-                  AppSegment(value: RDDetailTab.info, label: tabs.info),
-                  AppSegment(value: RDDetailTab.ledger, label: tabs.ledger),
-                  AppSegment(
-                    value: RDDetailTab.transactions,
-                    label: tabs.transactions,
-                  ),
-                ],
-              ),
-              AppSpacings.gapLg,
-              switch (activeTab.value) {
-                RDDetailTab.ledger => RDInstallmentsSection(
-                  deposit: deposit,
-                  isEmbeddedTab: true,
-                ),
-                RDDetailTab.transactions => RDTransactionsSection(
-                  deposit: deposit,
-                  isEmbeddedTab: true,
-                ),
-                RDDetailTab.info => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DetailStatRow(
-                      children: [
-                        DetailAmountCard(
-                          title: t.recurringDeposits.fields.installmentAmount,
-                          amount: deposit.installmentAmount,
-                          backgroundColor: theme.colorScheme.secondaryContainer,
-                          textColor: theme.colorScheme.onSecondaryContainer,
-                          heroTag: heroTag,
-                        ),
-                        DetailStatCard(
-                          title: t.recurringDeposits.fields.interestRate,
-                          value: rateLabel,
-                          backgroundColor:
-                              theme.colorScheme.surfaceContainerHighest,
-                          textColor: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    AppSpacings.gapLg,
-                    switch (deposit.projection) {
-                      WealthAccumulation(
-                        :final totalInvested,
-                        :final maturityAmount,
-                        :final totalInterestEarned,
-                      ) =>
-                        WealthAccumulationGrid(
-                          totalInvested: totalInvested,
-                          projectedInterest: totalInterestEarned,
-                          maturityAmount: maturityAmount,
-                        ),
-                      IncomeGeneration() => const SizedBox.shrink(),
-                    },
-                    AppSpacings.gapLg,
-                    DetailSection(
-                      title: t.recurringDeposits.sections.investmentDetails,
-                      children: [
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedCalendar01,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.termYears,
-                          value: fields.termDisplay(
-                            years: deposit.termYears.toString(),
-                            months: deposit.termMonths.toString(),
-                          ),
-                        ),
-                      ],
-                    ),
-                    AppSpacings.gapLg,
-                    DetailSection(
-                      title: t.recurringDeposits.sections.timeline,
-                      children: [
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedCalendar02,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.startDate,
-                          value: deposit.startDate.toAppFormat(),
-                        ),
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedCalendar03,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.maturityDate,
-                          value: deposit.maturityDate.toAppFormat(),
-                        ),
-                      ],
-                    ),
-                    AppSpacings.gapLg,
-                    DetailSection(
-                      title: t.recurringDeposits.sections.accountInformation,
-                      children: [
-                        if (deposit.accountNo != null &&
-                            deposit.accountNo!.isNotEmpty) ...[
-                          DetailItem(
-                            icon: const AppIcon(
-                              HugeIcons.strokeRoundedTicket01,
-                              size: AppDimensions.iconMd,
-                            ),
-                            label: t.recurringDeposits.fields.accountNo,
-                            value: deposit.accountNo,
-                            copyValue: deposit.accountNo,
-                          ),
-                        ],
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedTag01,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.serialNo,
-                          value: deposit.serialNo,
-                          copyValue: deposit.serialNo,
-                          hideIfNull: true,
-                        ),
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedNote,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.notes,
-                          value: deposit.notes,
-                          hideIfNull: true,
-                        ),
-                        DetailItem(
-                          icon: const AppIcon(
-                            HugeIcons.strokeRoundedUser,
-                            size: AppDimensions.iconMd,
-                          ),
-                          label: t.recurringDeposits.fields.customerId,
-                          value: resolvedCustomerName,
-                          onTap: () =>
-                              CustomerDetailRoute(deposit.customerId)
-                                  .push(context),
-                        ),
-                      ],
-                    ),
-                    if (deposit.extensions.isNotEmpty) ...[
-                      AppSpacings.gapLg,
-                      DepositExtensionsSection(
-                        extensions: deposit.extensions,
-                        onRemoveExtension: deposit.isActive
-                            ? (extension) => ref
-                                  .read(
-                                    recurringDepositsControllerProvider
-                                        .notifier,
-                                  )
-                                  .deleteDepositExtension(
-                                    deposit.id,
-                                    extension.id,
-                                  )
-                            : null,
-                      ),
-                    ],
-                    if (DepositLifecycleSection(
-                      isClosed: deposit.isClosed,
-                      isDiscontinued: deposit.isDiscontinued,
-                      discontinuedAt: deposit.discontinuedAt,
-                      closedAt: deposit.closedAt,
-                      closureReason: deposit.closureReason,
-                      closureNotes: deposit.closureNotes,
-                    ).hasMetadata) ...[
-                      AppSpacings.gapLg,
-                      DepositLifecycleSection(
-                        isClosed: deposit.isClosed,
-                        isDiscontinued: deposit.isDiscontinued,
-                        discontinuedAt: deposit.discontinuedAt,
-                        closedAt: deposit.closedAt,
-                        closureReason: deposit.closureReason,
-                        closureNotes: deposit.closureNotes,
-                      ),
-                    ],
-                    if (deposit.nominees.isNotEmpty) ...[
-                      AppSpacings.gapLg,
-                      NomineesDetailSection(nominees: deposit.nominees),
-                    ],
-                  ],
-                ),
-              },
-            ],
-          ),
+          child: detailContent,
         );
       },
     );

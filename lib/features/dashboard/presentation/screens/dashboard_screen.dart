@@ -5,6 +5,7 @@ import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -12,7 +13,9 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
+import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
@@ -134,6 +137,7 @@ class DashboardScreen extends HookConsumerWidget {
       ],
     );
 
+    final layout = WindowLayout.of(context);
     return PrimaryScrollController(
       controller: scrollController,
       child: Scaffold(
@@ -154,63 +158,39 @@ class DashboardScreen extends HookConsumerWidget {
                     controller: scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
-                      AppDimensions.pageMargin,
+                      layout.pageMargin,
                       AppDimensions.paddingSm,
-                      AppDimensions.pageMargin,
+                      layout.pageMargin,
                       AppBottomPadding.of(
                         context,
                         minimum: AppDimensions.paddingXl,
                       ),
                     ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppDimensions.maxContentWidth,
-                        ),
-                        child: Skeletonizer(
-                          enabled: isInitialLoading,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isExpanded =
-                                  constraints.maxWidth >=
-                                  AppDimensions.breakpointExpanded;
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (showRdPulse) ...[
-                                    DashboardRdProgressCard(
-                                      progress: rdProgress,
-                                      onOpenHub: openRdHub,
-                                    ),
-                                    // DetailSectionTitle carries 8dp top padding, so 8dp here yields
-                                    // a uniform 16dp gap above the Portfolio section.
-                                    AppSpacings.gapSm,
-                                  ],
-                                  DetailSectionTitle(
-                                    t.dashboard.portfolio.title,
-                                  ),
-                                  if (isExpanded)
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(child: portfolioCards),
-                                        AppSpacings.gapLg,
-                                        const Expanded(
-                                          child: DashboardChartSection(),
-                                        ),
-                                      ],
-                                    )
-                                  else ...[
-                                    portfolioCards,
-                                    AppSpacings.gapLg,
-                                    const DashboardChartSection(),
-                                  ],
-                                ],
-                              );
-                            },
-                          ),
+                    child: AppPageContainer(
+                      width: AppPageWidth.expanded,
+                      child: Skeletonizer(
+                        enabled: isInitialLoading,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (showRdPulse) ...[
+                              DashboardRdProgressCard(
+                                progress: rdProgress,
+                                onOpenHub: openRdHub,
+                              ),
+                              // DetailSectionTitle carries 8dp top padding, so 8dp here yields
+                              // a uniform 16dp gap above the Portfolio section.
+                              AppSpacings.gapSm,
+                            ],
+                            DetailSectionTitle(t.dashboard.portfolio.title),
+                            AdaptivePair(
+                              minPairWidth: AppDimensions.breakpointExpanded,
+                              spacing: layout.paneGap,
+                              stackedSpacing: AppDimensions.paddingLg,
+                              left: portfolioCards,
+                              right: const DashboardChartSection(),
+                            ),
+                          ],
                         ),
                       ),
                     ),

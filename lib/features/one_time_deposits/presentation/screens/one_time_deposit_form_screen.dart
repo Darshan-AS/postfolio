@@ -20,6 +20,7 @@ import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
+import 'package:postfolio/core/widgets/layout/supporting_pane_scaffold.dart';
 import 'package:postfolio/core/widgets/forms/app_duration_input.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
@@ -121,75 +122,64 @@ class _OneTimeDepositForm extends HookConsumerWidget {
               : t.oneTimeDeposits.createDeposit,
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
+          hasSupportingPane: true,
           onSave: state.save,
           child: Form(
             key: state.formKey,
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.pageMargin,
-                AppDimensions.paddingSm,
-                AppDimensions.pageMargin,
-                AppDimensions.paddingLg,
+            child: SupportingPaneScaffold(
+              bottomPadding: AppDimensions.paddingLg,
+              primary: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (editDeposit != null) ...[
+                    EntityListTile(
+                      leadingText: editDeposit.schemeType.shortName,
+                      leadingSubtext: editDeposit.schemeTermLabel,
+                      leadingShape: editDeposit.schemeType.avatarShape,
+                      title:
+                          editCustomerName ??
+                          editDeposit.schemeType.displayName,
+                      subtitle: Text(
+                        [
+                          if (editDeposit.accountNo?.trim().isNotEmpty ?? false)
+                            editDeposit.accountNo!.trim(),
+                          editDeposit.status.displayName,
+                        ].join(t.format.bulletSeparator),
+                      ),
+                    ),
+                    AppSpacings.gapLg,
+                  ],
+                  _buildAccountInformation(
+                    selectedCustomerId: state.selectedCustomerId,
+                    accountNoController: state.accountNoController,
+                    notesController: state.notesController,
+                  ),
+                  AppSpacings.gapLg,
+                  _buildInvestmentDetails(
+                    context,
+                    selectedScheme: state.selectedScheme,
+                    selectedTermYears: state.selectedTermYears,
+                    selectedTermMonths: state.selectedTermMonths,
+                    principalAmountController: state.principalAmountController,
+                    interestRateController: state.interestRateController,
+                    startDate: state.startDate,
+                    startDateController: state.startDateController,
+                    projection: state.projection,
+                    state: state,
+                    isExtensionLocked: editDeposit?.isExtended ?? false,
+                  ),
+                  AppSpacings.gapLg,
+                  NomineesInputSection(
+                    nominees: state.nominees.value,
+                    onChanged: (newNominees) {
+                      state.nominees.value = newNominees;
+                    },
+                  ),
+                ],
               ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppDimensions.maxFormWidth,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (editDeposit != null) ...[
-                        EntityListTile(
-                          leadingText: editDeposit.schemeType.shortName,
-                          leadingSubtext: editDeposit.schemeTermLabel,
-                          leadingShape: editDeposit.schemeType.avatarShape,
-                          title:
-                              editCustomerName ??
-                              editDeposit.schemeType.displayName,
-                          subtitle: Text(
-                            [
-                              if (editDeposit.accountNo?.trim().isNotEmpty ??
-                                  false)
-                                editDeposit.accountNo!.trim(),
-                              editDeposit.status.displayName,
-                            ].join(t.format.bulletSeparator),
-                          ),
-                        ),
-                        AppSpacings.gapLg,
-                      ],
-                      _buildAccountInformation(
-                        selectedCustomerId: state.selectedCustomerId,
-                        accountNoController: state.accountNoController,
-                        notesController: state.notesController,
-                      ),
-                      AppSpacings.gapLg,
-                      _buildInvestmentDetails(
-                        context,
-                        selectedScheme: state.selectedScheme,
-                        selectedTermYears: state.selectedTermYears,
-                        selectedTermMonths: state.selectedTermMonths,
-                        principalAmountController:
-                            state.principalAmountController,
-                        interestRateController: state.interestRateController,
-                        startDate: state.startDate,
-                        startDateController: state.startDateController,
-                        projection: state.projection,
-                        state: state,
-                        isExtensionLocked: editDeposit?.isExtended ?? false,
-                      ),
-                      InvestmentProjectionCard(projection: state.projection),
-                      AppSpacings.gapLg,
-                      NomineesInputSection(
-                        nominees: state.nominees.value,
-                        onChanged: (newNominees) {
-                          state.nominees.value = newNominees;
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+              supporting: InvestmentProjectionCard(
+                projection: state.projection,
+                includeTopMargin: false,
               ),
             ),
           ),

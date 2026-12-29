@@ -32,12 +32,20 @@ class RecurringDepositCard extends ConsumerWidget {
   /// Where this row sits in its list (see [EntityListTile.position]).
   final AppGroupPosition position;
 
+  /// Highlights the row when active inside a two-pane [ListDetailScaffold].
+  final bool isSelected;
+
+  /// Overrides default route push when selecting inside a two-pane [ListDetailScaffold].
+  final VoidCallback? onSelect;
+
   const RecurringDepositCard({
     super.key,
     required this.deposit,
     this.titleByAccount = false,
     this.heroOrigin = EntityHero.ownList,
     this.position = AppGroupPosition.single,
+    this.isSelected = false,
+    this.onSelect,
   });
 
   static Widget skeleton({
@@ -67,12 +75,17 @@ class RecurringDepositCard extends ConsumerWidget {
       urgency: deposit.maturityUrgencyAt(today),
       relativeTimeText: deposit.maturityRelativeTimeAt(today),
       position: position,
-      heroTag: EntityHero.tagFrom(heroOrigin, deposit.id),
+      isSelected: isSelected,
+      heroTag: onSelect == null
+          ? EntityHero.tagFrom(heroOrigin, deposit.id)
+          : null,
       titleIsAccount: titleByAccount,
-      onTap: () => RecurringDepositDetailRoute(
-        deposit.id,
-        $extra: heroOrigin,
-      ).push(context),
+      onTap:
+          onSelect ??
+          () => RecurringDepositDetailRoute(
+            deposit.id,
+            $extra: heroOrigin,
+          ).push(context),
       onEdit: () => RecurringDepositEditRoute(deposit.id).push(context),
       onDelete: () async {
         final confirmed = await AppDialogs.confirmDelete(
@@ -121,6 +134,7 @@ class _RecurringDepositTile extends StatelessWidget {
     required this.urgency,
     required this.relativeTimeText,
     required this.position,
+    this.isSelected = false,
     this.heroTag,
     this.titleIsAccount = false,
     this.onTap,
@@ -140,6 +154,7 @@ class _RecurringDepositTile extends StatelessWidget {
   final MaturityUrgency urgency;
   final String relativeTimeText;
   final AppGroupPosition position;
+  final bool isSelected;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -152,6 +167,7 @@ class _RecurringDepositTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return DepositListTile(
       position: position,
+      isSelected: isSelected,
       heroTag: heroTag,
       titleIsAccount: titleIsAccount,
       title: title,

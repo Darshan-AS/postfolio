@@ -2,6 +2,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/features/profile/domain/agency_type.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -13,6 +14,7 @@ import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -93,288 +95,276 @@ class _ProfileForm extends HookConsumerWidget {
           onSave: form.save,
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.pageMargin,
+            padding: EdgeInsets.fromLTRB(
+              WindowLayout.pageMarginOf(context),
               AppDimensions.paddingSm,
-              AppDimensions.pageMargin,
+              WindowLayout.pageMarginOf(context),
               AppDimensions.paddingLg,
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppDimensions.maxFormWidth,
-                ),
-                child: Form(
-                  key: form.formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      EntityListTile(
-                        leading: AppShapeAvatar(
-                          size: AppDimensions.avatarMd,
-                          shape: AppAvatarShape.cookie9,
-                          backgroundColor: scheme.primaryContainer,
-                          foregroundColor: scheme.onPrimaryContainer,
-                          child: AgentAvatarPhoto(
-                            initial: avatarInitial,
-                            photoUrl: photoUrl,
-                          ),
+            child: AppPageContainer(
+              width: AppPageWidth.reading,
+              child: Form(
+                key: form.formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    EntityListTile(
+                      leading: AppShapeAvatar(
+                        size: AppDimensions.avatarMd,
+                        shape: AppAvatarShape.cookie9,
+                        backgroundColor: scheme.primaryContainer,
+                        foregroundColor: scheme.onPrimaryContainer,
+                        child: AgentAvatarPhoto(
+                          initial: avatarInitial,
+                          photoUrl: photoUrl,
                         ),
-                        title: displayName.isNotEmpty
-                            ? displayName
-                            : avatarInitial,
-                        subtitle: Text(accountSubtitle),
                       ),
-                      AppSpacings.gapLg,
-                      FormSection(
-                        title: t.settings.profileFields.personalSection,
-                        children: [
-                          AppTextField(
-                            controller: form.nameController,
-                            labelText: t.settings.profileFields.displayName,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedUser,
-                              size: AppDimensions.iconMd,
-                            ),
-                            isRequired: true,
-                            autocorrect: false,
-                            keyboardType: TextInputType.name,
-                            autofillHints: const [AutofillHints.name],
-                            inputFormatters: NameInputFormatters.list,
-                            validator: AgentProfile.validateName,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
+                      title: displayName.isNotEmpty
+                          ? displayName
+                          : avatarInitial,
+                      subtitle: Text(accountSubtitle),
+                    ),
+                    AppSpacings.gapLg,
+                    FormSection(
+                      title: t.settings.profileFields.personalSection,
+                      children: [
+                        AppTextField(
+                          controller: form.nameController,
+                          labelText: t.settings.profileFields.displayName,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedUser,
+                            size: AppDimensions.iconMd,
                           ),
-                          AppSpacings.gapLg,
-                          AppTextField(
-                            controller: form.phoneController,
-                            labelText: t.settings.profileFields.phone,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedCall02,
-                              size: AppDimensions.iconMd,
-                            ),
-                            prefixText: '+91 ',
-                            autocorrect: false,
-                            autofillHints: const [
-                              AutofillHints.telephoneNumberNational,
-                            ],
-                            inputFormatters: const [
-                              IndianPhoneInputFormatter(),
-                            ],
-                            validator: AgentProfile.validatePhone,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
+                          isRequired: true,
+                          autocorrect: false,
+                          keyboardType: TextInputType.name,
+                          autofillHints: const [AutofillHints.name],
+                          inputFormatters: NameInputFormatters.list,
+                          validator: AgentProfile.validateName,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        AppSpacings.gapLg,
+                        AppTextField(
+                          controller: form.phoneController,
+                          labelText: t.settings.profileFields.phone,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedCall02,
+                            size: AppDimensions.iconMd,
                           ),
-                          AppSpacings.gapLg,
-                          AppDateField(
+                          prefixText: '+91 ',
+                          autocorrect: false,
+                          autofillHints: const [
+                            AutofillHints.telephoneNumberNational,
+                          ],
+                          inputFormatters: const [IndianPhoneInputFormatter()],
+                          validator: AgentProfile.validatePhone,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        AppSpacings.gapLg,
+                        AppDateField(
+                          controller: form.dobController,
+                          labelText: t.settings.profileFields.dateOfBirth,
+                          onTap: () => form.pickDate(
+                            state: form.dobDate,
                             controller: form.dobController,
-                            labelText: t.settings.profileFields.dateOfBirth,
-                            onTap: () => form.pickDate(
-                              state: form.dobDate,
-                              controller: form.dobController,
-                              firstDate: DateTime(
-                                AppConstants.firstDatePickerYear,
-                              ),
-                              lastDate: ref.read(currentDateProvider),
+                            firstDate: DateTime(
+                              AppConstants.firstDatePickerYear,
                             ),
-                            onClear: () => form.clearDate(
-                              form.dobDate,
-                              form.dobController,
-                            ),
+                            lastDate: ref.read(currentDateProvider),
                           ),
-                          AppSpacings.gapLg,
-                          AppTextField(
-                            controller: form.addressController,
-                            labelText: t.settings.profileFields.address,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedHome01,
-                              size: AppDimensions.iconMd,
-                            ),
-                            autofillHints: const [
-                              AutofillHints.fullStreetAddress,
-                            ],
-                            maxLines: AppConstants.addressMaxLines,
+                          onClear: () =>
+                              form.clearDate(form.dobDate, form.dobController),
+                        ),
+                        AppSpacings.gapLg,
+                        AppTextField(
+                          controller: form.addressController,
+                          labelText: t.settings.profileFields.address,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedHome01,
+                            size: AppDimensions.iconMd,
                           ),
-                        ],
+                          autofillHints: const [
+                            AutofillHints.fullStreetAddress,
+                          ],
+                          maxLines: AppConstants.addressMaxLines,
+                        ),
+                      ],
+                    ),
+                    AppSpacings.gapLg,
+                    FormSection(
+                      title: t.settings.profileFields.agencySection,
+                      children: [
+                        AppSegmentedButtonField<AgencyType>.multi(
+                          key: const ValueKey('profile_agency_types_group'),
+                          selected: form.selectedAgencyTypes.value,
+                          labelText: t.settings.profileFields.agencyType,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedLayers01,
+                            size: AppDimensions.iconMd,
+                          ),
+                          onToggled: form.toggleAgencyType,
+                          segments: [
+                            AppSegment(
+                              value: AgencyType.mpkby,
+                              label: AgencyType.mpkby.displayName,
+                            ),
+                            AppSegment(
+                              value: AgencyType.sas,
+                              label: AgencyType.sas.displayName,
+                            ),
+                          ],
+                        ),
+                        FormFieldSupportingText(
+                          t.settings.profileFields.agencyTypeHint,
+                        ),
+                        AppSpacings.gapLg,
+                        AppTextField(
+                          controller: form.agencyCodeController,
+                          labelText: t.settings.profileFields.dopAgentId,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedTicket01,
+                            size: AppDimensions.iconMd,
+                          ),
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        AppSpacings.gapLg,
+                        AppTextField(
+                          controller: form.branchController,
+                          labelText: t.settings.profileFields.postOfficeBranch,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedBuilding03,
+                            size: AppDimensions.iconMd,
+                          ),
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ],
+                    ),
+                    _AnimatedFormSection(
+                      visible: form.showMpkby,
+                      child: _LicenseFormSection(
+                        title: t.settings.profileFields.mpkbySection,
+                        numberController: form.mpkbyLicenseController,
+                        numberLabel: t.settings.profileFields.mpkbyLicenseNo,
+                        validController: form.mpkbyValidController,
+                        validLabel: t.settings.profileFields.mpkbyValidUntil,
+                        hasValidDate: form.mpkbyValidUntil.value != null,
+                        onPickValid: () => form.pickDate(
+                          state: form.mpkbyValidUntil,
+                          controller: form.mpkbyValidController,
+                          firstDate: DateTime(AppConstants.firstStartYear),
+                          lastDate: DateTime(AppConstants.lastDatePickerYear),
+                        ),
+                        onClearValid: () => form.clearDate(
+                          form.mpkbyValidUntil,
+                          form.mpkbyValidController,
+                        ),
                       ),
-                      AppSpacings.gapLg,
-                      FormSection(
-                        title: t.settings.profileFields.agencySection,
-                        children: [
-                          AppSegmentedButtonField<AgencyType>.multi(
-                            key: const ValueKey('profile_agency_types_group'),
-                            selected: form.selectedAgencyTypes.value,
-                            labelText: t.settings.profileFields.agencyType,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedLayers01,
-                              size: AppDimensions.iconMd,
-                            ),
-                            onToggled: form.toggleAgencyType,
-                            segments: [
-                              AppSegment(
-                                value: AgencyType.mpkby,
-                                label: AgencyType.mpkby.displayName,
-                              ),
-                              AppSegment(
-                                value: AgencyType.sas,
-                                label: AgencyType.sas.displayName,
-                              ),
-                            ],
-                          ),
-                          FormFieldSupportingText(
-                            t.settings.profileFields.agencyTypeHint,
-                          ),
-                          AppSpacings.gapLg,
-                          AppTextField(
-                            controller: form.agencyCodeController,
-                            labelText: t.settings.profileFields.dopAgentId,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedTicket01,
-                              size: AppDimensions.iconMd,
-                            ),
+                    ),
+                    _AnimatedFormSection(
+                      visible: form.showSas,
+                      child: _LicenseFormSection(
+                        title: t.settings.profileFields.sasSection,
+                        numberController: form.sasLicenseController,
+                        numberLabel: t.settings.profileFields.sasLicenseNo,
+                        validController: form.sasValidController,
+                        validLabel: t.settings.profileFields.sasValidUntil,
+                        hasValidDate: form.sasValidUntil.value != null,
+                        onPickValid: () => form.pickDate(
+                          state: form.sasValidUntil,
+                          controller: form.sasValidController,
+                          firstDate: DateTime(AppConstants.firstStartYear),
+                          lastDate: DateTime(AppConstants.lastDatePickerYear),
+                        ),
+                        onClearValid: () => form.clearDate(
+                          form.sasValidUntil,
+                          form.sasValidController,
+                        ),
+                      ),
+                    ),
+                    AppSpacings.gapLg,
+                    FormSection(
+                      title: t.settings.profileFields.kycSection,
+                      children: [
+                        AppFormRow(
+                          left: AppTextField(
+                            controller: form.panController,
+                            labelText: t.settings.profileFields.panNumber,
+                            prefixIcon: stacked
+                                ? const AppIcon(
+                                    HugeIcons.strokeRoundedCreditCard,
+                                    size: AppDimensions.iconMd,
+                                  )
+                                : null,
                             autocorrect: false,
+                            inputFormatters: PanInputFormatters.list,
+                            validator: AgentProfile.validatePan,
                             textCapitalization: TextCapitalization.characters,
                             textInputAction: TextInputAction.next,
                           ),
-                          AppSpacings.gapLg,
-                          AppTextField(
-                            controller: form.branchController,
-                            labelText:
-                                t.settings.profileFields.postOfficeBranch,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedBuilding03,
-                              size: AppDimensions.iconMd,
-                            ),
-                            autocorrect: false,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ],
-                      ),
-                      _AnimatedFormSection(
-                        visible: form.showMpkby,
-                        child: _LicenseFormSection(
-                          title: t.settings.profileFields.mpkbySection,
-                          numberController: form.mpkbyLicenseController,
-                          numberLabel: t.settings.profileFields.mpkbyLicenseNo,
-                          validController: form.mpkbyValidController,
-                          validLabel: t.settings.profileFields.mpkbyValidUntil,
-                          hasValidDate: form.mpkbyValidUntil.value != null,
-                          onPickValid: () => form.pickDate(
-                            state: form.mpkbyValidUntil,
-                            controller: form.mpkbyValidController,
-                            firstDate: DateTime(AppConstants.firstStartYear),
-                            lastDate: DateTime(AppConstants.lastDatePickerYear),
-                          ),
-                          onClearValid: () => form.clearDate(
-                            form.mpkbyValidUntil,
-                            form.mpkbyValidController,
-                          ),
-                        ),
-                      ),
-                      _AnimatedFormSection(
-                        visible: form.showSas,
-                        child: _LicenseFormSection(
-                          title: t.settings.profileFields.sasSection,
-                          numberController: form.sasLicenseController,
-                          numberLabel: t.settings.profileFields.sasLicenseNo,
-                          validController: form.sasValidController,
-                          validLabel: t.settings.profileFields.sasValidUntil,
-                          hasValidDate: form.sasValidUntil.value != null,
-                          onPickValid: () => form.pickDate(
-                            state: form.sasValidUntil,
-                            controller: form.sasValidController,
-                            firstDate: DateTime(AppConstants.firstStartYear),
-                            lastDate: DateTime(AppConstants.lastDatePickerYear),
-                          ),
-                          onClearValid: () => form.clearDate(
-                            form.sasValidUntil,
-                            form.sasValidController,
-                          ),
-                        ),
-                      ),
-                      AppSpacings.gapLg,
-                      FormSection(
-                        title: t.settings.profileFields.kycSection,
-                        children: [
-                          AppFormRow(
-                            left: AppTextField(
-                              controller: form.panController,
-                              labelText: t.settings.profileFields.panNumber,
-                              prefixIcon: stacked
-                                  ? const AppIcon(
-                                      HugeIcons.strokeRoundedCreditCard,
-                                      size: AppDimensions.iconMd,
-                                    )
-                                  : null,
-                              autocorrect: false,
-                              inputFormatters: PanInputFormatters.list,
-                              validator: AgentProfile.validatePan,
-                              textCapitalization: TextCapitalization.characters,
-                              textInputAction: TextInputAction.next,
-                            ),
-                            right: AppTextField(
-                              controller: form.aadhaarController,
-                              labelText: t.settings.profileFields.aadhaarNumber,
-                              prefixIcon: stacked
-                                  ? const AppIcon(
-                                      HugeIcons.strokeRoundedId,
-                                      size: AppDimensions.iconMd,
-                                    )
-                                  : null,
-                              autocorrect: false,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: const [AadhaarInputFormatter()],
-                              validator: AgentProfile.validateAadhaar,
-                              textInputAction: TextInputAction.next,
-                            ),
-                          ),
-                          AppSpacings.gapLg,
-                          AppTextField(
-                            controller: form.commissionSbController,
-                            labelText:
-                                t.settings.profileFields.commissionSbAccount,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedBank,
-                              size: AppDimensions.iconMd,
-                            ),
+                          right: AppTextField(
+                            controller: form.aadhaarController,
+                            labelText: t.settings.profileFields.aadhaarNumber,
+                            prefixIcon: stacked
+                                ? const AppIcon(
+                                    HugeIcons.strokeRoundedId,
+                                    size: AppDimensions.iconMd,
+                                  )
+                                : null,
                             autocorrect: false,
                             keyboardType: TextInputType.number,
+                            inputFormatters: const [AadhaarInputFormatter()],
+                            validator: AgentProfile.validateAadhaar,
                             textInputAction: TextInputAction.next,
                           ),
-                        ],
-                      ),
-                      AppSpacings.gapLg,
-                      FormSection(
-                        title: t.settings.profileFields.notes,
-                        children: [
-                          AppTextField(
-                            controller: form.notesController,
-                            labelText: t.settings.profileFields.notes,
-                            prefixIcon: const AppIcon(
-                              HugeIcons.strokeRoundedNote01,
-                              size: AppDimensions.iconMd,
-                            ),
-                            minLines: AppConstants.notesMinLines,
-                            maxLines: AppConstants.notesMaxLines,
+                        ),
+                        AppSpacings.gapLg,
+                        AppTextField(
+                          controller: form.commissionSbController,
+                          labelText:
+                              t.settings.profileFields.commissionSbAccount,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedBank,
+                            size: AppDimensions.iconMd,
                           ),
-                        ],
-                      ),
-                      if (isDemoMode) ...[
-                        AppSpacings.gapMd,
-                        Text(
-                          t.settings.demoProfileNotice,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                          textAlign: TextAlign.center,
+                          autocorrect: false,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
                         ),
                       ],
+                    ),
+                    AppSpacings.gapLg,
+                    FormSection(
+                      title: t.settings.profileFields.notes,
+                      children: [
+                        AppTextField(
+                          controller: form.notesController,
+                          labelText: t.settings.profileFields.notes,
+                          prefixIcon: const AppIcon(
+                            HugeIcons.strokeRoundedNote01,
+                            size: AppDimensions.iconMd,
+                          ),
+                          minLines: AppConstants.notesMinLines,
+                          maxLines: AppConstants.notesMaxLines,
+                        ),
+                      ],
+                    ),
+                    if (isDemoMode) ...[
+                      AppSpacings.gapMd,
+                      Text(
+                        t.settings.demoProfileNotice,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),

@@ -29,6 +29,7 @@ import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
+import 'package:postfolio/core/widgets/layout/supporting_pane_scaffold.dart';
 import 'package:postfolio/core/widgets/forms/app_duration_input.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
 
@@ -139,99 +140,82 @@ class _RecurringDepositForm extends HookConsumerWidget {
               : t.recurringDeposits.createDeposit,
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
+          hasSupportingPane: true,
           onSave: state.save,
           child: Form(
             key: state.formKey,
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.pageMargin,
-                AppDimensions.paddingSm,
-                AppDimensions.pageMargin,
-                AppDimensions.paddingLg,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppDimensions.maxFormWidth,
+            child: SupportingPaneScaffold(
+              bottomPadding: AppDimensions.paddingLg,
+              primary: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (editDeposit != null) ...[
+                    EntityListTile(
+                      leadingText: editDeposit.avatarLabel,
+                      leadingShape: AppAvatarShape.neutral,
+                      leadingBackgroundColor: scheme.secondaryContainer,
+                      leadingForegroundColor: scheme.onSecondaryContainer,
+                      title:
+                          editCustomerName ??
+                          t.recurringDeposits.unnamedCustomer,
+                      subtitle: Text(
+                        [
+                          if (editDeposit.accountNo?.trim().isNotEmpty ?? false)
+                            editDeposit.accountNo!.trim(),
+                          editDeposit.status.displayName,
+                        ].join(t.format.bulletSeparator),
+                      ),
+                    ),
+                    AppSpacings.gapLg,
+                  ],
+                  _buildAccountInformation(
+                    context,
+                    selectedCustomerId: state.selectedCustomerId,
+                    serialNoController: state.serialNoController,
+                    accountNoController: state.accountNoController,
+                    notesController: state.notesController,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (editDeposit != null) ...[
-                        EntityListTile(
-                          leadingText: editDeposit.avatarLabel,
-                          leadingShape: AppAvatarShape.neutral,
-                          leadingBackgroundColor: scheme.secondaryContainer,
-                          leadingForegroundColor: scheme.onSecondaryContainer,
-                          title:
-                              editCustomerName ??
-                              t.recurringDeposits.unnamedCustomer,
-                          subtitle: Text(
-                            [
-                              if (editDeposit.accountNo?.trim().isNotEmpty ??
-                                  false)
-                                editDeposit.accountNo!.trim(),
-                              editDeposit.status.displayName,
-                            ].join(t.format.bulletSeparator),
+                  AppSpacings.gapLg,
+                  // While the ledger lock state resolves the terms are treated as locked
+                  // (fail safe) and the section is skeletonized so it never looks editable.
+                  Skeletonizer(
+                    enabled: state.isFinancialTermsLockLoading,
+                    child: state.isFinancialTermsLocked && editDeposit != null
+                        ? _buildLockedFinancialTerms(
+                            context,
+                            deposit: editDeposit,
+                            projection: state.projection,
+                          )
+                        : _buildInvestmentDetails(
+                            context,
+                            selectedScheme: state.selectedScheme,
+                            selectedTermYears: state.selectedTermYears,
+                            selectedTermMonths: state.selectedTermMonths,
+                            installmentAmountController:
+                                state.installmentAmountController,
+                            interestRateController:
+                                state.interestRateController,
+                            startDate: state.startDate,
+                            startDateController: state.startDateController,
+                            showOnboarding: showOnboarding,
+                            state: state,
+                            isExtensionLocked: editDeposit?.isExtended ?? false,
                           ),
-                        ),
-                        AppSpacings.gapLg,
-                      ],
-                      _buildAccountInformation(
-                        context,
-                        selectedCustomerId: state.selectedCustomerId,
-                        serialNoController: state.serialNoController,
-                        accountNoController: state.accountNoController,
-                        notesController: state.notesController,
-                      ),
-                      AppSpacings.gapLg,
-                      // While the ledger lock state resolves the terms are treated as locked
-                      // (fail safe) and the section is skeletonized so it never looks editable.
-                      Skeletonizer(
-                        enabled: state.isFinancialTermsLockLoading,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (state.isFinancialTermsLocked &&
-                                editDeposit != null)
-                              _buildLockedFinancialTerms(
-                                context,
-                                deposit: editDeposit,
-                                projection: state.projection,
-                              )
-                            else
-                              _buildInvestmentDetails(
-                                context,
-                                selectedScheme: state.selectedScheme,
-                                selectedTermYears: state.selectedTermYears,
-                                selectedTermMonths: state.selectedTermMonths,
-                                installmentAmountController:
-                                    state.installmentAmountController,
-                                interestRateController:
-                                    state.interestRateController,
-                                startDate: state.startDate,
-                                startDateController: state.startDateController,
-                                showOnboarding: showOnboarding,
-                                state: state,
-                                isExtensionLocked:
-                                    editDeposit?.isExtended ?? false,
-                              ),
-                            InvestmentProjectionCard(
-                              projection: state.projection,
-                            ),
-                          ],
-                        ),
-                      ),
-                      AppSpacings.gapLg,
-                      NomineesInputSection(
-                        nominees: state.nominees.value,
-                        onChanged: (newNominees) {
-                          state.nominees.value = newNominees;
-                        },
-                      ),
-                    ],
                   ),
+                  AppSpacings.gapLg,
+                  NomineesInputSection(
+                    nominees: state.nominees.value,
+                    onChanged: (newNominees) {
+                      state.nominees.value = newNominees;
+                    },
+                  ),
+                ],
+              ),
+              supporting: Skeletonizer(
+                enabled: state.isFinancialTermsLockLoading,
+                child: InvestmentProjectionCard(
+                  projection: state.projection,
+                  includeTopMargin: false,
                 ),
               ),
             ),

@@ -7,12 +7,16 @@ import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/recurring_deposit_card.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_body.dart';
+import 'package:postfolio/core/widgets/layout/list_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -33,10 +37,12 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     super.key,
     this.initialView,
     this.initialMonth,
+    this.selectedDepositId,
   });
 
   final String? initialView;
   final String? initialMonth;
+  final String? selectedDepositId;
 
   static final RegExp _yearMonthPattern = RegExp(r'^(\d{4})-(\d{2})$');
 
@@ -96,9 +102,15 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     final activeFilterCount =
         statusModifications + criteria.urgencyFilters.length;
 
-    // The "New Deposit" FAB belongs to the Accounts list only; the Monthly Hub handles
-    // payments per card and must stay clear of a floating button.
-    final showFab = viewMode == RDViewMode.accounts;
+    final isInitialLoading = depositsState.isLoading && !depositsState.hasValue;
+    final deposits = depositsState.value ?? const <RecurringDeposit>[];
+    final fallbackId = deposits.isNotEmpty ? deposits.first.id : null;
+    final isSelectedValid =
+        selectedDepositId != null &&
+        deposits.any((d) => d.id == selectedDepositId);
+    final effectiveSelectedId = isSelectedValid
+        ? selectedDepositId
+        : fallbackId;
 
     return Scaffold(
       appBar: ShellAppBar(
@@ -123,34 +135,38 @@ class RecurringDepositsScreen extends HookConsumerWidget {
           ],
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppDimensions.maxContentWidth,
-          ),
-          child: viewMode == RDViewMode.accounts
-              ? _buildAccountsView(
-                  context,
-                  ref,
-                  depositsState,
-                  criteria,
-                  activeFilterCount,
-                  fab,
-                  scrollController,
-                  sessionKey,
-                )
-              : const RDMonthlyOperationsView(),
-        ),
-      ),
-      floatingActionButton: showFab
-          ? AppExtendedFab(
-              controller: fab,
-              label: t.recurringDeposits.newDeposit,
-              icon: HugeIcons.strokeRoundedAdd01,
-              onPressed: () =>
-                  const RecurringDepositCreateRoute().push(context),
+      body: viewMode == RDViewMode.accounts
+          ? ListDetailScaffold(
+              selectedId: selectedDepositId,
+              fallbackSelectedId: fallbackId,
+              isSelectedIdValid: isSelectedValid,
+              isLoading: isInitialLoading,
+              listPaneBuilder: (context, isTwoPane) => _buildAccountsView(
+                context,
+                ref,
+                depositsState,
+                criteria,
+                activeFilterCount,
+                fab,
+                scrollController,
+                sessionKey,
+                isTwoPane: isTwoPane,
+                effectiveSelectedId: effectiveSelectedId,
+              ),
+              detailPaneBuilder: (context, id) => RecurringDepositDetailScreen(
+                depositId: id,
+                embedded: true,
+                onExpandFullScreen: () =>
+                    RecurringDepositDetailRoute(id).push(context),
+              ),
+              emptyDetailPlaceholder: EmptyStateView(
+                message: t.recurringDeposits.noDepositsFound,
+              ),
             )
-          : null,
+          : const AppPageContainer(
+              width: AppPageWidth.expanded,
+              child: RDMonthlyOperationsView(),
+            ),
     );
   }
 
@@ -162,14 +178,18 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     int activeFilterCount,
     AppExtendedFabController fab,
     ScrollController scrollController,
-    String? sessionKey,
-  ) {
-    return Column(
+    String? sessionKey, {
+    required bool isTwoPane,
+    required String? effectiveSelectedId,
+  }) {
+    final listHorizontalPadding = isTwoPane ? AppDimensions.pageMargin : null;
+    final content = Column(
       children: [
         AppSpacings.gapSm,
         AppSearchBar(
           query: criteria.searchQuery,
           hintText: t.recurringDeposits.searchHint,
+          horizontalPadding: listHorizontalPadding,
           onChanged: (val) => ref
               .read(recurringListCriteriaProvider.notifier)
               .updateSearch(val),
@@ -277,6 +297,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
               child: EntityListBody<RecurringDeposit>(
                 state: depositsState,
                 scrollController: scrollController,
+                horizontalPadding: listHorizontalPadding,
                 listKey: PageStorageKey<String>(
                   'rd_accounts_scroll_$sessionKey',
                 ),
@@ -290,7 +311,18 @@ class RecurringDepositsScreen extends HookConsumerWidget {
                 onRefresh: () =>
                     ref.refresh(recurringDepositsControllerProvider.future),
                 itemBuilder: (context, deposit, position) =>
-                    RecurringDepositCard(deposit: deposit, position: position),
+                    RecurringDepositCard(
+                      deposit: deposit,
+                      position: position,
+                      isSelected:
+                          isTwoPane && deposit.id == effectiveSelectedId,
+                      onSelect: isTwoPane
+                          ? () => RecurringDepositsRoute(
+                              view: RDViewMode.accounts.queryValue,
+                              selected: deposit.id,
+                            ).go(context)
+                          : null,
+                    ),
                 skeletonBuilder: (position) =>
                     RecurringDepositCard.skeleton(position: position),
               ),
@@ -298,6 +330,23 @@ class RecurringDepositsScreen extends HookConsumerWidget {
           ),
         ),
       ],
+    );
+
+    final paneBody = isTwoPane
+        ? content
+        : AppPageContainer(width: AppPageWidth.wide, child: content);
+
+    // The "New Deposit" FAB belongs to the Accounts list pane so it stays scoped
+    // over the list in two-pane mode and never overlaps the detail pane or Hub.
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: paneBody,
+      floatingActionButton: AppExtendedFab(
+        controller: fab,
+        label: t.recurringDeposits.newDeposit,
+        icon: HugeIcons.strokeRoundedAdd01,
+        onPressed: () => const RecurringDepositCreateRoute().push(context),
+      ),
     );
   }
 }

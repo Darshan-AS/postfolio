@@ -25,6 +25,7 @@ class _CustomerCardView extends StatelessWidget {
   final VoidCallback? onPhoneTapped;
   final VoidCallback? onWhatsAppTapped;
   final AppGroupPosition position;
+  final bool isSelected;
 
   /// Identifies the customer and this row (`EntityHero.tagFrom`). Null for a placeholder.
   final Object? heroTag;
@@ -32,6 +33,7 @@ class _CustomerCardView extends StatelessWidget {
   const _CustomerCardView({
     required this.name,
     required this.position,
+    this.isSelected = false,
     this.heroTag,
     this.phone,
     this.onTap,
@@ -47,6 +49,7 @@ class _CustomerCardView extends StatelessWidget {
 
     return EntityListTile(
       position: position,
+      isSelected: isSelected,
       heroTag: heroTag,
       leadingText: name.isNotEmpty ? name[0].toUpperCase() : '?',
       leadingShape: AppAvatarShape.forPerson(name),
@@ -96,10 +99,18 @@ class CustomerCard extends ConsumerWidget {
   /// Where this row sits in its list (see [EntityListTile.position]).
   final AppGroupPosition position;
 
+  /// Highlights the row when active inside a two-pane [ListDetailScaffold].
+  final bool isSelected;
+
+  /// Overrides default route push when selecting inside a two-pane [ListDetailScaffold].
+  final VoidCallback? onSelect;
+
   const CustomerCard({
     super.key,
     required this.customer,
     this.position = AppGroupPosition.single,
+    this.isSelected = false,
+    this.onSelect,
   });
 
   static Widget skeleton({
@@ -119,12 +130,18 @@ class CustomerCard extends ConsumerWidget {
       name: customer.name,
       phone: customer.phone,
       position: position,
-      // The avatar, the name and the phone number travel to the head of the screen.
-      heroTag: EntityHero.tagFrom(EntityHero.ownList, customer.id),
-      onTap: () => CustomerDetailRoute(
-        customer.id,
-        $extra: EntityHero.ownList,
-      ).push(context),
+      isSelected: isSelected,
+      // The avatar, the name and the phone number travel to the head of the screen
+      // when pushing a standalone detail route (omitted inside two-pane selection).
+      heroTag: onSelect == null
+          ? EntityHero.tagFrom(EntityHero.ownList, customer.id)
+          : null,
+      onTap:
+          onSelect ??
+          () => CustomerDetailRoute(
+            customer.id,
+            $extra: EntityHero.ownList,
+          ).push(context),
       onEdit: () => CustomerEditRoute(customer.id).push(context),
       onPhoneTapped: () =>
           ref.read(intentServiceProvider).launchPhone(customer.phone ?? ''),

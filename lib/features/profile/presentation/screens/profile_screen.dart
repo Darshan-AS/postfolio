@@ -15,7 +15,6 @@ import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
-import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
@@ -24,6 +23,7 @@ import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/detail_components.dart';
 import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/layout/supporting_pane_scaffold.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/admin/presentation/widgets/admin_agent_picker_sheet.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
@@ -324,55 +324,42 @@ class ProfileScreen extends ConsumerWidget {
       body: SelectionArea(
         child: SafeArea(
           bottom: false,
-          child: AppRefreshIndicator(
+          child: SupportingPaneScaffold(
+            supportingPosition: SupportingPanePosition.start,
+            supportingFirstWhenStacked: true,
             onRefresh: refresh,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppDimensions.pageMargin,
-                AppDimensions.paddingSm,
-                AppDimensions.pageMargin,
-                AppBottomPadding.of(context, minimum: AppDimensions.paddingXl),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppDimensions.maxFormWidth,
+            bottomPadding: AppBottomPadding.of(
+              context,
+              minimum: AppDimensions.paddingXl,
+            ),
+            supporting: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                if (!isDemoMode) ...[
+                  AppSpacings.gapLg,
+                  EntityHeroFollower(
+                    tag: heroTag,
+                    child: AppButton.tonal(
+                      key: const ValueKey('settings_sign_out_button'),
+                      label: t.auth.signOut,
+                      icon: HugeIcons.strokeRoundedLogout01,
+                      isDestructive: true,
+                      size: AppButtonSize.medium,
+                      expand: true,
+                      onPressed: () => _confirmSignOut(context, ref),
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      header,
-                      AppSpacings.gapXl,
-                      EntityHeroFollower(
-                        tag: heroTag,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Skeletonizer(
-                              enabled: isLoading,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: animatedSections,
-                              ),
-                            ),
-                            if (!isDemoMode) ...[
-                              AppSpacings.gapSm,
-                              AppButton.tonal(
-                                key: const ValueKey('settings_sign_out_button'),
-                                label: t.auth.signOut,
-                                icon: HugeIcons.strokeRoundedLogout01,
-                                isDestructive: true,
-                                size: AppButtonSize.medium,
-                                expand: true,
-                                onPressed: () => _confirmSignOut(context, ref),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                ],
+              ],
+            ),
+            primary: EntityHeroFollower(
+              tag: heroTag,
+              child: Skeletonizer(
+                enabled: isLoading,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: animatedSections,
                 ),
               ),
             ),

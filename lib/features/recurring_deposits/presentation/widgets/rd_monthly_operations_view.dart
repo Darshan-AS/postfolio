@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/session_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
@@ -85,10 +86,14 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       return maxExtent - minExtent;
     }
 
+    bool isUnpinnedMode() =>
+        RDHubLayout.isLargeText(context) ||
+        WindowLayout.isShortHeightOf(context);
+
     double currentToolbarOffscreenOffset() {
       final paidToPoExtent = sliverScrollExtent(paidToPoSliverKey);
       final toolbarExtent = sliverScrollExtent(inlineToolbarSliverKey);
-      if (RDHubLayout.isLargeText(context)) {
+      if (isUnpinnedMode()) {
         final headerBox =
             headerKey.currentContext?.findRenderObject() as RenderBox?;
         final headerHeight = (headerBox != null && headerBox.hasSize)
@@ -163,7 +168,7 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
 
     bool onScrollEnd(ScrollEndNotification notification) {
       if (notification.depth != 0 || isSnapping.value) return false;
-      if (RDHubLayout.isLargeText(context)) return false;
+      if (isUnpinnedMode()) return false;
       if (!scrollController.hasClients) return false;
 
       final morphRange = currentMorphRange();
@@ -210,20 +215,29 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
 
     final scheme = Theme.of(context).colorScheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final isUnpinned = isUnpinnedMode();
+
+    useEffect(() {
+      if (isUnpinned && isSearchDrawerOpen.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) closeSearchDrawer();
+        });
+      }
+      return null;
+    }, [isUnpinned]);
 
     return PopScope(
-      canPop: !isSearchDrawerOpen.value,
+      canPop: isUnpinned || !isSearchDrawerOpen.value,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && isSearchDrawerOpen.value) {
+        if (!didPop && !isUnpinned && isSearchDrawerOpen.value) {
           closeSearchDrawer();
         }
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
           viewportWidthRef.value = constraints.maxWidth;
-          final largeText = RDHubLayout.isLargeText(context);
-          final morphRange = largeText ? 0.0 : currentMorphRange();
-          final stabilizerRange = isSearchDrawerOpen.value
+          final morphRange = isUnpinned ? 0.0 : currentMorphRange();
+          final stabilizerRange = (!isUnpinned && isSearchDrawerOpen.value)
               ? currentToolbarOffscreenOffset()
               : morphRange;
           return PrimaryScrollController(
@@ -242,10 +256,11 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
                   slivers: [
                     RDHubHeaderSliver(
                       fallbackHeaderKey: headerKey,
-                      isSearchDrawerOpen: isSearchDrawerOpen.value,
+                      isSearchDrawerOpen:
+                          !isUnpinned && isSearchDrawerOpen.value,
                       onToggleSearch: onToggleSearch,
                     ),
-                    if (!largeText)
+                    if (!isUnpinned)
                       PinnedHeaderSliver(
                         child: ColoredBox(
                           color: scheme.page,

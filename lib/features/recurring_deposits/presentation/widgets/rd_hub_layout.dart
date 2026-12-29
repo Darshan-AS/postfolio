@@ -150,6 +150,7 @@ class RDHubDockGeometry {
     required double progress,
     required bool isRtl,
     required bool isExpandedWide,
+    double margin = AppDimensions.pageMargin,
   }) {
     final t = progress.clamp(0.0, 1.0);
     final scale = textScale.clamp(1.0, AppDimensions.largeTextScale);
@@ -159,7 +160,6 @@ class RDHubDockGeometry {
     );
     final currentHeight = lerpDouble(maxExtent, minExtent, t)!;
 
-    const margin = AppDimensions.pageMargin;
     const gap = AppShapes.groupGap;
     final innerW = (width - margin * 2).clamp(0.0, double.infinity);
 

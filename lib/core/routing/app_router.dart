@@ -229,11 +229,12 @@ class DashboardRoute extends GoRouteData with $DashboardRoute {
 }
 
 class OneTimeDepositsRoute extends GoRouteData with $OneTimeDepositsRoute {
-  const OneTimeDepositsRoute();
+  final String? selected;
+  const OneTimeDepositsRoute({this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return const OneTimeDepositsScreen();
+    return OneTimeDepositsScreen(selectedDepositId: selected);
   }
 }
 
@@ -285,11 +286,16 @@ class OneTimeDepositEditRoute extends GoRouteData
 class RecurringDepositsRoute extends GoRouteData with $RecurringDepositsRoute {
   final String? view;
   final String? month;
-  const RecurringDepositsRoute({this.view, this.month});
+  final String? selected;
+  const RecurringDepositsRoute({this.view, this.month, this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return RecurringDepositsScreen(initialView: view, initialMonth: month);
+    return RecurringDepositsScreen(
+      initialView: view,
+      initialMonth: month,
+      selectedDepositId: selected,
+    );
   }
 }
 
@@ -344,11 +350,12 @@ class RecurringDepositEditRoute extends GoRouteData
 }
 
 class CustomersRoute extends GoRouteData with $CustomersRoute {
-  const CustomersRoute();
+  final String? selected;
+  const CustomersRoute({this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return const CustomersScreen();
+    return CustomersScreen(selectedCustomerId: selected);
   }
 }
 

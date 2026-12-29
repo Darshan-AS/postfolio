@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
@@ -266,7 +267,10 @@ class DashboardChartSection extends HookConsumerWidget {
             Padding(
               padding: _cardInsets,
               child: SizedBox(
-                height: AppDimensions.chartHeight,
+                height:
+                    WindowLayout.widthClassOf(context) >= WindowWidthClass.large
+                    ? AppDimensions.chartHeightWide
+                    : AppDimensions.chartHeight,
                 child: chartData.isEmpty
                     ? Center(
                         child: Column(

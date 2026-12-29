@@ -36,6 +36,7 @@ Future<void> showRDMonthInspectorSheet(
 }) {
   return AppAdaptiveSheet.show<void>(
     context,
+    widePresentation: AppSheetPresentation.sideSheet,
     builder: (sheetContext) => RDMonthInspectorSheet(
       rdId: rdId,
       installmentNo: installmentNo,

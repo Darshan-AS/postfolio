@@ -2,6 +2,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
@@ -127,8 +128,8 @@ class RDHubToolbar extends ConsumerWidget {
             ),
             AppSpacings.gapSm,
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.pageMargin,
+              padding: EdgeInsets.symmetric(
+                horizontal: WindowLayout.pageMarginOf(context),
               ),
               child: isInHandMode
                   ? AppButtonGroup<RDPaymentMode?>(

@@ -6,6 +6,7 @@ import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -13,6 +14,7 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
@@ -103,71 +105,67 @@ class _CustomerForm extends HookConsumerWidget {
           onSave: () => state.save(context),
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.pageMargin,
+            padding: EdgeInsets.fromLTRB(
+              WindowLayout.pageMarginOf(context),
               AppDimensions.paddingSm,
-              AppDimensions.pageMargin,
+              WindowLayout.pageMarginOf(context),
               AppDimensions.paddingLg,
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppDimensions.maxFormWidth,
-                ),
-                child: Form(
-                  key: state.formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (editCustomer != null) ...[
-                        EntityListTile(
-                          leadingText: editCustomer.name.isNotEmpty
-                              ? editCustomer.name[0].toUpperCase()
-                              : '?',
-                          leadingShape: AppAvatarShape.forPerson(
-                            editCustomer.name,
-                          ),
-                          title: editCustomer.name,
-                          subtitle:
-                              editSubtitle != null && editSubtitle.isNotEmpty
-                              ? Text(editSubtitle)
-                              : null,
+            child: AppPageContainer(
+              width: AppPageWidth.reading,
+              child: Form(
+                key: state.formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (editCustomer != null) ...[
+                      EntityListTile(
+                        leadingText: editCustomer.name.isNotEmpty
+                            ? editCustomer.name[0].toUpperCase()
+                            : '?',
+                        leadingShape: AppAvatarShape.forPerson(
+                          editCustomer.name,
                         ),
-                        AppSpacings.gapLg,
-                      ],
-                      _buildPersonalInfo(
-                        nameController: state.nameController,
-                        phoneController: state.phoneController,
-                        emailController: state.emailController,
-                        dateOfBirthController: state.dateOfBirthController,
-                        addressController: state.addressController,
-                        onSelectDate: () => state.selectDate(context),
-                        onClearDate: state.clearDate,
+                        title: editCustomer.name,
+                        subtitle:
+                            editSubtitle != null && editSubtitle.isNotEmpty
+                            ? Text(editSubtitle)
+                            : null,
                       ),
                       AppSpacings.gapLg,
-                      _buildIdentityDocuments(
-                        context,
-                        cifNumberController: state.cifNumberController,
-                        aadhaarNumberController: state.aadhaarNumberController,
-                        panNumberController: state.panNumberController,
-                      ),
-                      AppSpacings.gapLg,
-                      _buildSavingsBank(
-                        savingsAccountNumberController:
-                            state.savingsAccountNumberController,
-                        nominees: state.nominees,
-                      ),
-                      AppSpacings.gapLg,
-                      NomineesInputSection(
-                        nominees: state.nominees.value,
-                        onChanged: (newNominees) {
-                          state.nominees.value = newNominees;
-                        },
-                      ),
-                      AppSpacings.gapLg,
-                      _buildNotes(notesController: state.notesController),
                     ],
-                  ),
+                    _buildPersonalInfo(
+                      nameController: state.nameController,
+                      phoneController: state.phoneController,
+                      emailController: state.emailController,
+                      dateOfBirthController: state.dateOfBirthController,
+                      addressController: state.addressController,
+                      onSelectDate: () => state.selectDate(context),
+                      onClearDate: state.clearDate,
+                    ),
+                    AppSpacings.gapLg,
+                    _buildIdentityDocuments(
+                      context,
+                      cifNumberController: state.cifNumberController,
+                      aadhaarNumberController: state.aadhaarNumberController,
+                      panNumberController: state.panNumberController,
+                    ),
+                    AppSpacings.gapLg,
+                    _buildSavingsBank(
+                      savingsAccountNumberController:
+                          state.savingsAccountNumberController,
+                      nominees: state.nominees,
+                    ),
+                    AppSpacings.gapLg,
+                    NomineesInputSection(
+                      nominees: state.nominees.value,
+                      onChanged: (newNominees) {
+                        state.nominees.value = newNominees;
+                      },
+                    ),
+                    AppSpacings.gapLg,
+                    _buildNotes(notesController: state.notesController),
+                  ],
                 ),
               ),
             ),
