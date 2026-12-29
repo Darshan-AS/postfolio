@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:postfolio/core/utils/result.dart';
+import 'package:postfolio/core/utils/supabase_error_mapper.dart';
 import 'package:postfolio/features/auth/data/supabase_auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository.dart';
@@ -29,6 +30,8 @@ typedef _StubHandler = ({int statusCode, Object? body}) Function(
 
 class _FakeGoogleSignIn implements GoogleSignIn {
   bool signOutCalled = false;
+  bool initializeCalled = false;
+  String? initializedServerClientId;
   Error? throwOnAuthenticate;
   Exception? throwOnSignOut;
 
@@ -38,7 +41,10 @@ class _FakeGoogleSignIn implements GoogleSignIn {
     String? serverClientId,
     String? nonce,
     String? hostedDomain,
-  }) async {}
+  }) async {
+    initializeCalled = true;
+    initializedServerClientId = serverClientId;
+  }
 
   @override
   Future<GoogleSignInAccount> authenticate({
@@ -121,6 +127,7 @@ void main() {
       final repo = SupabaseAuthRepository(
         supabaseClient: stub.client,
         googleSignIn: google,
+        googleWebClientId: 'test-web-client-id.apps.googleusercontent.com',
       );
 
       expect(repo.currentUser, isNull);
@@ -168,6 +175,11 @@ void main() {
       // Google sign-in error maps cleanly through SupabaseErrorMapper.
       google.throwOnAuthenticate = StateError('cancelled');
       final gFail = await repo.signInWithGoogle();
+      expect(google.initializeCalled, isTrue);
+      expect(
+        google.initializedServerClientId,
+        'test-web-client-id.apps.googleusercontent.com',
+      );
       expect(
         gFail,
         isA<Failure<AuthUser, String>>().having(
@@ -215,6 +227,43 @@ void main() {
           (f) => f.error,
           'error',
           t.errors.signOutFailed,
+        ),
+      );
+    });
+
+    test('signInWithGoogle fails fast and reports missing GOOGLE_WEB_CLIENT_ID without calling initialize', () async {
+      final previousOnUnexpected = SupabaseErrorMapper.onUnexpected;
+      final reported = <Object>[];
+      SupabaseErrorMapper.onUnexpected = (error, _) => reported.add(error);
+      addTearDown(
+        () => SupabaseErrorMapper.onUnexpected = previousOnUnexpected,
+      );
+
+      final stub = await _startStubSupabaseServer();
+      final google = _FakeGoogleSignIn();
+      final repo = SupabaseAuthRepository(
+        supabaseClient: stub.client,
+        googleSignIn: google,
+        googleWebClientId: '   ',
+      );
+
+      final result = await repo.signInWithGoogle();
+      expect(google.initializeCalled, isFalse);
+      expect(
+        result,
+        isA<Failure<AuthUser, String>>().having(
+          (f) => f.error,
+          'error',
+          t.errors.googleSignInFailed,
+        ),
+      );
+      expect(reported, hasLength(1));
+      expect(
+        reported.single,
+        isA<UnsupportedError>().having(
+          (e) => e.message,
+          'message',
+          contains('GOOGLE_WEB_CLIENT_ID'),
         ),
       );
     });

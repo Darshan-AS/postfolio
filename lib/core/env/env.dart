@@ -51,9 +51,9 @@ abstract final class Env {
     return defined;
   }
 
-  static String get googleWebClientId => _definedGoogleWebClientId;
+  static String get googleWebClientId => _definedGoogleWebClientId.trim();
 
-  static String get googleIosClientId => _definedGoogleIosClientId;
+  static String get googleIosClientId => _definedGoogleIosClientId.trim();
 
   /// Fails fast on launch when non-local builds are missing required `--dart-define-from-file`
   /// Supabase configuration rather than failing obscurely inside `Supabase.initialize`.

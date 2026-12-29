@@ -11,10 +11,12 @@ import 'package:postfolio/i18n/strings.g.dart';
 class SupabaseAuthRepository implements AuthRepository {
   final SupabaseClient _supabaseClient;
   final GoogleSignIn _googleSignIn;
+  final String? _googleWebClientId;
 
   SupabaseAuthRepository({
     required this._supabaseClient,
     required this._googleSignIn,
+    this._googleWebClientId,
   });
 
   static AuthUser _mapUser(User user) => AuthUser(
@@ -64,11 +66,19 @@ class SupabaseAuthRepository implements AuthRepository {
         return Failure(t.errors.googleSignInRedirecting);
       }
 
+      final webClientId = (_googleWebClientId ?? Env.googleWebClientId).trim();
+      if (webClientId.isEmpty) {
+        debugPrint(
+          'Postfolio auth misconfiguration: GOOGLE_WEB_CLIENT_ID is empty. '
+          'Pass --dart-define-from-file=config/<env>.json with GOOGLE_WEB_CLIENT_ID set.',
+        );
+        throw UnsupportedError(
+          'Missing GOOGLE_WEB_CLIENT_ID in build configuration.',
+        );
+      }
+
       // Ensure GoogleSignIn is initialized with the Web Client ID
-      await _googleSignIn.initialize(
-        clientId: kIsWeb ? Env.googleWebClientId : null,
-        serverClientId: Env.googleWebClientId,
-      );
+      await _googleSignIn.initialize(serverClientId: webClientId);
 
       final googleUser = await _googleSignIn.authenticate();
 

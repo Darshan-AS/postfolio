@@ -35,11 +35,12 @@ If you are starting work on a new machine, follow these steps to get fully opera
 
    | File | Backend | In git |
    | :--- | :--- | :--- |
-   | `config/local.json` | Local Supabase stack in Docker, seed data (`APP_ENV=local`, `USE_EMULATOR=true`) | Yes |
+   | `config/local.json` | Local Supabase stack in Docker, seed data (`APP_ENV=local`, `USE_EMULATOR=true`, public `GOOGLE_WEB_CLIENT_ID`) | Yes |
    | `config/prod.json` | Hosted project, real customer data | No. Copy `config/prod.json.example` and fill it in from the Supabase dashboard and Google Cloud console (CI generates this file at build time from GitHub Secrets) |
    | `config/staging.json` | A hosted staging project, if one is ever created | No. Template: `config/staging.json.example` |
 
    Every VS Code launch entry passes one of these (`Local: …` or `PRODUCTION: …`), so an entry cannot reach a backend other than the one in its name. Launching a non-local build without `--dart-define-from-file` fails fast in `Env.assertConfigured()` with the exact command to run.
+   - **Local Google OAuth secret (`.env`)**: Flutter reads only `config/<backend>.json` (never `.env`), so `config/local.json` carries the public Web OAuth client ID (`GOOGLE_WEB_CLIENT_ID`, already public in `android/app/google-services.json`). For local Google Sign-In against Docker Supabase, `supabase start` (`supabase/config.toml` `[auth.external.google]`) still reads `GOOGLE_WEB_CLIENT_ID` (matching `config/local.json`) and `GOOGLE_WEB_CLIENT_SECRET` from a local git-ignored `.env` file in the repo root.
 2. **Local Stack Bootstrap & Android Forwarding (`tool/ensure_local_stack.sh`)**:
    - `config/local.json` points the app at `http://127.0.0.1:54321`. On an Android phone or emulator that address is the device itself, so port 54321 must be forwarded (`adb reverse tcp:54321 tcp:54321`).
    - Run the idempotent bootstrap script before launching from the CLI (VS Code's `Local: …` launch entries run it automatically as their `preLaunchTask`):
