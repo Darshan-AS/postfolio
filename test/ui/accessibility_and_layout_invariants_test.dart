@@ -650,11 +650,11 @@ void main() {
         }
 
         // On wide desktop, RecurringDepositDetailScreen flattens Passbook,
-        // Receipts, and PO Visits into one 3-segment right-pane switcher with
+        // Payments, and PO Deposits into one 3-segment right-pane switcher with
         // no nested RDTransactionsTab bar.
         expect(find.byType(AppButtonGroup<RDDetailTab>), findsOneWidget);
         expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
-        final receiptsPrefix = t.recurringDeposits.ledger.passbook
+        final paymentsPrefix = t.recurringDeposits.ledger.passbook
             .paymentsSegment(count: '')
             .split('(')
             .first
@@ -662,11 +662,37 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(AppButtonGroup<RDDetailTab>),
-            matching: find.textContaining(receiptsPrefix),
+            matching: find.textContaining(paymentsPrefix),
           ),
         );
         await tester.pump(const Duration(milliseconds: 250));
         expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        expect(
+          tester
+              .widget<RDTransactionsSection>(find.byType(RDTransactionsSection))
+              .forcedTab,
+          RDTransactionsTab.payments,
+        );
+
+        final poVisitsPrefix = t.recurringDeposits.ledger.passbook
+            .poDepositsSegment(count: '')
+            .split('(')
+            .first
+            .trim();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppButtonGroup<RDDetailTab>),
+            matching: find.textContaining(poVisitsPrefix),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        expect(
+          tester
+              .widget<RDTransactionsSection>(find.byType(RDTransactionsSection))
+              .forcedTab,
+          RDTransactionsTab.poDeposits,
+        );
         expect(tester.takeException(), isNull);
       },
     );

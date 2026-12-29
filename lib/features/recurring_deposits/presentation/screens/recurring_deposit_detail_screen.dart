@@ -74,8 +74,9 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Deep link (`?tab=info|schedule|transactions`) wins on first build; the hook keeps
-    // the user's subsequent choice. `maybeOf` keeps the screen usable outside a router.
+    // Deep link (`?tab=info|schedule|transactions|po-deposits`) wins on first
+    // build; the hook keeps the user's subsequent choice. `maybeOf` keeps the
+    // screen usable outside a router.
     final tabFromRoute = RDDetailTab.fromQuery(
       initialTab ?? GoRouter.maybeOf(context)?.state.uri.queryParameters['tab'],
     );
@@ -299,8 +300,14 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                 deposit: deposit,
                 isEmbeddedTab: true,
               ),
-              RDDetailTab.transactions || RDDetailTab.poDeposits =>
-                RDTransactionsSection(deposit: deposit, isEmbeddedTab: true),
+              RDDetailTab.transactions ||
+              RDDetailTab.poDeposits => RDTransactionsSection(
+                deposit: deposit,
+                isEmbeddedTab: true,
+                initialSubTab: activeTab.value == RDDetailTab.poDeposits
+                    ? RDTransactionsTab.poDeposits
+                    : RDTransactionsTab.payments,
+              ),
               RDDetailTab.info => infoSection,
             },
           ],

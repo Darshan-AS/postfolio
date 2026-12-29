@@ -163,13 +163,17 @@ class _AppNavigationRailState extends State<AppNavigationRail>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mode != widget.mode ||
         oldWidget.expandable != widget.expandable) {
-      _setExpanded(_defaultExpanded);
+      _setExpanded(_defaultExpanded, notify: false);
     }
   }
 
-  void _setExpanded(bool next) {
+  void _setExpanded(bool next, {bool notify = true}) {
     if (next == _isExpanded) return;
-    setState(() => _isExpanded = next);
+    if (notify) {
+      setState(() => _isExpanded = next);
+    } else {
+      _isExpanded = next;
+    }
     final disableAnimations =
         mounted && MediaQuery.disableAnimationsOf(context);
     if (disableAnimations) {
@@ -216,11 +220,11 @@ class _AppNavigationRailState extends State<AppNavigationRail>
                 ),
               ),
             ),
-            child: SizedBox(
-              width: railWidth,
-              child: SafeArea(
-                left: Directionality.of(context) == TextDirection.ltr,
-                right: Directionality.of(context) == TextDirection.rtl,
+            child: SafeArea(
+              left: Directionality.of(context) == TextDirection.ltr,
+              right: Directionality.of(context) == TextDirection.rtl,
+              child: SizedBox(
+                width: railWidth,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -338,106 +342,133 @@ class _RailDestinationItem extends StatelessWidget {
       color: iconColor,
       emphasized: isSelected,
     );
-    if (destination.badgeCount != null) {
+    if (destination.badgeCount != null && destination.badgeCount! > 0) {
       iconWidget = Badge.count(
         count: destination.badgeCount!,
         child: iconWidget,
       );
     }
 
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: destination.badgeSemanticLabel ?? destination.label,
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppDimensions.paddingXxs),
-        child: Material(
-          color: Colors.transparent,
-          shape: t >= 0.5 ? AppShapes.pill : AppShapes.rounded(AppShapes.large),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              height: height,
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  PositionedDirectional(
-                    start: pillStart,
-                    top: pillTop,
-                    width: pillWidth,
-                    height: pillHeight,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: isSelected
-                            ? scheme.secondaryContainer
-                            : Colors.transparent,
-                        shape: AppShapes.pill,
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    start: iconStart,
-                    top: iconTop,
-                    child: iconWidget,
-                  ),
-                  if (collapsedLabelOpacity > 0.0)
-                    PositionedDirectional(
-                      start: AppDimensions.paddingSm,
-                      end: AppDimensions.paddingSm,
-                      top: 38.0,
-                      child: Opacity(
-                        opacity: collapsedLabelOpacity,
-                        child: Text(
-                          destination.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              (isSelected
-                                      ? emphasized.labelMedium
-                                      : theme.textTheme.labelMedium)
-                                  ?.copyWith(
-                                    color: isSelected
-                                        ? scheme.onSurface
-                                        : scheme.onSurfaceVariant,
-                                  ),
+    final itemHorizontalInset = lerpDouble(0.0, 12.0, t)!;
+    final localPillStart = (pillStart - itemHorizontalInset).clamp(
+      0.0,
+      railWidth,
+    );
+    final localIconStart = (iconStart - itemHorizontalInset).clamp(
+      0.0,
+      railWidth,
+    );
+    final localExpandedLabelStart = (64.0 - itemHorizontalInset).clamp(
+      0.0,
+      railWidth,
+    );
+    final localExpandedLabelEnd =
+        (AppDimensions.paddingXl - itemHorizontalInset).clamp(0.0, railWidth);
+    const expandedLabelMaxWidth =
+        AppDimensions.railExpandedWidth - 64.0 - AppDimensions.paddingXl;
+
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        selected: isSelected,
+        label: destination.badgeSemanticLabel ?? destination.label,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: itemHorizontalInset,
+            vertical: AppDimensions.paddingXxs,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: t >= 0.5
+                ? AppShapes.pill
+                : AppShapes.rounded(AppShapes.large),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  height: height,
+                  child: Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      PositionedDirectional(
+                        start: localPillStart,
+                        top: pillTop,
+                        width: pillWidth,
+                        height: pillHeight,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: isSelected
+                                ? scheme.secondaryContainer
+                                : Colors.transparent,
+                            shape: AppShapes.pill,
+                          ),
                         ),
                       ),
-                    ),
-                  if (expandedLabelOpacity > 0.0)
-                    PositionedDirectional(
-                      start: 64.0,
-                      end: AppDimensions.paddingXl,
-                      top: 0,
-                      bottom: 0,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: AlignmentDirectional.centerStart,
-                          minWidth: 0,
-                          maxWidth: AppDimensions.railExpandedWidth - 80.0,
+                      PositionedDirectional(
+                        start: localIconStart,
+                        top: iconTop,
+                        child: iconWidget,
+                      ),
+                      if (collapsedLabelOpacity > 0.0)
+                        PositionedDirectional(
+                          start: (AppDimensions.paddingSm - itemHorizontalInset)
+                              .clamp(0.0, railWidth),
+                          end: (AppDimensions.paddingSm - itemHorizontalInset)
+                              .clamp(0.0, railWidth),
+                          top: 38.0,
                           child: Opacity(
-                            opacity: expandedLabelOpacity,
-                            child: Align(
+                            opacity: collapsedLabelOpacity,
+                            child: Text(
+                              destination.label,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  (isSelected
+                                          ? emphasized.labelMedium
+                                          : theme.textTheme.labelMedium)
+                                      ?.copyWith(
+                                        color: isSelected
+                                            ? scheme.onSurface
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                            ),
+                          ),
+                        ),
+                      if (expandedLabelOpacity > 0.0)
+                        PositionedDirectional(
+                          start: localExpandedLabelStart,
+                          end: localExpandedLabelEnd,
+                          top: 0,
+                          bottom: 0,
+                          child: ClipRect(
+                            child: OverflowBox(
                               alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                destination.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    (isSelected
-                                            ? emphasized.labelLarge
-                                            : theme.textTheme.labelLarge)
-                                        ?.copyWith(color: labelColor),
+                              minWidth: 0,
+                              maxWidth: expandedLabelMaxWidth,
+                              child: Opacity(
+                                opacity: expandedLabelOpacity,
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    destination.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        (isSelected
+                                                ? emphasized.labelLarge
+                                                : theme.textTheme.labelLarge)
+                                            ?.copyWith(color: labelColor),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

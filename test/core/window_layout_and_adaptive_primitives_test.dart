@@ -746,95 +746,265 @@ void main() {
     );
   });
 
-  group(
-    'AppAdaptiveSheet trailing M3E side sheet & AppNavigationRail expanded',
-    () {
-      testWidgets(
-        'AppAdaptiveSheet opens BottomSheet on compact, Dialog on medium, and SideSheet on expanded+',
-        (tester) async {
-          Widget buildHost() => Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () {
-                  AppAdaptiveSheet.show<void>(
-                    context,
-                    widePresentation: AppSheetPresentation.sideSheet,
-                    builder: (_) => const Padding(
-                      padding: EdgeInsets.all(AppDimensions.paddingLg),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppSheetHeader(title: 'Filters'),
-                          Text('Sheet Body'),
-                        ],
-                      ),
+  group('AppAdaptiveSheet trailing M3E side sheet & AppNavigationRail expanded', () {
+    testWidgets(
+      'AppAdaptiveSheet opens BottomSheet on compact, Dialog on medium, and SideSheet on expanded+',
+      (tester) async {
+        Widget buildHost() => Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                AppAdaptiveSheet.show<void>(
+                  context,
+                  widePresentation: AppSheetPresentation.sideSheet,
+                  builder: (_) => const Padding(
+                    padding: EdgeInsets.all(AppDimensions.paddingLg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppSheetHeader(title: 'Filters'),
+                        Text('Sheet Body'),
+                      ],
                     ),
-                  );
-                },
-                child: const Text('Open'),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        );
+
+        // Compact phone -> BottomSheet
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.standardPhone,
+          buildHost(),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Sheet Body'), findsOneWidget);
+        Navigator.of(tester.element(find.text('Sheet Body'))).pop();
+        await tester.pumpAndSettle();
+
+        // Medium tablet -> Dialog
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.mediumTablet,
+          buildHost(),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.text('Sheet Body'), findsOneWidget);
+        Navigator.of(tester.element(find.text('Sheet Body'))).pop();
+        await tester.pumpAndSettle();
+
+        // Large desktop -> Trailing M3E Side Sheet (anchored at right edge, full height)
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          buildHost(),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Sheet Body'), findsOneWidget);
+        final sheetRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Sheet Body'),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(sheetRect.right, closeTo(1440, 1.0));
+        expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
+        expect(sheetRect.height, closeTo(900, 1.0));
+      },
+    );
+
+    testWidgets(
+      'AppNavigationRail starts expanded on ShellNavigationMode.expandedRail and notifies trailingBuilder',
+      (tester) async {
+        bool? reportedExpanded;
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          Scaffold(
+            body: Row(
+              children: [
+                AppNavigationRail(
+                  mode: ShellNavigationMode.expandedRail,
+                  destinations: const [
+                    AppDestination(
+                      icon: HugeIcons.strokeRoundedDashboardSquare01,
+                      label: 'Dashboard',
+                    ),
+                    AppDestination(
+                      icon: HugeIcons.strokeRoundedUserMultiple,
+                      label: 'Customers',
+                    ),
+                  ],
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  trailingBuilder: (context, isExpanded) {
+                    reportedExpanded = isExpanded;
+                    return Text(
+                      isExpanded ? 'Expanded Footer' : 'Compact Footer',
+                    );
+                  },
+                ),
+                const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(reportedExpanded, isTrue);
+        expect(find.text('Expanded Footer'), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(AppNavigationRail)).width,
+          closeTo(AppDimensions.railExpandedWidth, 0.5),
+        );
+
+        // Toggling the rail collapses smoothly to 96dp without overflow at
+        // mid-transition frames, and updates trailingBuilder cleanly.
+        await tester.tap(find.byKey(const ValueKey('rail_toggle_button')));
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+
+        expect(reportedExpanded, isFalse);
+        expect(find.text('Compact Footer'), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(AppNavigationRail)).width,
+          closeTo(AppDimensions.railCollapsedWidth, 0.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'SupportingPaneScaffold reserves trailing scrollbar gutters while keeping content edges aligned with FormScreenBody',
+      (tester) async {
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.extraLargeDesktop,
+          Scaffold(
+            body: FormScreenBody(
+              isSaving: false,
+              submitLabel: 'Save',
+              hasSupportingPane: true,
+              expandedFooterWidth: AppPageWidth.workspace,
+              onSave: () {},
+              child: SupportingPaneScaffold(
+                expandedWidth: AppPageWidth.workspace,
+                primary: const SizedBox(
+                  key: ValueKey('gutter_primary'),
+                  width: double.infinity,
+                  height: 1200,
+                ),
+                supporting: const SizedBox(
+                  key: ValueKey('gutter_supporting'),
+                  width: double.infinity,
+                  height: 600,
+                ),
               ),
             ),
-          );
+          ),
+        );
 
-          // Compact phone -> BottomSheet
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.standardPhone,
-            buildHost(),
-          );
-          await tester.tap(find.text('Open'));
-          await tester.pumpAndSettle();
-          expect(find.byType(BottomSheet), findsOneWidget);
-          expect(find.text('Sheet Body'), findsOneWidget);
-          Navigator.of(tester.element(find.text('Sheet Body'))).pop();
-          await tester.pumpAndSettle();
+        final scrollViews = tester
+            .widgetList<SingleChildScrollView>(
+              find.byType(SingleChildScrollView),
+            )
+            .toList();
+        expect(scrollViews, hasLength(2));
+        for (final sv in scrollViews) {
+          final resolved = sv.padding!.resolve(TextDirection.ltr);
+          expect(resolved.right, AppDimensions.paddingMd);
+        }
 
-          // Medium tablet -> Dialog
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.mediumTablet,
-            buildHost(),
-          );
-          await tester.tap(find.text('Open'));
-          await tester.pumpAndSettle();
-          expect(find.byType(Dialog), findsOneWidget);
-          expect(find.text('Sheet Body'), findsOneWidget);
-          Navigator.of(tester.element(find.text('Sheet Body'))).pop();
-          await tester.pumpAndSettle();
+        final primaryRect = tester.getRect(
+          find.byKey(const ValueKey('gutter_primary')),
+        );
+        final supportingRect = tester.getRect(
+          find.byKey(const ValueKey('gutter_supporting')),
+        );
+        final saveRect = tester.getRect(find.byType(AppButton));
 
-          // Large desktop -> Trailing M3E Side Sheet (anchored at right edge, full height)
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.largeDesktop,
-            buildHost(),
-          );
-          await tester.tap(find.text('Open'));
-          await tester.pumpAndSettle();
-          expect(find.byType(Dialog), findsNothing);
-          expect(find.byType(BottomSheet), findsNothing);
-          expect(find.text('Sheet Body'), findsOneWidget);
-          final sheetRect = tester.getRect(
-            find
-                .ancestor(
-                  of: find.text('Sheet Body'),
-                  matching: find.byType(Material),
-                )
-                .first,
-          );
-          expect(sheetRect.right, closeTo(1440, 1.0));
-          expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
-          expect(sheetRect.height, closeTo(900, 1.0));
-        },
-      );
+        // Content span matches AppPageWidth.workspace (1120dp) and aligns
+        // pixel-for-pixel with the Save footer trailing edge.
+        expect(
+          supportingRect.right - primaryRect.left,
+          closeTo(AppDimensions.maxWorkspaceWidth, 1.0),
+        );
+        expect(saveRect.right, closeTo(supportingRect.right, 1.0));
+        expect(
+          supportingRect.left - primaryRect.right,
+          closeTo(AppDimensions.paneGapWide, 1.0),
+        );
+      },
+    );
 
-      testWidgets(
-        'AppNavigationRail starts expanded on ShellNavigationMode.expandedRail and notifies trailingBuilder',
-        (tester) async {
-          bool? reportedExpanded;
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.largeDesktop,
-            Scaffold(
+    testWidgets(
+      'SupportingPaneScaffold handles narrow 8dp hinge without overflow and AppNavigationRail handles RTL, reduced motion, and notched SafeArea',
+      (tester) async {
+        // 1. Narrow 8dp physical hinge (< 12dp scrollbar gutter) must not overflow.
+        tester.view.physicalSize = const Size(900, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                displayFeatures: const [
+                  DisplayFeature(
+                    bounds: Rect.fromLTWH(446, 0, 8, 800),
+                    type: DisplayFeatureType.hinge,
+                    state: DisplayFeatureState.postureFlat,
+                  ),
+                ],
+              ),
+              child: WindowLayoutHost(child: child!),
+            ),
+            home: const Scaffold(
+              body: SupportingPaneScaffold(
+                primary: SizedBox(width: double.infinity, height: 900),
+                supporting: SizedBox(width: double.infinity, height: 400),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        // 2. AppNavigationRail under RTL + reduced motion + horizontal cutout.
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: true,
+                padding: const EdgeInsets.only(right: 48),
+              ),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: child!,
+              ),
+            ),
+            home: Scaffold(
               body: Row(
                 children: [
                   AppNavigationRail(
@@ -851,413 +1021,318 @@ void main() {
                     ],
                     selectedIndex: 0,
                     onSelected: (_) {},
-                    trailingBuilder: (context, isExpanded) {
-                      reportedExpanded = isExpanded;
-                      return Text(
-                        isExpanded ? 'Expanded Footer' : 'Compact Footer',
-                      );
-                    },
                   ),
                   const Expanded(child: SizedBox.shrink()),
                 ],
               ),
             ),
-          );
-          await tester.pump(const Duration(milliseconds: 500));
+          ),
+        );
+        await tester.pump();
+        expect(
+          tester.getSize(find.byType(AppNavigationRail)).width,
+          closeTo(AppDimensions.railExpandedWidth + 48.0, 0.5),
+        );
 
-          expect(reportedExpanded, isTrue);
-          expect(find.text('Expanded Footer'), findsOneWidget);
-          expect(
-            tester.getSize(find.byType(AppNavigationRail)).width,
-            closeTo(AppDimensions.railExpandedWidth, 0.5),
-          );
+        // Reduced motion collapses immediately on a single pump with zero overflow.
+        await tester.tap(find.byKey(const ValueKey('rail_toggle_button')));
+        await tester.pump();
+        expect(
+          tester.getSize(find.byType(AppNavigationRail)).width,
+          closeTo(AppDimensions.railCollapsedWidth + 48.0, 0.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-          // Toggling the rail collapses smoothly to 96dp without overflow at
-          // mid-transition frames, and updates trailingBuilder cleanly.
-          await tester.tap(find.byKey(const ValueKey('rail_toggle_button')));
-          await tester.pump(const Duration(milliseconds: 80));
-          expect(tester.takeException(), isNull);
-          await tester.pump(const Duration(milliseconds: 140));
-          expect(tester.takeException(), isNull);
-          await tester.pumpAndSettle();
+    testWidgets(
+      'AppExpressiveSideSheetRoute handles RTL, <330dp narrow width, reduced motion, and drag dismiss',
+      (tester) async {
+        // Narrow < 330dp + reduced motion: must not throw ArgumentError and settles instantly.
+        tester.view.physicalSize = const Size(300, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-          expect(reportedExpanded, isFalse);
-          expect(find.text('Compact Footer'), findsOneWidget);
-          expect(
-            tester.getSize(find.byType(AppNavigationRail)).width,
-            closeTo(AppDimensions.railCollapsedWidth, 0.5),
-          );
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'SupportingPaneScaffold reserves trailing scrollbar gutters while keeping content edges aligned with FormScreenBody',
-        (tester) async {
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.extraLargeDesktop,
-            Scaffold(
-              body: FormScreenBody(
-                isSaving: false,
-                submitLabel: 'Save',
-                hasSupportingPane: true,
-                expandedFooterWidth: AppPageWidth.workspace,
-                onSave: () {},
-                child: SupportingPaneScaffold(
-                  expandedWidth: AppPageWidth.workspace,
-                  primary: const SizedBox(
-                    key: ValueKey('gutter_primary'),
-                    width: double.infinity,
-                    height: 1200,
-                  ),
-                  supporting: const SizedBox(
-                    key: ValueKey('gutter_supporting'),
-                    width: double.infinity,
-                    height: 600,
-                  ),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: child!,
+              ),
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      AppExpressiveSideSheetRoute<void>(
+                        builder: (_) => const Text('RTL Side Sheet'),
+                      ),
+                    );
+                  },
+                  child: const Text('Launch'),
                 ),
               ),
             ),
-          );
+          ),
+        );
 
-          final scrollViews = tester
-              .widgetList<SingleChildScrollView>(
-                find.byType(SingleChildScrollView),
+        await tester.tap(find.text('Launch'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('RTL Side Sheet'), findsOneWidget);
+
+        final sheetRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('RTL Side Sheet'),
+                matching: find.byType(Material),
               )
-              .toList();
-          expect(scrollViews, hasLength(2));
-          for (final sv in scrollViews) {
-            final resolved = sv.padding!.resolve(TextDirection.ltr);
-            expect(resolved.right, AppDimensions.paddingMd);
-          }
+              .first,
+        );
+        // Anchored to trailing edge (left in RTL) and clamped to 85% of 300dp = 255dp.
+        expect(sheetRect.left, closeTo(0, 1.0));
+        expect(sheetRect.width, closeTo(255, 1.0));
 
-          final primaryRect = tester.getRect(
-            find.byKey(const ValueKey('gutter_primary')),
-          );
-          final supportingRect = tester.getRect(
-            find.byKey(const ValueKey('gutter_supporting')),
-          );
-          final saveRect = tester.getRect(find.byType(AppButton));
+        // Drag left (toward trailing edge in RTL) to dismiss.
+        await tester.fling(
+          find.text('RTL Side Sheet'),
+          const Offset(-200, 0),
+          1200,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('RTL Side Sheet'), findsNothing);
+      },
+    );
 
-          // Content span matches AppPageWidth.workspace (1120dp) and aligns
-          // pixel-for-pixel with the Save footer trailing edge.
-          expect(
-            supportingRect.right - primaryRect.left,
-            closeTo(AppDimensions.maxWorkspaceWidth, 1.0),
-          );
-          expect(saveRect.right, closeTo(supportingRect.right, 1.0));
-          expect(
-            supportingRect.left - primaryRect.right,
-            closeTo(AppDimensions.paneGapWide, 1.0),
-          );
-        },
+    testWidgets(
+      'ListDetailScaffold ignores blank/whitespace selectedId during load',
+      (tester) async {
+        var builtDetailIds = <String>[];
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          Scaffold(
+            body: ListDetailScaffold(
+              selectedId: '   ',
+              fallbackSelectedId: null,
+              isLoading: true,
+              emptyDetailPlaceholder: const Text('Empty'),
+              listPaneBuilder: (context, isTwoPane) => Text('List:$isTwoPane'),
+              detailPaneBuilder: (context, id) {
+                builtDetailIds.add(id);
+                return Text('Detail:$id');
+              },
+            ),
+          ),
+        );
+
+        expect(find.text('List:true'), findsOneWidget);
+        expect(builtDetailIds, isEmpty);
+        expect(find.text('Empty'), findsNothing);
+      },
+    );
+
+    testWidgets('AppScrollPage applies responsive pageMargin and caps width', (
+      tester,
+    ) async {
+      const bodyKey = ValueKey('scroll_page_body');
+
+      await ViewportMatrix.pumpPreset(
+        tester,
+        ViewportMatrix.largeDesktop,
+        const Scaffold(
+          body: AppScrollPage(
+            width: AppPageWidth.reading,
+            child: SizedBox(key: bodyKey, width: double.infinity, height: 120),
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byKey(bodyKey)).width,
+        AppDimensions.maxFormWidth,
       );
 
-      testWidgets(
-        'AppExpressiveSideSheetRoute handles RTL, <330dp narrow width, reduced motion, and drag dismiss',
-        (tester) async {
-          // Narrow < 330dp + reduced motion: must not throw ArgumentError and settles instantly.
-          tester.view.physicalSize = const Size(300, 600);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.reset);
+      await ViewportMatrix.pumpPreset(
+        tester,
+        ViewportMatrix.compactPhone,
+        const Scaffold(
+          body: AppScrollPage(
+            width: AppPageWidth.full,
+            child: SizedBox(key: bodyKey, width: double.infinity, height: 120),
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byKey(bodyKey)).left,
+        AppDimensions.pageMargin,
+      );
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.lightTheme,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                child: Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: child!,
-                ),
-              ),
-              home: Scaffold(
-                body: Builder(
-                  builder: (context) => TextButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        AppExpressiveSideSheetRoute<void>(
-                          builder: (_) => const Text('RTL Side Sheet'),
-                        ),
-                      );
-                    },
-                    child: const Text('Launch'),
+      await ViewportMatrix.pumpPreset(
+        tester,
+        ViewportMatrix.mediumTablet,
+        const Scaffold(
+          body: AppScrollPage(
+            width: AppPageWidth.full,
+            child: SizedBox(key: bodyKey, width: double.infinity, height: 120),
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byKey(bodyKey)).left,
+        AppDimensions.pageMarginWide,
+      );
+    });
+
+    testWidgets(
+      'EntityDetailScaffold uses stackedBody on compact, embedded, and large text, and splits on expanded+',
+      (tester) async {
+        Widget buildDetail({bool embedded = false}) => EntityDetailScaffold(
+          appBarTitle: 'RD Detail',
+          embedded: embedded,
+          onEdit: () {},
+          onDelete: () async => null,
+          deleteDialogTitle: 'Delete',
+          deleteDialogContent: 'Confirm',
+          header: const Text('Header'),
+          body: const [Text('Info Pane')],
+          stackedBody: const [Text('Stacked Tab View')],
+          secondaryBody: const [Text('Passbook Pane')],
+        );
+
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.compactPhone,
+          buildDetail(),
+        );
+        expect(find.text('Stacked Tab View'), findsOneWidget);
+        expect(find.text('Passbook Pane'), findsNothing);
+
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.expandedTablet,
+          buildDetail(),
+        );
+        expect(find.text('Info Pane'), findsOneWidget);
+        expect(find.text('Passbook Pane'), findsOneWidget);
+        expect(find.text('Stacked Tab View'), findsNothing);
+
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.expandedTablet,
+          buildDetail(embedded: true),
+        );
+        expect(find.text('Stacked Tab View'), findsOneWidget);
+        expect(find.text('Passbook Pane'), findsNothing);
+
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.expandedTablet,
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(1024, 768),
+              textScaler: TextScaler.linear(1.5),
+            ),
+            child: buildDetail(),
+          ),
+        );
+        expect(find.text('Stacked Tab View'), findsOneWidget);
+        expect(find.text('Passbook Pane'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'AppAdaptiveSheet bounds sheet height across compact scrollable, compact non-scrollable, and dialog',
+      (tester) async {
+        Future<void> verifyBounded(
+          ViewportPreset preset, {
+          required bool isScrollable,
+        }) async {
+          await ViewportMatrix.pumpPreset(
+            tester,
+            preset,
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => AppAdaptiveSheet.show<void>(
+                    context,
+                    isScrollable: isScrollable,
+                    maxHeightFraction: AppAdaptiveSheet.boundedHeightFraction,
+                    builder: (_) => const SizedBox(
+                      key: ValueKey('bounded_sheet_body'),
+                      height: 2000,
+                    ),
                   ),
+                  child: const Text('Open Bounded'),
                 ),
               ),
             ),
           );
 
-          await tester.tap(find.text('Launch'));
+          await tester.tap(find.text('Open Bounded'));
           await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(find.text('RTL Side Sheet'), findsOneWidget);
 
-          final sheetRect = tester.getRect(
-            find
-                .ancestor(
-                  of: find.text('RTL Side Sheet'),
-                  matching: find.byType(Material),
-                )
-                .first,
+          final size = tester.getSize(
+            find.byKey(const ValueKey('bounded_sheet_body')),
           );
-          // Anchored to trailing edge (left in RTL) and clamped to 85% of 300dp = 255dp.
-          expect(sheetRect.left, closeTo(0, 1.0));
-          expect(sheetRect.width, closeTo(255, 1.0));
+          expect(
+            size.height,
+            lessThanOrEqualTo(
+              preset.size.height * AppAdaptiveSheet.boundedHeightFraction + 1.0,
+            ),
+            reason: '${preset.name} (isScrollable: $isScrollable)',
+          );
 
-          // Drag left (toward trailing edge in RTL) to dismiss.
-          await tester.fling(
-            find.text('RTL Side Sheet'),
-            const Offset(-200, 0),
-            1200,
-          );
+          Navigator.of(
+            tester.element(find.byKey(const ValueKey('bounded_sheet_body'))),
+          ).pop();
           await tester.pumpAndSettle();
-          expect(find.text('RTL Side Sheet'), findsNothing);
-        },
-      );
+        }
 
-      testWidgets(
-        'ListDetailScaffold ignores blank/whitespace selectedId during load',
-        (tester) async {
-          var builtDetailIds = <String>[];
+        await verifyBounded(ViewportMatrix.compactPhone, isScrollable: true);
+        await verifyBounded(ViewportMatrix.compactPhone, isScrollable: false);
+        await verifyBounded(ViewportMatrix.mediumTablet, isScrollable: true);
+      },
+    );
+
+    testWidgets(
+      'AppPageContainer validates cleanly across full ViewportMatrix',
+      (tester) async {
+        for (final preset in ViewportMatrix.all) {
+          WindowLayoutData? captured;
           await ViewportMatrix.pumpPreset(
             tester,
-            ViewportMatrix.largeDesktop,
+            preset,
             Scaffold(
-              body: ListDetailScaffold(
-                selectedId: '   ',
-                fallbackSelectedId: null,
-                isLoading: true,
-                emptyDetailPlaceholder: const Text('Empty'),
-                listPaneBuilder: (context, isTwoPane) =>
-                    Text('List:$isTwoPane'),
-                detailPaneBuilder: (context, id) {
-                  builtDetailIds.add(id);
-                  return Text('Detail:$id');
+              body: Builder(
+                builder: (context) {
+                  captured = WindowLayout.of(context);
+                  return const AppPageContainer(
+                    width: AppPageWidth.expanded,
+                    applyHorizontalPadding: true,
+                    child: SizedBox(height: 100, child: Text('Canvas')),
+                  );
                 },
               ),
             ),
           );
-
-          expect(find.text('List:true'), findsOneWidget);
-          expect(builtDetailIds, isEmpty);
-          expect(find.text('Empty'), findsNothing);
-        },
-      );
-
-      testWidgets(
-        'AppScrollPage applies responsive pageMargin and caps width',
-        (tester) async {
-          const bodyKey = ValueKey('scroll_page_body');
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.largeDesktop,
-            const Scaffold(
-              body: AppScrollPage(
-                width: AppPageWidth.reading,
-                child: SizedBox(
-                  key: bodyKey,
-                  width: double.infinity,
-                  height: 120,
-                ),
-              ),
-            ),
+          expect(
+            captured?.widthClass,
+            preset.expectedWidthClass,
+            reason: preset.name,
           );
           expect(
-            tester.getRect(find.byKey(bodyKey)).width,
-            AppDimensions.maxFormWidth,
+            captured?.heightClass,
+            preset.expectedHeightClass,
+            reason: preset.name,
           );
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.compactPhone,
-            const Scaffold(
-              body: AppScrollPage(
-                width: AppPageWidth.full,
-                child: SizedBox(
-                  key: bodyKey,
-                  width: double.infinity,
-                  height: 120,
-                ),
-              ),
-            ),
-          );
-          expect(
-            tester.getRect(find.byKey(bodyKey)).left,
-            AppDimensions.pageMargin,
-          );
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.mediumTablet,
-            const Scaffold(
-              body: AppScrollPage(
-                width: AppPageWidth.full,
-                child: SizedBox(
-                  key: bodyKey,
-                  width: double.infinity,
-                  height: 120,
-                ),
-              ),
-            ),
-          );
-          expect(
-            tester.getRect(find.byKey(bodyKey)).left,
-            AppDimensions.pageMarginWide,
-          );
-        },
-      );
-
-      testWidgets(
-        'EntityDetailScaffold uses stackedBody on compact, embedded, and large text, and splits on expanded+',
-        (tester) async {
-          Widget buildDetail({bool embedded = false}) => EntityDetailScaffold(
-            appBarTitle: 'RD Detail',
-            embedded: embedded,
-            onEdit: () {},
-            onDelete: () async => null,
-            deleteDialogTitle: 'Delete',
-            deleteDialogContent: 'Confirm',
-            header: const Text('Header'),
-            body: const [Text('Info Pane')],
-            stackedBody: const [Text('Stacked Tab View')],
-            secondaryBody: const [Text('Passbook Pane')],
-          );
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.compactPhone,
-            buildDetail(),
-          );
-          expect(find.text('Stacked Tab View'), findsOneWidget);
-          expect(find.text('Passbook Pane'), findsNothing);
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.expandedTablet,
-            buildDetail(),
-          );
-          expect(find.text('Info Pane'), findsOneWidget);
-          expect(find.text('Passbook Pane'), findsOneWidget);
-          expect(find.text('Stacked Tab View'), findsNothing);
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.expandedTablet,
-            buildDetail(embedded: true),
-          );
-          expect(find.text('Stacked Tab View'), findsOneWidget);
-          expect(find.text('Passbook Pane'), findsNothing);
-
-          await ViewportMatrix.pumpPreset(
-            tester,
-            ViewportMatrix.expandedTablet,
-            MediaQuery(
-              data: const MediaQueryData(
-                size: Size(1024, 768),
-                textScaler: TextScaler.linear(1.5),
-              ),
-              child: buildDetail(),
-            ),
-          );
-          expect(find.text('Stacked Tab View'), findsOneWidget);
-          expect(find.text('Passbook Pane'), findsNothing);
-        },
-      );
-
-      testWidgets(
-        'AppAdaptiveSheet bounds sheet height across compact scrollable, compact non-scrollable, and dialog',
-        (tester) async {
-          Future<void> verifyBounded(
-            ViewportPreset preset, {
-            required bool isScrollable,
-          }) async {
-            await ViewportMatrix.pumpPreset(
-              tester,
-              preset,
-              Scaffold(
-                body: Builder(
-                  builder: (context) => ElevatedButton(
-                    onPressed: () => AppAdaptiveSheet.show<void>(
-                      context,
-                      isScrollable: isScrollable,
-                      maxHeightFraction: AppAdaptiveSheet.boundedHeightFraction,
-                      builder: (_) => const SizedBox(
-                        key: ValueKey('bounded_sheet_body'),
-                        height: 2000,
-                      ),
-                    ),
-                    child: const Text('Open Bounded'),
-                  ),
-                ),
-              ),
-            );
-
-            await tester.tap(find.text('Open Bounded'));
-            await tester.pumpAndSettle();
-
-            final size = tester.getSize(
-              find.byKey(const ValueKey('bounded_sheet_body')),
-            );
-            expect(
-              size.height,
-              lessThanOrEqualTo(
-                preset.size.height * AppAdaptiveSheet.boundedHeightFraction +
-                    1.0,
-              ),
-              reason: '${preset.name} (isScrollable: $isScrollable)',
-            );
-
-            Navigator.of(
-              tester.element(find.byKey(const ValueKey('bounded_sheet_body'))),
-            ).pop();
-            await tester.pumpAndSettle();
-          }
-
-          await verifyBounded(ViewportMatrix.compactPhone, isScrollable: true);
-          await verifyBounded(ViewportMatrix.compactPhone, isScrollable: false);
-          await verifyBounded(ViewportMatrix.mediumTablet, isScrollable: true);
-        },
-      );
-
-      testWidgets(
-        'AppPageContainer validates cleanly across full ViewportMatrix',
-        (tester) async {
-          for (final preset in ViewportMatrix.all) {
-            WindowLayoutData? captured;
-            await ViewportMatrix.pumpPreset(
-              tester,
-              preset,
-              Scaffold(
-                body: Builder(
-                  builder: (context) {
-                    captured = WindowLayout.of(context);
-                    return const AppPageContainer(
-                      width: AppPageWidth.expanded,
-                      applyHorizontalPadding: true,
-                      child: SizedBox(height: 100, child: Text('Canvas')),
-                    );
-                  },
-                ),
-              ),
-            );
-            expect(
-              captured?.widthClass,
-              preset.expectedWidthClass,
-              reason: preset.name,
-            );
-            expect(
-              captured?.heightClass,
-              preset.expectedHeightClass,
-              reason: preset.name,
-            );
-          }
-        },
-      );
-    },
-  );
+        }
+      },
+    );
+  });
 }
 
 class _AspectCounter extends StatelessWidget {

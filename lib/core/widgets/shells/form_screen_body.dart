@@ -38,9 +38,8 @@ class FormScreenBody extends StatelessWidget {
   /// when stacked.
   final bool hasSupportingPane;
 
-  /// Target footer width preset while split. Defaults to [AppPageWidth.expanded]
-  /// for deposit forms with a sticky projection pane; pass [AppPageWidth.workspace]
-  /// for 2-column forms capped at `1120 dp`.
+  /// Target footer width preset while split. Defaults to [AppPageWidth.expanded];
+  /// deposit and two-column forms pass [AppPageWidth.workspace] (`1120 dp`).
   final AppPageWidth expandedFooterWidth;
 
   /// Minimum width at which the footer switches from [AppPageWidth.reading] to

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -197,26 +199,23 @@ class SupportingPaneScaffold extends StatelessWidget {
       final isSupportingStart =
           supportingPosition == SupportingPanePosition.start;
 
+      final absorbedStartGutter = math.min(gutter, hingeSplit.gapWidth);
+      final remainingGap = hingeSplit.gapWidth - absorbedStartGutter;
+      final endMargin = (margin - gutter).clamp(0.0, margin);
+      final absorbedEndGutter = margin - endMargin;
+
       return Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: margin,
-          end: (margin - gutter).clamp(0.0, margin),
-        ),
+        padding: EdgeInsetsDirectional.only(start: margin, end: endMargin),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: startPaneWidth + gutter,
+              width: startPaneWidth + absorbedStartGutter,
               child: isSupportingStart ? wrappedSupporting : wrappedPrimary,
             ),
+            SizedBox(width: remainingGap),
             SizedBox(
-              width: (hingeSplit.gapWidth - gutter).clamp(
-                0.0,
-                hingeSplit.gapWidth,
-              ),
-            ),
-            SizedBox(
-              width: endPaneWidth + gutter,
+              width: endPaneWidth + absorbedEndGutter,
               child: isSupportingStart ? wrappedPrimary : wrappedSupporting,
             ),
           ],

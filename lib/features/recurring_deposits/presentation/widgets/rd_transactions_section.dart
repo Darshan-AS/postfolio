@@ -41,6 +41,10 @@ class RDTransactionsSection extends HookConsumerWidget {
   final RecurringDeposit deposit;
   final bool isEmbeddedTab;
 
+  /// Initial sub-tab when [forcedTab] is null (e.g. `?tab=po-deposits` deep links
+  /// or resizing from desktop `PO Deposits` down to stacked mobile layout).
+  final RDTransactionsTab initialSubTab;
+
   /// When set, omits the nested `Payments | PO Visits` segment switcher and
   /// displays only the requested sub-tab (used on wide 2-pane RD Detail so
   /// the right pane presents one flat `Passbook | Receipts | PO Visits` bar).
@@ -50,6 +54,7 @@ class RDTransactionsSection extends HookConsumerWidget {
     super.key,
     required this.deposit,
     this.isEmbeddedTab = false,
+    this.initialSubTab = RDTransactionsTab.payments,
     this.forcedTab,
   });
 
@@ -59,7 +64,11 @@ class RDTransactionsSection extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isExpanded = useState(false);
-    final activeSubTab = useState(RDTransactionsTab.payments);
+    final activeSubTab = useState(initialSubTab);
+    useEffect(() {
+      activeSubTab.value = initialSubTab;
+      return null;
+    }, [initialSubTab]);
     final theme = Theme.of(context);
     final emphasized = AppTypography.emphasizedOf(context);
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;

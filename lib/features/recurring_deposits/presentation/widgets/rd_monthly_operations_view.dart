@@ -20,12 +20,12 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hu
 /// Monthly Hub shell. Composition only — each zone is its own consumer so a search
 /// keystroke rebuilds the toolbar + list and nothing else.
 ///
-/// * Below [AppDimensions.minHubWorkbenchWidth] (`1040 dp`):
+/// * Below [AppDimensions.minHubWorkbenchWidth] (`980 dp`):
 ///   - Zone 1 — [RDHubHeaderSliver]: morphs `In hand`, `Custody`, `🔍` Search toggle, and the
-///     4 cluster KPIs into a pinned 2-Row Micro-Dock (1-Row on `840..1039 dp`).
+///     4 cluster KPIs into a pinned 2-Row Micro-Dock (1-Row on `840..979 dp`).
 ///   - Zone 1b — Pinned spring search drawer beneath the condensed dock.
 ///   - Zone 2 — [RDHubPaidToPoStrip], Zone 3 — [RDHubToolbar], Zone 4 — [RDHubList].
-/// * At or above [AppDimensions.minHubWorkbenchWidth] (`1040 dp`, when not unpinned):
+/// * At or above [AppDimensions.minHubWorkbenchWidth] (`980 dp`, when not unpinned):
 ///   - Renders a 2-Pane Operations Workbench with a sticky left KPI/Month sidebar beside
 ///     the pinned single-row toolbar and 1-column sequential horizontal ledger stream.
 class RDMonthlyOperationsView extends HookConsumerWidget {

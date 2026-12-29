@@ -768,7 +768,7 @@ void main() {
     );
 
     testWidgets(
-      'desktop workbench (>=1040dp) pins KPI summary sidebar beside sequential single-column list',
+      'desktop workbench (>=980dp) pins KPI summary sidebar beside sequential single-column list',
       (tester) async {
         await pumpHub(
           tester,
@@ -809,7 +809,7 @@ void main() {
     );
 
     testWidgets(
-      'desktop workbench (>=1040dp) renders cleanly at 1.3x text with zero overflow',
+      'desktop workbench (>=980dp) renders cleanly at 1.3x text with zero overflow',
       (tester) async {
         await pumpHub(
           tester,
@@ -824,7 +824,7 @@ void main() {
     );
 
     testWidgets(
-      'resizing from condensed drawer (<1040dp) into desktop workbench (>=1040dp) closes drawer and unblocks PopScope',
+      'resizing from condensed drawer (<980dp) into desktop workbench (>=980dp) closes drawer and unblocks PopScope',
       (tester) async {
         await pumpHub(tester, width: 960, height: 800, disableAnimations: true);
 
