@@ -153,32 +153,32 @@ class DashboardScreen extends HookConsumerWidget {
                 ),
               )
             : AppScrollPage(
-                width: AppPageWidth.expanded,
+                width: AppPageWidth.wide,
                 controller: scrollController,
                 onRefresh: refreshAll,
                 child: Skeletonizer(
                   enabled: isInitialLoading,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (showRdPulse) ...[
-                        DashboardRdProgressCard(
-                          progress: rdProgress,
-                          onOpenHub: openRdHub,
-                        ),
-                        // DetailSectionTitle carries 8dp top padding, so 8dp here yields
-                        // a uniform 16dp gap above the Portfolio section.
-                        AppSpacings.gapSm,
+                  child: AdaptivePair(
+                    minPairWidth: AppDimensions.breakpointExpanded,
+                    spacing: paneGap,
+                    stackedSpacing: AppDimensions.paddingLg,
+                    left: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showRdPulse) ...[
+                          DashboardRdProgressCard(
+                            progress: rdProgress,
+                            onOpenHub: openRdHub,
+                          ),
+                          // DetailSectionTitle carries 8dp top padding, so 8dp here yields
+                          // a uniform 16dp gap above the Portfolio section.
+                          AppSpacings.gapSm,
+                        ],
+                        DetailSectionTitle(t.dashboard.portfolio.title),
+                        portfolioCards,
                       ],
-                      DetailSectionTitle(t.dashboard.portfolio.title),
-                      AdaptivePair(
-                        minPairWidth: AppDimensions.breakpointExpanded,
-                        spacing: paneGap,
-                        stackedSpacing: AppDimensions.paddingLg,
-                        left: portfolioCards,
-                        right: const DashboardChartSection(),
-                      ),
-                    ],
+                    ),
+                    right: const DashboardChartSection(),
                   ),
                 ),
               ),

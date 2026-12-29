@@ -5,6 +5,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The body of a create / edit screen: the fields scroll and the save button stays under
@@ -30,11 +31,20 @@ class FormScreenBody extends StatelessWidget {
   /// Shows a compact primary indicator above/beside the submit button when unsaved edits exist.
   final bool showUnsavedHint;
 
-  /// When true (deposit forms with a side-by-side live projection pane), the
-  /// footer expands to [AppPageWidth.expanded] only while [SupportingPaneScaffold]
-  /// is actually split (`>= breakpointExpanded` and not large text), and matches
-  /// [AppPageWidth.reading] when stacked.
+  /// When true (2-column or supporting-pane forms), the footer expands to
+  /// [expandedFooterWidth] only while the container is wide enough to split
+  /// (`>= minSplitWidth` and not large text), and matches [AppPageWidth.reading]
+  /// when stacked.
   final bool hasSupportingPane;
+
+  /// Target footer width preset while split. Defaults to [AppPageWidth.expanded]
+  /// for deposit forms with a sticky projection pane; pass [AppPageWidth.workspace]
+  /// for 2-column forms capped at `1120 dp`.
+  final AppPageWidth expandedFooterWidth;
+
+  /// Minimum width at which the footer switches from [AppPageWidth.reading] to
+  /// [expandedFooterWidth].
+  final double minSplitWidth;
 
   const FormScreenBody({
     super.key,
@@ -45,6 +55,8 @@ class FormScreenBody extends StatelessWidget {
     this.isEnabled = true,
     this.showUnsavedHint = false,
     this.hasSupportingPane = false,
+    this.expandedFooterWidth = AppPageWidth.expanded,
+    this.minSplitWidth = AppDimensions.breakpointExpanded,
   });
 
   @override
@@ -94,10 +106,13 @@ class FormScreenBody extends StatelessWidget {
               builder: (context, constraints) {
                 final isSplit =
                     hasSupportingPane &&
-                    !largeText &&
-                    constraints.maxWidth >= AppDimensions.breakpointExpanded;
+                    SupportingPaneScaffold.canSplit(
+                      context,
+                      availableWidth: constraints.maxWidth,
+                      minTwoPaneWidth: minSplitWidth,
+                    );
                 final resolvedWidth = isSplit
-                    ? AppPageWidth.expanded
+                    ? expandedFooterWidth
                     : AppPageWidth.reading;
 
                 return Padding(

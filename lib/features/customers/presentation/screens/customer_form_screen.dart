@@ -6,6 +6,7 @@ import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/domain/nominees_input_section.dart';
 import 'package:postfolio/core/models/nominee.dart';
@@ -13,6 +14,7 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
+import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
@@ -87,6 +89,49 @@ class _CustomerForm extends HookConsumerWidget {
         ? '${t.customers.fields.cif}: ${editCustomer.cifNumber!.trim()}'
         : editCustomer.phone?.toPhoneFormat();
 
+    final paneGap = WindowLayout.paneGapOf(context);
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPersonalInfo(
+          context,
+          nameController: state.nameController,
+          phoneController: state.phoneController,
+          emailController: state.emailController,
+          dateOfBirthController: state.dateOfBirthController,
+          addressController: state.addressController,
+          onSelectDate: () => state.selectDate(context),
+          onClearDate: state.clearDate,
+        ),
+        AppSpacings.gapLg,
+        _buildNotes(notesController: state.notesController),
+      ],
+    );
+
+    final rightColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildIdentityDocuments(
+          context,
+          cifNumberController: state.cifNumberController,
+          aadhaarNumberController: state.aadhaarNumberController,
+          panNumberController: state.panNumberController,
+        ),
+        AppSpacings.gapLg,
+        _buildSavingsBank(
+          savingsAccountNumberController: state.savingsAccountNumberController,
+          nominees: state.nominees,
+        ),
+        AppSpacings.gapLg,
+        NomineesInputSection(
+          nominees: state.nominees.value,
+          onChanged: (newNominees) {
+            state.nominees.value = newNominees;
+          },
+        ),
+      ],
+    );
+
     return UnsavedChangesPopScope(
       isDirty: isDirty && !state.isSaving.value,
       child: Scaffold(
@@ -102,9 +147,12 @@ class _CustomerForm extends HookConsumerWidget {
               : t.customers.createCustomer,
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
+          hasSupportingPane: true,
+          expandedFooterWidth: AppPageWidth.workspace,
+          minSplitWidth: AppDimensions.minTwoPaneFormWidth,
           onSave: () => state.save(context),
           child: AppScrollPage(
-            width: AppPageWidth.reading,
+            width: AppPageWidth.workspace,
             safeArea: false,
             bottomPadding: AppDimensions.paddingLg,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -126,37 +174,13 @@ class _CustomerForm extends HookConsumerWidget {
                     ),
                     AppSpacings.gapLg,
                   ],
-                  _buildPersonalInfo(
-                    nameController: state.nameController,
-                    phoneController: state.phoneController,
-                    emailController: state.emailController,
-                    dateOfBirthController: state.dateOfBirthController,
-                    addressController: state.addressController,
-                    onSelectDate: () => state.selectDate(context),
-                    onClearDate: state.clearDate,
+                  AdaptivePair(
+                    minPairWidth: AppDimensions.minTwoPaneFormWidth,
+                    spacing: paneGap,
+                    stackedSpacing: AppDimensions.paddingLg,
+                    left: leftColumn,
+                    right: rightColumn,
                   ),
-                  AppSpacings.gapLg,
-                  _buildIdentityDocuments(
-                    context,
-                    cifNumberController: state.cifNumberController,
-                    aadhaarNumberController: state.aadhaarNumberController,
-                    panNumberController: state.panNumberController,
-                  ),
-                  AppSpacings.gapLg,
-                  _buildSavingsBank(
-                    savingsAccountNumberController:
-                        state.savingsAccountNumberController,
-                    nominees: state.nominees,
-                  ),
-                  AppSpacings.gapLg,
-                  NomineesInputSection(
-                    nominees: state.nominees.value,
-                    onChanged: (newNominees) {
-                      state.nominees.value = newNominees;
-                    },
-                  ),
-                  AppSpacings.gapLg,
-                  _buildNotes(notesController: state.notesController),
                 ],
               ),
             ),
@@ -167,7 +191,8 @@ class _CustomerForm extends HookConsumerWidget {
   }
 }
 
-Widget _buildPersonalInfo({
+Widget _buildPersonalInfo(
+  BuildContext context, {
   required TextEditingController nameController,
   required TextEditingController phoneController,
   required TextEditingController emailController,
@@ -176,6 +201,7 @@ Widget _buildPersonalInfo({
   required VoidCallback onSelectDate,
   required VoidCallback onClearDate,
 }) {
+  final stacked = AppDimensions.isLargeText(context);
   return FormSection(
     title: t.customers.sections.personalInfo,
     children: [
@@ -196,20 +222,31 @@ Widget _buildPersonalInfo({
         textInputAction: TextInputAction.next,
       ),
       AppSpacings.gapLg,
-      AppTextField(
-        controller: phoneController,
-        labelText: t.customers.fields.phoneNumber,
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedCall02,
-          size: AppDimensions.iconMd,
+      AppFormRow(
+        left: AppTextField(
+          controller: phoneController,
+          labelText: t.customers.fields.phoneNumber,
+          prefixIcon: stacked
+              ? const AppIcon(
+                  HugeIcons.strokeRoundedCall02,
+                  size: AppDimensions.iconMd,
+                )
+              : null,
+          prefixText: '+91 ',
+          autocorrect: false,
+          autofillHints: const [AutofillHints.telephoneNumberNational],
+          inputFormatters: const [IndianPhoneInputFormatter()],
+          validator: Customer.validatePhone,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
         ),
-        prefixText: '+91 ',
-        autocorrect: false,
-        autofillHints: const [AutofillHints.telephoneNumberNational],
-        inputFormatters: const [IndianPhoneInputFormatter()],
-        validator: Customer.validatePhone,
-        keyboardType: TextInputType.phone,
-        textInputAction: TextInputAction.next,
+        right: AppDateField(
+          controller: dateOfBirthController,
+          labelText: t.customers.fields.dateOfBirth,
+          showPrefixIcon: stacked,
+          onTap: onSelectDate,
+          onClear: onClearDate,
+        ),
       ),
       AppSpacings.gapLg,
       AppTextField(
@@ -224,13 +261,6 @@ Widget _buildPersonalInfo({
         validator: Customer.validateEmail,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
-      ),
-      AppSpacings.gapLg,
-      AppDateField(
-        controller: dateOfBirthController,
-        labelText: t.customers.fields.dateOfBirth,
-        onTap: onSelectDate,
-        onClear: onClearDate,
       ),
       AppSpacings.gapLg,
       AppTextField(

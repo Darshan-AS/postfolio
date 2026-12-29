@@ -20,6 +20,7 @@ class ProfilePersonalFormSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final stacked = AppDimensions.isLargeText(context);
     return FormSection(
       title: t.settings.profileFields.personalSection,
       children: [
@@ -40,32 +41,36 @@ class ProfilePersonalFormSection extends ConsumerWidget {
           textInputAction: TextInputAction.next,
         ),
         AppSpacings.gapLg,
-        AppTextField(
-          controller: form.phoneController,
-          labelText: t.settings.profileFields.phone,
-          prefixIcon: const AppIcon(
-            HugeIcons.strokeRoundedCall02,
-            size: AppDimensions.iconMd,
+        AppFormRow(
+          left: AppTextField(
+            controller: form.phoneController,
+            labelText: t.settings.profileFields.phone,
+            prefixIcon: stacked
+                ? const AppIcon(
+                    HugeIcons.strokeRoundedCall02,
+                    size: AppDimensions.iconMd,
+                  )
+                : null,
+            prefixText: '+91 ',
+            autocorrect: false,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            inputFormatters: const [IndianPhoneInputFormatter()],
+            validator: AgentProfile.validatePhone,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
           ),
-          prefixText: '+91 ',
-          autocorrect: false,
-          autofillHints: const [AutofillHints.telephoneNumberNational],
-          inputFormatters: const [IndianPhoneInputFormatter()],
-          validator: AgentProfile.validatePhone,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.next,
-        ),
-        AppSpacings.gapLg,
-        AppDateField(
-          controller: form.dobController,
-          labelText: t.settings.profileFields.dateOfBirth,
-          onTap: () => form.pickDate(
-            state: form.dobDate,
+          right: AppDateField(
             controller: form.dobController,
-            firstDate: DateTime(AppConstants.firstDatePickerYear),
-            lastDate: ref.read(currentDateProvider),
+            labelText: t.settings.profileFields.dateOfBirth,
+            showPrefixIcon: stacked,
+            onTap: () => form.pickDate(
+              state: form.dobDate,
+              controller: form.dobController,
+              firstDate: DateTime(AppConstants.firstDatePickerYear),
+              lastDate: ref.read(currentDateProvider),
+            ),
+            onClear: () => form.clearDate(form.dobDate, form.dobController),
           ),
-          onClear: () => form.clearDate(form.dobDate, form.dobController),
         ),
         AppSpacings.gapLg,
         AppTextField(
@@ -90,6 +95,7 @@ class ProfileAgencyFormSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stacked = AppDimensions.isLargeText(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -118,28 +124,33 @@ class ProfileAgencyFormSection extends StatelessWidget {
             ),
             FormFieldSupportingText(t.settings.profileFields.agencyTypeHint),
             AppSpacings.gapLg,
-            AppTextField(
-              controller: form.agencyCodeController,
-              labelText: t.settings.profileFields.dopAgentId,
-              prefixIcon: const AppIcon(
-                HugeIcons.strokeRoundedTicket01,
-                size: AppDimensions.iconMd,
+            AppFormRow(
+              left: AppTextField(
+                controller: form.agencyCodeController,
+                labelText: t.settings.profileFields.dopAgentId,
+                prefixIcon: stacked
+                    ? const AppIcon(
+                        HugeIcons.strokeRoundedTicket01,
+                        size: AppDimensions.iconMd,
+                      )
+                    : null,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.next,
               ),
-              autocorrect: false,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.next,
-            ),
-            AppSpacings.gapLg,
-            AppTextField(
-              controller: form.branchController,
-              labelText: t.settings.profileFields.postOfficeBranch,
-              prefixIcon: const AppIcon(
-                HugeIcons.strokeRoundedBuilding03,
-                size: AppDimensions.iconMd,
+              right: AppTextField(
+                controller: form.branchController,
+                labelText: t.settings.profileFields.postOfficeBranch,
+                prefixIcon: stacked
+                    ? const AppIcon(
+                        HugeIcons.strokeRoundedBuilding03,
+                        size: AppDimensions.iconMd,
+                      )
+                    : null,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
               ),
-              autocorrect: false,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
             ),
           ],
         ),
@@ -290,6 +301,7 @@ class _LicenseFormSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stacked = AppDimensions.isLargeText(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -297,24 +309,28 @@ class _LicenseFormSection extends StatelessWidget {
         FormSection(
           title: title,
           children: [
-            AppTextField(
-              controller: numberController,
-              labelText: numberLabel,
-              prefixIcon: const AppIcon(
-                HugeIcons.strokeRoundedId,
-                size: AppDimensions.iconMd,
+            AppFormRow(
+              left: AppTextField(
+                controller: numberController,
+                labelText: numberLabel,
+                prefixIcon: stacked
+                    ? const AppIcon(
+                        HugeIcons.strokeRoundedId,
+                        size: AppDimensions.iconMd,
+                      )
+                    : null,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.next,
               ),
-              autocorrect: false,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.next,
-            ),
-            AppSpacings.gapLg,
-            AppDateField(
-              controller: validController,
-              labelText: validLabel,
-              prefixIcon: HugeIcons.strokeRoundedCalendar03,
-              onTap: onPickValid,
-              onClear: onClearValid,
+              right: AppDateField(
+                controller: validController,
+                labelText: validLabel,
+                prefixIcon: HugeIcons.strokeRoundedCalendar03,
+                showPrefixIcon: stacked,
+                onTap: onPickValid,
+                onClear: onClearValid,
+              ),
             ),
           ],
         ),

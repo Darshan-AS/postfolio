@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
@@ -7,6 +8,7 @@ import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
+import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
@@ -75,6 +77,7 @@ class _ProfileForm extends HookConsumerWidget {
       t.settings.profileFields.emailManagedByGoogle,
     ].join(t.format.bulletSeparator);
 
+    final paneGap = WindowLayout.paneGapOf(context);
     return UnsavedChangesPopScope(
       isDirty: form.isDirty && !form.isSaving.value,
       child: Scaffold(
@@ -84,9 +87,12 @@ class _ProfileForm extends HookConsumerWidget {
           submitLabel: t.common.saveChanges,
           isEnabled: form.isDirty,
           showUnsavedHint: form.isDirty,
+          hasSupportingPane: true,
+          expandedFooterWidth: AppPageWidth.workspace,
+          minSplitWidth: AppDimensions.minTwoPaneFormWidth,
           onSave: form.save,
           child: AppScrollPage(
-            width: AppPageWidth.reading,
+            width: AppPageWidth.workspace,
             safeArea: false,
             bottomPadding: AppDimensions.paddingLg,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -110,13 +116,27 @@ class _ProfileForm extends HookConsumerWidget {
                     subtitle: Text(accountSubtitle),
                   ),
                   AppSpacings.gapLg,
-                  ProfilePersonalFormSection(form: form),
-                  AppSpacings.gapLg,
-                  ProfileAgencyFormSection(form: form),
-                  AppSpacings.gapLg,
-                  ProfileKycFormSection(form: form),
-                  AppSpacings.gapLg,
-                  ProfileNotesFormSection(form: form),
+                  AdaptivePair(
+                    minPairWidth: AppDimensions.minTwoPaneFormWidth,
+                    spacing: paneGap,
+                    stackedSpacing: AppDimensions.paddingLg,
+                    left: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ProfilePersonalFormSection(form: form),
+                        AppSpacings.gapLg,
+                        ProfileNotesFormSection(form: form),
+                      ],
+                    ),
+                    right: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ProfileAgencyFormSection(form: form),
+                        AppSpacings.gapLg,
+                        ProfileKycFormSection(form: form),
+                      ],
+                    ),
+                  ),
                   if (isDemoMode) ...[
                     AppSpacings.gapMd,
                     Text(
