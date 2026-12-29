@@ -19,7 +19,7 @@ import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_ledger_projection.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_transaction_model.dart';
@@ -41,10 +41,21 @@ class RDTransactionsSection extends HookConsumerWidget {
   final RecurringDeposit deposit;
   final bool isEmbeddedTab;
 
+  /// Initial sub-tab when [forcedTab] is null (e.g. `?tab=po-deposits` deep links
+  /// or resizing from desktop `PO Deposits` down to stacked mobile layout).
+  final RDTransactionsTab initialSubTab;
+
+  /// When set, omits the nested `Payments | PO Visits` segment switcher and
+  /// displays only the requested sub-tab (used on wide 2-pane RD Detail so
+  /// the right pane presents one flat `Passbook | Receipts | PO Visits` bar).
+  final RDTransactionsTab? forcedTab;
+
   const RDTransactionsSection({
     super.key,
     required this.deposit,
     this.isEmbeddedTab = false,
+    this.initialSubTab = RDTransactionsTab.payments,
+    this.forcedTab,
   });
 
   /// Half a turn: the chevron points up while the section is open.
@@ -53,7 +64,11 @@ class RDTransactionsSection extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isExpanded = useState(false);
-    final activeSubTab = useState(RDTransactionsTab.payments);
+    final activeSubTab = useState(initialSubTab);
+    useEffect(() {
+      activeSubTab.value = initialSubTab;
+      return null;
+    }, [initialSubTab]);
     final theme = Theme.of(context);
     final emphasized = AppTypography.emphasizedOf(context);
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
@@ -90,26 +105,30 @@ class RDTransactionsSection extends HookConsumerWidget {
       }
     }
 
+    final resolvedSubTab = forcedTab ?? activeSubTab.value;
+
     Widget history() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppButtonGroup<RDTransactionsTab>(
-          segments: [
-            AppSegment(
-              value: RDTransactionsTab.payments,
-              label: passbook.paymentsSegment(count: txCount.toString()),
-            ),
-            AppSegment(
-              value: RDTransactionsTab.poDeposits,
-              label: passbook.poDepositsSegment(count: visitCount.toString()),
-            ),
-          ],
-          selected: activeSubTab.value,
-          onChanged: (next) => activeSubTab.value = next,
-        ),
-        AppSpacings.gapSm,
-        switch (activeSubTab.value) {
+        if (forcedTab == null) ...[
+          AppButtonGroup<RDTransactionsTab>(
+            segments: [
+              AppSegment(
+                value: RDTransactionsTab.payments,
+                label: passbook.paymentsSegment(count: txCount.toString()),
+              ),
+              AppSegment(
+                value: RDTransactionsTab.poDeposits,
+                label: passbook.poDepositsSegment(count: visitCount.toString()),
+              ),
+            ],
+            selected: activeSubTab.value,
+            onChanged: (next) => activeSubTab.value = next,
+          ),
+          AppSpacings.gapSm,
+        ],
+        switch (resolvedSubTab) {
           RDTransactionsTab.payments => _RDTransactionsContent(
             rdId: deposit.id,
             isBusy: isBusy,

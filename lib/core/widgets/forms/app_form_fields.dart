@@ -7,7 +7,8 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_button_group.dart'
@@ -339,12 +340,14 @@ class AppSegmentedButtonField<T> extends StatelessWidget {
   }
 }
 
-/// Pairs two form fields side by side, collapsing cleanly to a column above [AppDimensions.largeTextScale].
+/// Pairs two form fields side by side, collapsing cleanly to a column when the
+/// parent container is narrower than [minPairWidth] or above [AppDimensions.largeTextScale].
 class AppFormRow extends StatelessWidget {
   final Widget left;
   final Widget right;
   final double spacing;
   final double stackedSpacing;
+  final double minPairWidth;
 
   const AppFormRow({
     super.key,
@@ -352,27 +355,17 @@ class AppFormRow extends StatelessWidget {
     required this.right,
     this.spacing = AppDimensions.paddingMd,
     this.stackedSpacing = AppDimensions.paddingLg,
+    this.minPairWidth = AppDimensions.minFormPairWidth,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (AppDimensions.isLargeText(context)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          left,
-          SizedBox(height: stackedSpacing),
-          right,
-        ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: left),
-        SizedBox(width: spacing),
-        Expanded(child: right),
-      ],
+    return AdaptivePair(
+      left: left,
+      right: right,
+      minPairWidth: minPairWidth,
+      spacing: spacing,
+      stackedSpacing: stackedSpacing,
     );
   }
 }

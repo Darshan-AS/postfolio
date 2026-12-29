@@ -8,9 +8,9 @@ import 'package:postfolio/core/models/base_deposit.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
@@ -58,6 +58,7 @@ class DepositListTile extends StatelessWidget {
     required this.relativeTimeText,
     required this.maturityDate,
     this.position = AppGroupPosition.single,
+    this.isSelected = false,
     this.heroTag,
     this.titleIsAccount = false,
     this.onTap,
@@ -94,6 +95,7 @@ class DepositListTile extends StatelessWidget {
   final String relativeTimeText;
   final DateTime maturityDate;
   final AppGroupPosition position;
+  final bool isSelected;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -124,6 +126,7 @@ class DepositListTile extends StatelessWidget {
 
     return EntityListTile(
       position: position,
+      isSelected: isSelected,
       heroTag: heroTag,
       // On the deposit's screen the account number is the line under the title.
       titlePart: titleIsAccount

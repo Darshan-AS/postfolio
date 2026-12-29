@@ -18,7 +18,15 @@ import 'package:postfolio/i18n/strings.g.dart';
 class InvestmentProjectionCard extends StatelessWidget {
   final InvestmentProjection? projection;
 
-  const InvestmentProjectionCard({super.key, this.projection});
+  /// Adds top spacing above the card when stacked vertically inside a form.
+  /// Set to `false` when mounted at the top of a side-by-side supporting pane.
+  final bool includeTopMargin;
+
+  const InvestmentProjectionCard({
+    super.key,
+    this.projection,
+    this.includeTopMargin = true,
+  });
 
   /// The card's padding around the total tile. The rows add [_rowInset] to it, which is
   /// also the tile's own padding, so labels and amounts line up down both edges.
@@ -63,7 +71,9 @@ class InvestmentProjectionCard extends StatelessWidget {
     };
 
     final card = Padding(
-      padding: const EdgeInsets.only(top: AppDimensions.paddingLg),
+      padding: EdgeInsets.only(
+        top: includeTopMargin ? AppDimensions.paddingLg : 0,
+      ),
       child: Material(
         color: scheme.primaryContainer,
         shape: AppShapes.rounded(AppShapes.extraLarge),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
@@ -55,7 +56,8 @@ class RDHubHeaderSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (RDHubLayout.isLargeText(context)) {
+    if (RDHubLayout.isLargeText(context) ||
+        WindowLayout.isShortHeightOf(context)) {
       return SliverToBoxAdapter(child: RDHubHeader(key: fallbackHeaderKey));
     }
     final textScale = MediaQuery.textScalerOf(context)
@@ -151,6 +153,7 @@ class RDHubHeader extends ConsumerWidget {
   final bool? isExpandedWide;
   final bool isSearchDrawerOpen;
   final VoidCallback? onToggleSearch;
+  final double? horizontalPadding;
 
   const RDHubHeader({
     super.key,
@@ -159,6 +162,7 @@ class RDHubHeader extends ConsumerWidget {
     this.isExpandedWide,
     this.isSearchDrawerOpen = false,
     this.onToggleSearch,
+    this.horizontalPadding,
   });
 
   @override
@@ -168,12 +172,11 @@ class RDHubHeader extends ConsumerWidget {
       monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
     );
     final largeText = RDHubLayout.isLargeText(context);
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
 
     if (progress == null || largeText) {
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.pageMargin,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: pageMargin),
         child: Skeletonizer(
           enabled: isLoading,
           child: const Column(
@@ -206,6 +209,7 @@ class RDHubHeader extends ConsumerWidget {
             progress: progress!,
             isRtl: isRtl,
             isExpandedWide: wide,
+            margin: pageMargin,
           );
           final boxHeight = constraints.hasBoundedHeight
               ? constraints.maxHeight
@@ -287,18 +291,21 @@ class RDHubHeader extends ConsumerWidget {
 /// Scroll-away historical `‹ MMM yyyy › | Paid to PO` monthly counter strip rendered directly
 /// below [RDHubHeaderSliver]. Stepping months only rebuilds this strip, never the 5 Live KPIs.
 class RDHubPaidToPoStrip extends ConsumerWidget {
-  const RDHubPaidToPoStrip({super.key});
+  const RDHubPaidToPoStrip({super.key, this.horizontalPadding});
+
+  final double? horizontalPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(
       monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
     );
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppDimensions.pageMargin,
+      padding: EdgeInsets.fromLTRB(
+        pageMargin,
         AppDimensions.paddingXs,
-        AppDimensions.pageMargin,
+        pageMargin,
         AppDimensions.paddingSm,
       ),
       child: Skeletonizer(enabled: isLoading, child: const _PaidToPoStrip()),

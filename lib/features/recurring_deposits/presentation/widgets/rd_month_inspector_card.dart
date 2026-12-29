@@ -7,6 +7,7 @@ import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
+import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
@@ -36,6 +37,7 @@ Future<void> showRDMonthInspectorSheet(
 }) {
   return AppAdaptiveSheet.show<void>(
     context,
+    role: AppSheetRole.inspector,
     builder: (sheetContext) => RDMonthInspectorSheet(
       rdId: rdId,
       installmentNo: installmentNo,
@@ -93,11 +95,34 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
 
+    Widget wrapFallbackClose(Widget child) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: IconButton(
+              tooltip: t.common.close,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const AppIcon(
+                HugeIcons.strokeRoundedCancel01,
+                size: AppDimensions.iconMd,
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+    }
+
     Widget loaded(RDLedgerProjection projection) {
       final inst = projection.byNo(installmentNo);
       final nextDueNo = projection.summary.nextDueNo;
       return inst == null
-          ? ErrorStateView(message: t.recurringDeposits.depositNotFound)
+          ? wrapFallbackClose(
+              ErrorStateView(message: t.recurringDeposits.depositNotFound),
+            )
           : _InspectorBody(
               rdId: rdId,
               installment: inst,
@@ -128,11 +153,13 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     final body = switch (projectionAsync) {
       AsyncData(:final value) => loaded(value),
       AsyncLoading(:final value?) => loaded(value),
-      AsyncError(:final error) => ErrorStateView(
-        message: error.toString(),
-        onRetry: () => ref.invalidate(rdLedgerProjectionProvider(rdId)),
+      AsyncError(:final error) => wrapFallbackClose(
+        ErrorStateView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(rdLedgerProjectionProvider(rdId)),
+        ),
       ),
-      AsyncLoading() => const _InspectorSkeleton(),
+      AsyncLoading() => wrapFallbackClose(const _InspectorSkeleton()),
     };
 
     return SafeArea(
@@ -340,17 +367,35 @@ class _InspectorBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // Title and status share a line when they fit; the track drops below otherwise.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppDimensions.paddingSm,
-          runSpacing: AppDimensions.paddingXs,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              inst.fullMonthYearLabel,
-              style: AppTypography.emphasizedOf(context).titleLarge,
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppDimensions.paddingSm,
+                runSpacing: AppDimensions.paddingXs,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      inst.fullMonthYearLabel,
+                      style: AppTypography.emphasizedOf(context).titleLarge,
+                    ),
+                  ),
+                  RDHubStageCapsule(track: inst.stepTrackAt(now)),
+                ],
+              ),
             ),
-            RDHubStageCapsule(track: inst.stepTrackAt(now)),
+            IconButton(
+              tooltip: t.common.close,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const AppIcon(
+                HugeIcons.strokeRoundedCancel01,
+                size: AppDimensions.iconMd,
+              ),
+            ),
           ],
         ),
         AppSpacings.gapLg,

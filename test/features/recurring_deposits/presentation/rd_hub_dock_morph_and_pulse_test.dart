@@ -19,6 +19,8 @@ import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_rep
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_monthly_operations_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_header.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_hub_toolbar.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -708,14 +710,9 @@ void main() {
     );
 
     testWidgets(
-      'wide desktop (1280dp) condenses into 1-Row 7-Tile dock and toggles search drawer',
+      'expanded tablet (960dp) condenses into 1-Row 7-Tile dock and toggles search drawer',
       (tester) async {
-        await pumpHub(
-          tester,
-          width: 1280,
-          height: 600,
-          disableAnimations: true,
-        );
+        await pumpHub(tester, width: 960, height: 600, disableAnimations: true);
 
         final scrollView = tester.widget<CustomScrollView>(
           find.byType(CustomScrollView),
@@ -771,6 +768,116 @@ void main() {
     );
 
     testWidgets(
+      'desktop workbench (>=980dp) pins KPI summary sidebar beside sequential single-column list',
+      (tester) async {
+        await pumpHub(
+          tester,
+          width: 1280,
+          height: 800,
+          disableAnimations: true,
+        );
+
+        final headerRect = tester.getRect(find.byType(RDHubHeader));
+        final toolbarRect = tester.getRect(find.byType(RDHubToolbar));
+        final firstCardRect = tester.getRect(
+          find.byType(RDMonthlyOperationCard).first,
+        );
+        final secondCardRect = tester.getRect(
+          find.byType(RDMonthlyOperationCard).at(1),
+        );
+
+        // Sticky KPI sidebar sits to the left of the toolbar and sequential stream.
+        expect(toolbarRect.left, greaterThan(headerRect.right));
+        expect(firstCardRect.left, greaterThan(headerRect.right));
+        // Accounts flow strictly vertically in 1 sequential column (no multi-col grid).
+        expect(secondCardRect.left, closeTo(firstCardRect.left, 1.0));
+        expect(secondCardRect.top, greaterThan(firstCardRect.bottom));
+        // Right stream keeps AlwaysScrollableScrollPhysics for pull-to-refresh.
+        final streamScroll = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        expect(streamScroll.physics, isA<AlwaysScrollableScrollPhysics>());
+        // Scrolling down and toggling a filter jumps back to 0.0 cleanly.
+        streamScroll.controller!.jumpTo(200);
+        await tester.pump();
+        expect(streamScroll.controller!.offset, greaterThan(0));
+        await tester.tap(find.text(ops.kpis.overdue));
+        await tester.pump();
+        expect(streamScroll.controller!.offset, 0.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop workbench (>=980dp) renders cleanly at 1.3x text with zero overflow',
+      (tester) async {
+        await pumpHub(
+          tester,
+          width: 1280,
+          height: 800,
+          textScale: 1.3,
+          disableAnimations: true,
+        );
+        expect(find.byType(RDMonthlyOperationCard), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'resizing from condensed drawer (<980dp) into desktop workbench (>=980dp) closes drawer and unblocks PopScope',
+      (tester) async {
+        await pumpHub(tester, width: 960, height: 800, disableAnimations: true);
+
+        final scrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+        scrollView.controller!.jumpTo(
+          scrollView.controller!.position.maxScrollExtent,
+        );
+        await tester.pump();
+
+        PopScope findHubPopScope() => tester.widget<PopScope>(
+          find
+              .descendant(
+                of: find.byType(RDMonthlyOperationsView),
+                matching: find.byWidgetPredicate((w) => w is PopScope),
+              )
+              .first,
+        );
+
+        await tester.tap(find.byTooltip(ops.toolbar.searchAndFilter));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsOneWidget,
+        );
+        expect(findHubPopScope().canPop, isFalse);
+
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(findHubPopScope().canPop, isTrue);
+
+        // Resizing back below the workbench threshold must keep the drawer
+        // closed (proving closeSearchDrawer() ran rather than merely masking
+        // it while isWorkbench == true).
+        tester.view.physicalSize = const Size(960, 800);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('rd_hub_drawer_toolbar')),
+          findsNothing,
+        );
+        expect(findHubPopScope().canPop, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'stopping mid-scroll inside the morph range snaps cleanly to expanded or condensed',
       (tester) async {
         await pumpHub(tester, disableAnimations: false);
@@ -806,7 +913,7 @@ void main() {
 
     for (final (label, width, isExpandedWide) in const [
       ('mobile', 360.0, false),
-      ('desktop', 1280.0, true),
+      ('expanded', 960.0, true),
     ]) {
       testWidgets(
         'RDHubHeader renders with zero overflow across every intermediate progress (0.0..1.0) on $label @ 1.3x',

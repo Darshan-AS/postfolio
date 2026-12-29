@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/enums/sort_direction.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
@@ -10,7 +11,7 @@ import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_section.dart';
 import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The sort and filter sheets of the list screens, and the list row they sort and filter.
@@ -188,25 +189,38 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
-    testWidgets('a dialog on a wide window', (tester) async {
-      await openSort(tester, size: desktop);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-      // No drag handle in a dialog: the title must not sit on its top edge.
-      final surface = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(Dialog),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(
-        tester.getRect(find.text('Sort By')).top - surface.top,
-        greaterThanOrEqualTo(16),
-      );
-    });
+    testWidgets(
+      'a centered 460dp modal dialog on medium and desktop viewports',
+      (tester) async {
+        for (final viewport in [const Size(768, 800), desktop]) {
+          await openSort(tester, size: viewport);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing);
+          // No drag handle in a dialog: the title must not sit on its top edge,
+          // and width stays focused at AppDimensions.dialogMaxWidth (460dp).
+          final surface = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(
+            tester.getRect(find.text('Sort By')).top - surface.top,
+            greaterThanOrEqualTo(16),
+          );
+          expect(
+            surface.width,
+            lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
+          );
+
+          await tester.tap(find.byTooltip(t.common.close));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
   });
 
   group('AppFilterBottomSheet', () {
@@ -365,12 +379,32 @@ void main() {
       }
     });
 
-    testWidgets('a dialog on a wide window', (tester) async {
-      await openFilters(tester, size: desktop);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-    });
+    testWidgets(
+      'a centered 460dp modal dialog on medium and desktop viewports',
+      (tester) async {
+        for (final viewport in [const Size(768, 800), desktop]) {
+          await openFilters(tester, size: viewport);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing);
+          final surface = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(
+            surface.width,
+            lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
+          );
+
+          await tester.tap(find.byTooltip(t.common.close));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
   });
 
   group('EntityListTile', () {

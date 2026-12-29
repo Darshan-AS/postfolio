@@ -24,7 +24,7 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:uuid/uuid.dart';
 

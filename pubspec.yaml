@@ -65,7 +65,6 @@ dependencies:
   haptic_feedback: ^1.0.0
   pub_semver: ^2.2.1
   in_app_update: ^5.0.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

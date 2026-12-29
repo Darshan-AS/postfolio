@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
 import 'package:postfolio/core/extensions/string_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/services/intent_service.dart';
@@ -13,7 +14,7 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
@@ -31,16 +32,19 @@ const int _skeletonRowCount = 5;
 /// The hub's rows as a sliver, inset by the page margin, in the active sort order.
 /// Loading, error, and empty states are rendered in place.
 class RDHubList extends ConsumerWidget {
-  const RDHubList({super.key});
+  const RDHubList({super.key, this.horizontalPadding});
+
+  final double? horizontalPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(currentDateProvider);
 
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     final padding = EdgeInsets.fromLTRB(
-      AppDimensions.pageMargin,
+      pageMargin,
       0,
-      AppDimensions.pageMargin,
+      pageMargin,
       AppDimensions.paddingXl + MediaQuery.viewPaddingOf(context).bottom,
     );
 
@@ -50,7 +54,7 @@ class RDHubList extends ConsumerWidget {
             padding: padding,
             sliver: SliverList.separated(
               itemCount: value.length,
-              separatorBuilder: (context, index) =>
+              separatorBuilder: (_, _) =>
                   const SizedBox(height: AppShapes.groupGap),
               itemBuilder: (context, index) {
                 final item = value[index];
@@ -104,8 +108,7 @@ class _LoadingSliver extends StatelessWidget {
       padding: padding,
       sliver: SliverList.separated(
         itemCount: _skeletonRowCount,
-        separatorBuilder: (context, index) =>
-            const SizedBox(height: AppShapes.groupGap),
+        separatorBuilder: (_, _) => const SizedBox(height: AppShapes.groupGap),
         itemBuilder: (context, index) => Skeletonizer(
           enabled: true,
           child: RDMonthlyOperationCard.skeleton(

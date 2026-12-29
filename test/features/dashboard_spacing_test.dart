@@ -151,6 +151,9 @@ void main() {
       (tester) async {
         await pumpDashboard(tester, width: 1120);
 
+        final rdPulseRect = tester.getRect(
+          find.byType(DashboardRdProgressCard),
+        );
         final heroRect = tester.getRect(find.byType(DashboardMetricsRow));
         final chartRect = tester.getRect(find.byType(DashboardChartSection));
 
@@ -161,7 +164,7 @@ void main() {
         );
         expect(
           chartRect.top,
-          closeTo(heroRect.top, 0.5),
+          closeTo(rdPulseRect.top, 0.5),
           reason: 'both desktop columns start on the same top baseline',
         );
       },

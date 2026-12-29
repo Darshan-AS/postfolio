@@ -16,8 +16,8 @@ import 'package:postfolio/features/one_time_deposits/presentation/screens/one_ti
 import 'package:postfolio/features/recurring_deposits/presentation/screens/recurring_deposit_detail_screen.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/controllers/one_time_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
-import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 void main() {

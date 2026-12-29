@@ -5,7 +5,7 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 
 /// One input of a projection: a label with its amount, optionally led by the arithmetic sign
 /// that joins it to the line above.

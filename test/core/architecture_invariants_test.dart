@@ -71,6 +71,7 @@ void main() {
       'lib/core/enums',
       'lib/core/env',
       'lib/core/extensions',
+      'lib/core/layout',
       'lib/core/models',
       'lib/core/services',
       'lib/core/theme',
@@ -518,5 +519,120 @@ void main() {
     );
     expect(canvaskitCache, isNotNull);
     expect(canvaskitCache, isNot(contains('immutable')));
+  });
+
+  test('feature UI uses WindowLayout / canonical layout templates instead of raw breakpoint checks', () {
+    // Pure scroll-morphing geometry engine for the Monthly Hub 7-slot dock.
+    const allowedPaths = {
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_header.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart',
+    };
+    final rawBreakpointPattern = RegExp(
+      r'MediaQuery\.(?:sizeOf\(context\)\.width|of\(context\)\.size)|AppDimensions\.breakpoint(?:Tablet|Large|ExtraLarge|ShortHeight|ExpandedHeight)',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (allowedPaths.contains(path)) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!rawBreakpointPattern.hasMatch(line)) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Use WindowLayout (lib/core/layout/window_layout.dart) and canonical '
+          'layout templates (AppPageContainer, AdaptivePair, '
+          'SupportingPaneScaffold, ListDetailScaffold, TwoColumnFormBody) instead '
+          'of raw width/breakpoint branching in lib/features/ '
+          '(.agents/rules/ui.md §1).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test('Tier 1 core widget primitives never import Tier 2 page shells', () {
+    const tierOneRoots = [
+      'lib/core/widgets/common',
+      'lib/core/widgets/domain',
+      'lib/core/widgets/entity',
+      'lib/core/widgets/expressive',
+      'lib/core/widgets/feedback',
+      'lib/core/widgets/forms',
+      'lib/core/widgets/layout',
+    ];
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final root in tierOneRoots) {
+      for (final file in handWrittenDartFiles(root)) {
+        final path = file.path.replaceAll(r'\', '/');
+        checkedFiles++;
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i].trim();
+          if (!line.startsWith('import ') && !line.startsWith('export ')) {
+            continue;
+          }
+          if (line.contains('package:postfolio/core/widgets/shells/') ||
+              line.contains('/shells/')) {
+            offenders.add('$path:${i + 1}: $line');
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Tier 1 core primitives/components ($tierOneRoots) must not import '
+          'Tier 2 macro shells (lib/core/widgets/shells/) so layout dependencies '
+          'stay strictly one-way.',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test('Tier 3 feature widgets adapt via container constraints instead of WindowLayout width classes or global sheet height', () {
+    final leakedViewportPattern = RegExp(
+      r'WindowLayout\.(?:of|widthClassOf)\(|MediaQuery\.sizeOf\([^)]+\)\.height',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (!path.contains('/presentation/widgets/')) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!leakedViewportPattern.hasMatch(line)) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Tier 3 feature widgets under presentation/widgets/ must adapt via '
+          'LayoutBuilder (container queries) or AppAdaptiveSheet height caps '
+          'rather than reading WindowLayout.of/widthClassOf or '
+          'MediaQuery.sizeOf(context).height directly.',
+    );
+    expect(checkedFiles, greaterThan(0));
   });
 }

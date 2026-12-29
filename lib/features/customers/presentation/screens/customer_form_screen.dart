@@ -13,9 +13,10 @@ import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
 import 'package:postfolio/core/widgets/feedback/unsaved_changes_pop_scope.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/forms/app_input_formatters.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
-import 'package:postfolio/core/widgets/layout/form_app_bar.dart';
-import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/shells/form_app_bar.dart';
+import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 
 import 'package:postfolio/features/customers/presentation/hooks/use_customer_form.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -85,6 +86,34 @@ class _CustomerForm extends HookConsumerWidget {
         ? '${t.customers.fields.cif}: ${editCustomer.cifNumber!.trim()}'
         : editCustomer.phone?.toPhoneFormat();
 
+    final personalInfo = _buildPersonalInfo(
+      context,
+      nameController: state.nameController,
+      phoneController: state.phoneController,
+      emailController: state.emailController,
+      dateOfBirthController: state.dateOfBirthController,
+      addressController: state.addressController,
+      onSelectDate: () => state.selectDate(context),
+      onClearDate: state.clearDate,
+    );
+    final identityDocuments = _buildIdentityDocuments(
+      context,
+      cifNumberController: state.cifNumberController,
+      aadhaarNumberController: state.aadhaarNumberController,
+      panNumberController: state.panNumberController,
+    );
+    final savingsBank = _buildSavingsBank(
+      savingsAccountNumberController: state.savingsAccountNumberController,
+      nominees: state.nominees,
+    );
+    final nominees = NomineesInputSection(
+      nominees: state.nominees.value,
+      onChanged: (newNominees) {
+        state.nominees.value = newNominees;
+      },
+    );
+    final notes = _buildNotes(notesController: state.notesController);
+
     return UnsavedChangesPopScope(
       isDirty: isDirty && !state.isSaving.value,
       child: Scaffold(
@@ -100,77 +129,33 @@ class _CustomerForm extends HookConsumerWidget {
               : t.customers.createCustomer,
           isEnabled: !state.isUpdating || isDirty,
           showUnsavedHint: state.isUpdating && isDirty,
+          hasSupportingPane: true,
+          expandedFooterWidth: AppPageWidth.workspace,
+          minSplitWidth: AppDimensions.minTwoPaneFormWidth,
           onSave: () => state.save(context),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.pageMargin,
-              AppDimensions.paddingSm,
-              AppDimensions.pageMargin,
-              AppDimensions.paddingLg,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppDimensions.maxFormWidth,
-                ),
-                child: Form(
-                  key: state.formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (editCustomer != null) ...[
-                        EntityListTile(
-                          leadingText: editCustomer.name.isNotEmpty
-                              ? editCustomer.name[0].toUpperCase()
-                              : '?',
-                          leadingShape: AppAvatarShape.forPerson(
-                            editCustomer.name,
-                          ),
-                          title: editCustomer.name,
-                          subtitle:
-                              editSubtitle != null && editSubtitle.isNotEmpty
-                              ? Text(editSubtitle)
-                              : null,
-                        ),
-                        AppSpacings.gapLg,
-                      ],
-                      _buildPersonalInfo(
-                        nameController: state.nameController,
-                        phoneController: state.phoneController,
-                        emailController: state.emailController,
-                        dateOfBirthController: state.dateOfBirthController,
-                        addressController: state.addressController,
-                        onSelectDate: () => state.selectDate(context),
-                        onClearDate: state.clearDate,
-                      ),
-                      AppSpacings.gapLg,
-                      _buildIdentityDocuments(
-                        context,
-                        cifNumberController: state.cifNumberController,
-                        aadhaarNumberController: state.aadhaarNumberController,
-                        panNumberController: state.panNumberController,
-                      ),
-                      AppSpacings.gapLg,
-                      _buildSavingsBank(
-                        savingsAccountNumberController:
-                            state.savingsAccountNumberController,
-                        nominees: state.nominees,
-                      ),
-                      AppSpacings.gapLg,
-                      NomineesInputSection(
-                        nominees: state.nominees.value,
-                        onChanged: (newNominees) {
-                          state.nominees.value = newNominees;
-                        },
-                      ),
-                      AppSpacings.gapLg,
-                      _buildNotes(notesController: state.notesController),
-                    ],
+          child: TwoColumnFormBody(
+            formKey: state.formKey,
+            header: editCustomer == null
+                ? null
+                : EntityListTile(
+                    leadingText: editCustomer.name.isNotEmpty
+                        ? editCustomer.name[0].toUpperCase()
+                        : '?',
+                    leadingShape: AppAvatarShape.forPerson(editCustomer.name),
+                    title: editCustomer.name,
+                    subtitle: editSubtitle != null && editSubtitle.isNotEmpty
+                        ? Text(editSubtitle)
+                        : null,
                   ),
-                ),
-              ),
-            ),
+            stackedSections: [
+              personalInfo,
+              identityDocuments,
+              savingsBank,
+              nominees,
+              notes,
+            ],
+            leftSections: [personalInfo, notes],
+            rightSections: [identityDocuments, savingsBank, nominees],
           ),
         ),
       ),
@@ -178,7 +163,8 @@ class _CustomerForm extends HookConsumerWidget {
   }
 }
 
-Widget _buildPersonalInfo({
+Widget _buildPersonalInfo(
+  BuildContext context, {
   required TextEditingController nameController,
   required TextEditingController phoneController,
   required TextEditingController emailController,
@@ -187,6 +173,7 @@ Widget _buildPersonalInfo({
   required VoidCallback onSelectDate,
   required VoidCallback onClearDate,
 }) {
+  final stacked = AppDimensions.isLargeText(context);
   return FormSection(
     title: t.customers.sections.personalInfo,
     children: [
@@ -207,20 +194,32 @@ Widget _buildPersonalInfo({
         textInputAction: TextInputAction.next,
       ),
       AppSpacings.gapLg,
-      AppTextField(
-        controller: phoneController,
-        labelText: t.customers.fields.phoneNumber,
-        prefixIcon: const AppIcon(
-          HugeIcons.strokeRoundedCall02,
-          size: AppDimensions.iconMd,
+      AppFormRow(
+        minPairWidth: AppDimensions.minWideFormPairWidth,
+        left: AppTextField(
+          controller: phoneController,
+          labelText: t.customers.fields.phoneNumber,
+          prefixIcon: stacked
+              ? const AppIcon(
+                  HugeIcons.strokeRoundedCall02,
+                  size: AppDimensions.iconMd,
+                )
+              : null,
+          prefixText: '+91 ',
+          autocorrect: false,
+          autofillHints: const [AutofillHints.telephoneNumberNational],
+          inputFormatters: const [IndianPhoneInputFormatter()],
+          validator: Customer.validatePhone,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
         ),
-        prefixText: '+91 ',
-        autocorrect: false,
-        autofillHints: const [AutofillHints.telephoneNumberNational],
-        inputFormatters: const [IndianPhoneInputFormatter()],
-        validator: Customer.validatePhone,
-        keyboardType: TextInputType.phone,
-        textInputAction: TextInputAction.next,
+        right: AppDateField(
+          controller: dateOfBirthController,
+          labelText: t.customers.fields.dateOfBirth,
+          showPrefixIcon: stacked,
+          onTap: onSelectDate,
+          onClear: onClearDate,
+        ),
       ),
       AppSpacings.gapLg,
       AppTextField(
@@ -235,13 +234,6 @@ Widget _buildPersonalInfo({
         validator: Customer.validateEmail,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
-      ),
-      AppSpacings.gapLg,
-      AppDateField(
-        controller: dateOfBirthController,
-        labelText: t.customers.fields.dateOfBirth,
-        onTap: onSelectDate,
-        onClear: onClearDate,
       ),
       AppSpacings.gapLg,
       AppTextField(

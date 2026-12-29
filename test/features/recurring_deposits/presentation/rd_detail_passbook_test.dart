@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
@@ -11,6 +12,7 @@ import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
@@ -1359,43 +1361,281 @@ void main() {
     );
 
     testWidgets(
-      'RDDetailBalanceHeader shows wavy progress on first load and settles to flat LinearProgressIndicator once loaded',
+      'showRDMonthInspectorSheet opens as 380dp trailing side sheet with >=48dp close button on desktop (including not-found fallback) and keeps close button on compact phone',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(
+              FakeCustomerRepository(customers: const []),
+            ),
+            recurringDepositRepositoryProvider.overrideWithValue(
+              FakeRecurringDepositRepository(deposits: [rd]),
+            ),
+            rdLedgerRepositoryProvider.overrideWithValue(
+              FakeRDLedgerRepository(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        Future<void> pumpTrigger(
+          Size size, {
+          required int installmentNo,
+        }) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => showRDMonthInspectorSheet(
+                        context,
+                        rdId: rd.id,
+                        installmentNo: installmentNo,
+                      ),
+                      child: const Text('Inspect'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Inspect'));
+          await tester.pumpAndSettle();
+        }
+
+        // 1. Desktop (1440x900) -> 380dp trailing side sheet with >=48dp close button.
+        await pumpTrigger(const Size(1440, 900), installmentNo: 1);
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        final sheetRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(RDMonthInspectorSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(sheetRect.right, closeTo(1440, 1.0));
+        expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
+
+        final closeFinder = find.byTooltip(t.common.close);
+        expect(closeFinder, findsOneWidget);
+        final closeButtonFinder = find.ancestor(
+          of: closeFinder,
+          matching: find.byType(IconButton),
+        );
+        expect(
+          tester.getSize(closeButtonFinder).width,
+          greaterThanOrEqualTo(AppDimensions.minTapTarget),
+        );
+        expect(
+          tester.getSize(closeButtonFinder).height,
+          greaterThanOrEqualTo(AppDimensions.minTapTarget),
+        );
+        await tester.tap(closeFinder);
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
+
+        // 2. Desktop not-found state still exposes the close button.
+        await pumpTrigger(const Size(1440, 900), installmentNo: 999);
+        expect(find.byTooltip(t.common.close), findsOneWidget);
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
+
+        // 3. Compact phone (360x800) -> BottomSheet keeps close button matching AppSheetHeader.
+        await pumpTrigger(const Size(360, 800), installmentNo: 1);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byTooltip(t.common.close), findsOneWidget);
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'RDDetailBalanceHeader shows skeletonized summary with flat LinearProgressIndicator on first load and settles without vertical jump',
       (tester) async {
         final projection = const RDLedgerProjector().project(
           RDLedgerFacts(deposit: rd.copyWith(initialPaidInstallments: 12)),
           asOf: today,
         );
 
-        Widget buildHeader(AsyncValue<RDLedgerProjection> projectionAsync) =>
-            ProviderScope(
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: Scaffold(
-                  body: RDDetailBalanceHeader(
-                    deposit: rd.copyWith(initialPaidInstallments: 12),
-                    projectionAsync: projectionAsync,
-                    poDeposits: const [],
-                    isBusy: false,
+        Widget buildHeader(
+          AsyncValue<RDLedgerProjection> projectionAsync, {
+          RecurringDeposit? customDeposit,
+          ThemeData? theme,
+          double textScale = 1.0,
+          double width = 412,
+        }) {
+          final effectiveTheme = theme ?? AppTheme.lightTheme;
+          return ProviderScope(
+            child: MaterialApp(
+              theme: effectiveTheme,
+              home: SkeletonizerConfig(
+                data: AppTheme.skeletonizerConfig(effectiveTheme.colorScheme),
+                child: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 800),
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: Scaffold(
+                    body: SizedBox(
+                      width: width,
+                      child: RDDetailBalanceHeader(
+                        deposit:
+                            customDeposit ??
+                            rd.copyWith(initialPaidInstallments: 12),
+                        projectionAsync: projectionAsync,
+                        poDeposits: const [],
+                        isBusy: false,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            );
+            ),
+          );
+        }
+
+        final skeletonizerFinder = find.bySubtype<Skeletonizer>();
+        final progressShadeFinder = find.ancestor(
+          of: find.byType(AppLinearProgress),
+          matching: find.bySubtype<Skeleton>(),
+        );
+        final allSkeletonWrappersFinder = find.bySubtype<Skeleton>();
 
         await tester.pumpWidget(buildHeader(const AsyncLoading()));
         await tester.pump(const Duration(milliseconds: 50));
-        expect(
-          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
-          isTrue,
+        final loadingProgress = tester.widget<AppLinearProgress>(
+          find.byType(AppLinearProgress),
         );
-        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(loadingProgress.wavy, isFalse);
+        expect(loadingProgress.value, 0.0);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+        final loadingSkeletonizers = tester
+            .widgetList<Skeletonizer>(skeletonizerFinder)
+            .toList();
+        expect(loadingSkeletonizers, hasLength(1));
+        expect(loadingSkeletonizers.single.enabled, isTrue);
+
+        // Progress bar uses Skeleton.shade (not Skeleton.leaf) so CustomPaint
+        // track and stop dot both shimmer cleanly; pill uses Skeleton.leaf.
+        final loadingProgressShade = tester.widget<Skeleton>(
+          progressShadeFinder,
+        );
+        expect(loadingProgressShade.enabled, isTrue);
+        expect(loadingProgressShade.runtimeType.toString(), contains('Shade'));
+        final loadingWrappers = tester
+            .widgetList<Skeleton>(allSkeletonWrappersFinder)
+            .toList();
+        expect(loadingWrappers, hasLength(2));
+        expect(loadingWrappers.every((s) => s.enabled), isTrue);
+
+        expect(find.bySemanticsLabel(t.common.loading), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            t.recurringDeposits.detailTabs.passbookBalanceLabel,
+          ),
+          findsNothing,
+        );
+
+        final loadingTileHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
 
         await tester.pumpWidget(buildHeader(AsyncData(projection)));
         await tester.pumpAndSettle();
-        expect(
-          tester.widget<AppLinearProgress>(find.byType(AppLinearProgress)).wavy,
-          isFalse,
+        final loadedProgress = tester.widget<AppLinearProgress>(
+          find.byType(AppLinearProgress),
         );
+        expect(loadedProgress.wavy, isFalse);
+        expect(loadedProgress.value, greaterThan(0.0));
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+        final loadedSkeletonizers = tester
+            .widgetList<Skeletonizer>(skeletonizerFinder)
+            .toList();
+        expect(loadedSkeletonizers, hasLength(1));
+        expect(loadedSkeletonizers.single.enabled, isFalse);
+
+        final loadedWrappers = tester
+            .widgetList<Skeleton>(allSkeletonWrappersFinder)
+            .toList();
+        expect(loadedWrappers, hasLength(2));
+        expect(loadedWrappers.every((s) => !s.enabled), isTrue);
+        expect(find.bySemanticsLabel(t.common.loading), findsNothing);
+        expect(
+          find.bySemanticsLabel(
+            t.recurringDeposits.detailTabs.passbookBalanceLabel,
+          ),
+          findsOneWidget,
+        );
+
+        final loadedTileHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
+        expect(loadedTileHeight, closeTo(loadingTileHeight, 2.0));
+
+        // Large-text stacked mode (360dp @ 2.0x) holds height cleanly without overflow.
+        await tester.pumpWidget(
+          buildHeader(
+            const AsyncLoading(),
+            theme: AppTheme.darkTheme,
+            textScale: 2.0,
+            width: 360,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        final stackedLoadingHeight = tester
+            .getSize(find.byType(AppGroupTile).first)
+            .height;
+
+        await tester.pumpWidget(
+          buildHeader(
+            AsyncData(projection),
+            theme: AppTheme.darkTheme,
+            textScale: 2.0,
+            width: 360,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(AppGroupTile).first).height,
+          closeTo(stackedLoadingHeight, 16.0),
+        );
+
+        // Edge case: zero-tenure deposit during first load under Accessible Light theme.
+        await tester.pumpWidget(
+          buildHeader(
+            const AsyncLoading(),
+            customDeposit: rd.copyWith(termYears: 0, termMonths: 0),
+            theme: AppTheme.accessibleLightTheme,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.widgetList<Skeletonizer>(skeletonizerFinder),
+          hasLength(1),
+        );
       },
     );
   });

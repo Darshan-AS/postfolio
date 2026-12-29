@@ -7,8 +7,8 @@ import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_group.dart'
@@ -92,6 +92,10 @@ class EntityListTile extends StatelessWidget {
 
   /// Space between the main row and the [footer].
   final double footerSpacing;
+
+  /// Optional override for the fraction of the row width [trailing] may occupy
+  /// before truncating (defaults to `0.42` with action buttons, `0.48` without).
+  final double? trailingMaxWidthFraction;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final List<EntityAction> actions;
@@ -124,6 +128,7 @@ class EntityListTile extends StatelessWidget {
     this.trailing,
     this.footer,
     this.footerSpacing = AppDimensions.paddingSm,
+    this.trailingMaxWidthFraction,
     this.onTap,
     this.onLongPress,
     this.actions = const [],
@@ -151,135 +156,150 @@ class EntityListTile extends StatelessWidget {
         : AppDimensions.paddingLg;
 
     final content = Padding(
-      padding: EdgeInsets.only(
-        left: AppDimensions.paddingLg,
-        right: rightPadding,
+      padding: EdgeInsetsDirectional.only(
+        start: AppDimensions.paddingLg,
+        end: rightPadding,
         top: AppDimensions.paddingMd,
         bottom: AppDimensions.paddingMd,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: footer != null
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, rowConstraints) {
-              final trailingMaxWidth = rowConstraints.maxWidth.isFinite
-                  ? rowConstraints.maxWidth * (hasActionButtons ? 0.42 : 0.48)
-                  : double.infinity;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  EntityHero(
-                    tag: heroTag,
-                    part: EntityHeroPart.avatar,
-                    child: leading ?? _buildLeading(theme),
-                  ),
-                  AppSpacings.gapLg,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        EntityHero(
-                          tag: heroTag,
-                          part: titlePart,
-                          child: Text(
-                            title,
-                            style: emphasized.titleMedium,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        ?subtitle,
-                      ],
-                    ),
-                  ),
-                  if ((trailing != null && !trailingBelow) || hasActionButtons)
-                    AppSpacings.gapSm,
-                  if (trailing != null && !trailingBelow)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: trailingMaxWidth),
-                      child: trailing!,
-                    ),
-                  for (final action in inlineActions)
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: AppDimensions.minTapTarget,
-                        minHeight: AppDimensions.minTapTarget,
-                        maxWidth: AppDimensions.minTapTarget,
-                        maxHeight: AppDimensions.minTapTarget,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, rowConstraints) {
+                  final trailingFraction =
+                      trailingMaxWidthFraction ??
+                      (hasActionButtons ? 0.42 : 0.48);
+                  final trailingMaxWidth = rowConstraints.maxWidth.isFinite
+                      ? rowConstraints.maxWidth * trailingFraction
+                      : double.infinity;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      EntityHero(
+                        tag: heroTag,
+                        part: EntityHeroPart.avatar,
+                        child: leading ?? _buildLeading(theme),
                       ),
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                      ),
-                      icon: action.icon,
-                      iconSize: AppDimensions.iconMd,
-                      tooltip: action.label,
-                      color: action.isDestructive
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.primary,
-                      onPressed: action.onTap,
-                    ),
-                  if (menuActions.isNotEmpty)
-                    AppMenu(
-                      entries: [
-                        for (final action in menuActions)
-                          AppMenuEntry(
-                            label: action.label,
-                            icon: action.icon,
-                            isDestructive: action.isDestructive,
-                            onPressed: action.onTap,
-                          ),
-                      ],
-                      anchorBuilder: (context, open) => IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: const AppIcon(
-                          HugeIcons.strokeRoundedMoreVertical,
-                          size: AppDimensions.iconMd,
+                      AppSpacings.gapLg,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EntityHero(
+                              tag: heroTag,
+                              part: titlePart,
+                              child: Text(
+                                title,
+                                style: emphasized.titleMedium,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            ?subtitle,
+                          ],
                         ),
-                        iconSize: AppDimensions.iconMd,
-                        tooltip: t.common.moreOptions,
-                        style: IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          minimumSize: const Size(
-                            AppDimensions.minTapTarget,
-                            AppDimensions.minTapTarget,
+                      ),
+                      if ((trailing != null && !trailingBelow) ||
+                          hasActionButtons)
+                        AppSpacings.gapSm,
+                      if (trailing != null && !trailingBelow)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: trailingMaxWidth,
                           ),
-                          maximumSize: const Size(
-                            AppDimensions.minTapTarget,
-                            AppDimensions.minTapTarget,
-                          ),
+                          child: trailing!,
+                        ),
+                      for (final action in inlineActions)
+                        IconButton(
                           padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: AppDimensions.minTapTarget,
+                            minHeight: AppDimensions.minTapTarget,
+                            maxWidth: AppDimensions.minTapTarget,
+                            maxHeight: AppDimensions.minTapTarget,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                          ),
+                          icon: action.icon,
+                          iconSize: AppDimensions.iconMd,
+                          tooltip: action.label,
+                          color: action.isDestructive
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.primary,
+                          onPressed: action.onTap,
                         ),
-                        onPressed: open,
-                      ),
-                    ),
-                ],
-              );
-            },
+                      if (menuActions.isNotEmpty)
+                        AppMenu(
+                          entries: [
+                            for (final action in menuActions)
+                              AppMenuEntry(
+                                label: action.label,
+                                icon: action.icon,
+                                isDestructive: action.isDestructive,
+                                onPressed: action.onTap,
+                              ),
+                          ],
+                          anchorBuilder: (context, open) => IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: const AppIcon(
+                              HugeIcons.strokeRoundedMoreVertical,
+                              size: AppDimensions.iconMd,
+                            ),
+                            iconSize: AppDimensions.iconMd,
+                            tooltip: t.common.moreOptions,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(
+                                AppDimensions.minTapTarget,
+                                AppDimensions.minTapTarget,
+                              ),
+                              maximumSize: const Size(
+                                AppDimensions.minTapTarget,
+                                AppDimensions.minTapTarget,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            onPressed: open,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              if (trailingBelow)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    top: AppDimensions.paddingSm,
+                    end: hasActionButtons
+                        ? AppDimensions.paddingLg
+                        : AppDimensions.paddingNone,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing,
+                  ),
+                ),
+            ],
           ),
-          if (trailingBelow)
-            Padding(
-              padding: EdgeInsets.only(
-                top: AppDimensions.paddingSm,
-                right: hasActionButtons
-                    ? AppDimensions.paddingLg
-                    : AppDimensions.paddingNone,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: trailing,
-              ),
-            ),
           if (footer != null)
             Padding(
-              // Align footer's right edge with the 16dp horizontal grid.
-              padding: EdgeInsets.only(
+              // Align footer's trailing edge with the 16dp horizontal grid.
+              padding: EdgeInsetsDirectional.only(
                 top: footerSpacing,
-                right: hasActionButtons
+                end: hasActionButtons
                     ? AppDimensions.paddingLg
                     : AppDimensions.paddingNone,
               ),
@@ -297,6 +317,7 @@ class EntityListTile extends StatelessWidget {
       child: indicatorColor == null
           ? content
           : Stack(
+              fit: StackFit.passthrough,
               children: [
                 content,
                 PositionedDirectional(

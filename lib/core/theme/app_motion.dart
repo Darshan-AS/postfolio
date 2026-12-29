@@ -58,6 +58,9 @@ abstract final class AppMotion {
   /// Starting scale factor for centered illustration / state entrances (`AppEntrance.scale`).
   static const double entranceScaleFrom = 0.9;
 
+  /// Starting scale factor for expressive modal dialogs (`AppAdaptiveSheet`).
+  static const double dialogScaleFrom = 0.94;
+
   /// For position, size and scale. Overshoots: do not use for opacity or radii.
   static const Curve spatialCurve = SpringCurve(
     spatial,

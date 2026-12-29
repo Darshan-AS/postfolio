@@ -5,16 +5,18 @@ import 'package:postfolio/core/enums/one_time_deposit_status.dart';
 import 'package:postfolio/core/enums/recurring_deposit_status.dart';
 import 'package:postfolio/core/enums/scheme_type.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
-import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
-import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
-import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
@@ -134,89 +136,53 @@ class DashboardScreen extends HookConsumerWidget {
       ],
     );
 
+    final paneGap = WindowLayout.paneGapOf(context);
     return PrimaryScrollController(
       controller: scrollController,
       child: Scaffold(
         appBar: ShellAppBar(
           title: t.nav.dashboard,
+          contentWidth: AppPageWidth.wide,
           actions: [_FyBadge(label: now.financialYearLabel)],
         ),
-        body: SafeArea(
-          bottom: false,
-          child: hasBlockingError
-              ? ErrorStateView(
+        body: hasBlockingError
+            ? SafeArea(
+                bottom: false,
+                child: ErrorStateView(
                   message: firstError.toString(),
                   onRetry: refreshAll,
-                )
-              : AppRefreshIndicator(
-                  onRefresh: refreshAll,
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      AppDimensions.pageMargin,
-                      AppDimensions.paddingSm,
-                      AppDimensions.pageMargin,
-                      AppBottomPadding.of(
-                        context,
-                        minimum: AppDimensions.paddingXl,
-                      ),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppDimensions.maxContentWidth,
-                        ),
-                        child: Skeletonizer(
-                          enabled: isInitialLoading,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isExpanded =
-                                  constraints.maxWidth >=
-                                  AppDimensions.breakpointExpanded;
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (showRdPulse) ...[
-                                    DashboardRdProgressCard(
-                                      progress: rdProgress,
-                                      onOpenHub: openRdHub,
-                                    ),
-                                    // DetailSectionTitle carries 8dp top padding, so 8dp here yields
-                                    // a uniform 16dp gap above the Portfolio section.
-                                    AppSpacings.gapSm,
-                                  ],
-                                  DetailSectionTitle(
-                                    t.dashboard.portfolio.title,
-                                  ),
-                                  if (isExpanded)
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(child: portfolioCards),
-                                        AppSpacings.gapLg,
-                                        const Expanded(
-                                          child: DashboardChartSection(),
-                                        ),
-                                      ],
-                                    )
-                                  else ...[
-                                    portfolioCards,
-                                    AppSpacings.gapLg,
-                                    const DashboardChartSection(),
-                                  ],
-                                ],
-                              );
-                            },
+                ),
+              )
+            : AppScrollPage(
+                width: AppPageWidth.wide,
+                controller: scrollController,
+                onRefresh: refreshAll,
+                child: Skeletonizer(
+                  enabled: isInitialLoading,
+                  child: AdaptivePair(
+                    minPairWidth: AppDimensions.breakpointExpanded,
+                    spacing: paneGap,
+                    stackedSpacing: AppDimensions.paddingLg,
+                    left: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showRdPulse) ...[
+                          DashboardRdProgressCard(
+                            progress: rdProgress,
+                            onOpenHub: openRdHub,
                           ),
-                        ),
-                      ),
+                          // DetailSectionTitle carries 8dp top padding, so 8dp here yields
+                          // a uniform 16dp gap above the Portfolio section.
+                          AppSpacings.gapSm,
+                        ],
+                        DetailSectionTitle(t.dashboard.portfolio.title),
+                        portfolioCards,
+                      ],
                     ),
+                    right: const DashboardChartSection(),
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }
@@ -233,25 +199,22 @@ class _FyBadge extends StatelessWidget {
     final emphasized = AppTypography.emphasizedOf(context);
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: AppDimensions.paddingXs),
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: AppDimensions.largeTextScale,
-          child: Material(
-            color: scheme.secondaryContainer,
-            shape: AppShapes.pill,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.paddingMd,
-                vertical: AppDimensions.paddingXs,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: AppDimensions.largeTextScale,
+        child: Material(
+          color: scheme.secondaryContainer,
+          shape: AppShapes.pill,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.paddingMd,
+              vertical: AppDimensions.paddingXs,
+            ),
+            child: Text(
+              label,
+              style: emphasized.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
               ),
-              child: Text(
-                label,
-                style: emphasized.labelMedium?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
-                maxLines: 1,
-              ),
+              maxLines: 1,
             ),
           ),
         ),

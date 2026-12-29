@@ -11,7 +11,7 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/i18n/strings.g.dart';
@@ -41,6 +41,7 @@ class CustomerSelectionField extends HookConsumerWidget {
       AppAdaptiveSheet.show<Customer>(
         context,
         isScrollable: true,
+        maxHeightFraction: AppAdaptiveSheet.boundedHeightFraction,
         builder: (_) => const _CustomerSelectionSheet(),
       ).then((selected) {
         if (selected != null) {
@@ -150,57 +151,53 @@ class _CustomerSelectionSheet extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final searchQuery = useState('');
     final state = ref.watch(customersControllerProvider);
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
 
     void clearSearch() => searchQuery.value = '';
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.pageMargin,
-                AppDimensions.paddingSm,
-                AppDimensions.pageMargin,
-                0,
-              ),
-              child: AppSheetHeader(title: t.customers.selectCustomer),
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.pageMargin,
+              AppDimensions.paddingSm,
+              AppDimensions.pageMargin,
+              0,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.pageMargin,
-                AppDimensions.paddingSm,
-                AppDimensions.pageMargin,
-                AppDimensions.paddingMd,
-              ),
-              child: AppSearchBar(
-                query: searchQuery.value,
-                hintText: t.customers.searchHint,
-                onChanged: (value) => searchQuery.value = value,
-              ),
+            child: AppSheetHeader(title: t.customers.selectCustomer),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.pageMargin,
+              AppDimensions.paddingSm,
+              AppDimensions.pageMargin,
+              AppDimensions.paddingMd,
             ),
-            Expanded(
-              child: switch (state) {
-                AsyncData(:final value) ||
-                AsyncLoading(:final value?) => _buildDataState(
-                  context,
-                  value,
-                  searchQuery.value.trim().toLowerCase(),
-                  onClearSearch: clearSearch,
-                ),
-                AsyncError(:final error) => _buildErrorState(
-                  ref,
-                  error.toString(),
-                ),
-                AsyncLoading() => _buildLoadingState(),
-              },
+            child: AppSearchBar(
+              query: searchQuery.value,
+              hintText: t.customers.searchHint,
+              onChanged: (value) => searchQuery.value = value,
             ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: switch (state) {
+              AsyncData(:final value) ||
+              AsyncLoading(:final value?) => _buildDataState(
+                context,
+                value,
+                searchQuery.value.trim().toLowerCase(),
+                onClearSearch: clearSearch,
+              ),
+              AsyncError(:final error) => _buildErrorState(
+                ref,
+                error.toString(),
+              ),
+              AsyncLoading() => _buildLoadingState(),
+            },
+          ),
+        ],
       ),
     );
   }

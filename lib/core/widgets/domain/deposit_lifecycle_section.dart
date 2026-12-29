@@ -4,7 +4,7 @@ import 'package:postfolio/core/enums/closure_reason.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// Renders lifecycle metadata (`Discontinued Date`, `Closure Date`, `Closure Reason`,

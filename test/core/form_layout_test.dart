@@ -7,7 +7,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
-import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
+import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/screens/customer_form_screen.dart';
@@ -131,7 +131,7 @@ void main() {
     );
 
     testWidgets(
-      'on a wide window the button is as wide as the form, not the window',
+      'on a wide window the button is bounded and trailing-aligned within the form, not stretched across the window',
       (tester) async {
         tester.view.physicalSize = const Size(1400, 900) * 2;
         tester.view.devicePixelRatio = 2.0;
@@ -148,8 +148,9 @@ void main() {
           ),
         );
         final button = tester.getRect(defaultSave);
-        expect(button.width, AppDimensions.maxFormWidth);
-        expect(button.center.dx, 700);
+        expect(button.width, lessThanOrEqualTo(AppDimensions.buttonMaxWidth));
+        // Trailing edge aligns with the centered 720dp reading container (340..1060).
+        expect(button.right, closeTo(700 + AppDimensions.maxFormWidth / 2, 1));
       },
     );
 

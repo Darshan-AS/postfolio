@@ -15,7 +15,8 @@ class AppFilterBottomSheet extends StatelessWidget {
     required this.filterSections,
   });
 
-  /// A bottom sheet on a phone, a dialog on a wide window.
+  /// A spring bottom sheet on phones and a centered `460 dp` dialog on
+  /// medium/tablet/desktop screens.
   static Future<void> show({
     required BuildContext context,
     required WidgetBuilder builder,

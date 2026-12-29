@@ -8,7 +8,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_scroll_behavior.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_body.dart';
+import 'package:postfolio/core/widgets/shells/entity_list_body.dart';
 import 'package:postfolio/core/widgets/layout/progressive_fade.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 

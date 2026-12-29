@@ -6,9 +6,10 @@ import 'package:postfolio/core/providers/demo_mode_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
+import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/auth/domain/auth_state.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
@@ -88,7 +89,11 @@ class AgentAvatarPhoto extends StatelessWidget {
 
 /// Trailing avatar button in [ShellAppBar] and [AppNavigationRail] that opens Profile.
 class AgentAvatarButton extends HookConsumerWidget {
-  const AgentAvatarButton({super.key});
+  const AgentAvatarButton({super.key, this.showLabel = false});
+
+  /// When true (expanded navigation rail), renders a full-width pill row with
+  /// the agent's name beside the shaped avatar.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -125,6 +130,66 @@ class AgentAvatarButton extends HookConsumerWidget {
     final photoUrl = isDemoMode ? null : authUser?.photoUrl;
     final scheme = Theme.of(context).colorScheme;
 
+    final avatar = EntityHero(
+      tag: heroTag,
+      part: EntityHeroPart.avatar,
+      child: AppShapeAvatar(
+        size: AppDimensions.iconLg,
+        shape: AppAvatarShape.cookie9,
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+        child: AgentAvatarPhoto(
+          initial: initial,
+          photoUrl: photoUrl,
+          cacheLogicalSize: AppDimensions.iconLg,
+        ),
+      ),
+    );
+
+    if (showLabel) {
+      final displayName = effective.name?.trim();
+      final label = (displayName != null && displayName.isNotEmpty)
+          ? displayName
+          : t.settings.profileTitle;
+      return Tooltip(
+        message: t.settings.profileTitle,
+        child: Material(
+          color: Colors.transparent,
+          shape: AppShapes.pill,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('shell_account_avatar_button'),
+            onTap: () => ProfileRoute($extra: origin).push(context),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppDimensions.minTapTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.paddingSm,
+                ),
+                child: Row(
+                  children: [
+                    avatar,
+                    AppSpacings.gapMd,
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: AppTypography.emphasizedOf(context).labelLarge
+                            ?.copyWith(color: scheme.onSurface),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return IconButton(
       key: const ValueKey('shell_account_avatar_button'),
       tooltip: t.settings.profileTitle,
@@ -134,21 +199,7 @@ class AgentAvatarButton extends HookConsumerWidget {
         height: AppDimensions.actionButtonSize,
       ),
       onPressed: () => ProfileRoute($extra: origin).push(context),
-      icon: EntityHero(
-        tag: heroTag,
-        part: EntityHeroPart.avatar,
-        child: AppShapeAvatar(
-          size: AppDimensions.iconLg,
-          shape: AppAvatarShape.cookie9,
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
-          child: AgentAvatarPhoto(
-            initial: initial,
-            photoUrl: photoUrl,
-            cacheLogicalSize: AppDimensions.iconLg,
-          ),
-        ),
-      ),
+      icon: avatar,
     );
   }
 }

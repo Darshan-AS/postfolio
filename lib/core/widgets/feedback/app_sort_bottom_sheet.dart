@@ -32,8 +32,8 @@ class AppSortBottomSheet<T> extends StatelessWidget {
     this.onReset,
   });
 
-  /// A bottom sheet on a phone, a dialog on a wide window. The sheet takes the height its
-  /// content needs: capped at half the screen, the fields had room for two at large text.
+  /// A spring bottom sheet on phones and a centered `460 dp` dialog on
+  /// medium/tablet/desktop screens.
   static Future<void> show<T>({
     required BuildContext context,
     required WidgetBuilder builder,

@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
+import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_entrance.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
@@ -11,17 +13,19 @@ import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart'
+import 'package:postfolio/core/widgets/layout/app_page_container.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart'
     show EntityAction;
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
+import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart'
     show AppAvatarShape;
-export 'package:postfolio/core/widgets/layout/entity_list_tile.dart'
+export 'package:postfolio/core/widgets/entity/entity_list_tile.dart'
     show EntityAction;
 
 class EntityDetailScaffold extends StatelessWidget {
@@ -32,11 +36,29 @@ class EntityDetailScaffold extends StatelessWidget {
   final String deleteDialogContent;
   final Widget header;
   final List<Widget> body;
+
+  /// Optional secondary workspace sections placed beside [header] + [body] on
+  /// wide screens (`>= 840 dp`) via [SupportingPaneScaffold]. On narrow screens
+  /// (or when [embedded] is true), these flow seamlessly below [body] unless
+  /// [stackedBody] provides a dedicated single-column arrangement (such as a
+  /// segmented tab switcher).
+  final List<Widget>? secondaryBody;
+
+  /// Optional single-column body rendered below [header] whenever the detail
+  /// screen is stacked (narrow viewport, large text, or [embedded] inside a
+  /// List-Detail pane). Keeps the split-workspace breakpoint owned inside
+  /// [EntityDetailScaffold] / [SupportingPaneScaffold].
+  final List<Widget>? stackedBody;
   final VoidCallback? onBack;
   final Widget? floatingActionButton;
 
   /// Actions of the overflow menu, listed above Delete with their labels.
   final List<EntityAction> menuActions;
+
+  /// Optional leading action controls placed before Expand/Edit/More in the
+  /// detail AppBar (used on desktop to promote entity-scoped Create menus out
+  /// of floating FABs so bottom rows are never occluded).
+  final List<Widget> headerActions;
 
   /// Reloads what the screen shows. When set, the body can be pulled down to refresh.
   final Future<void> Function()? onRefresh;
@@ -45,6 +67,18 @@ class EntityDetailScaffold extends StatelessWidget {
   /// shows the real entity (from its row in a list). The body is drawn as a placeholder
   /// and the header as it is.
   final bool bodyLoading;
+
+  /// True when rendered inside the right pane of a [ListDetailScaffold].
+  /// Suppresses root [PopScope], uses a pane action bar instead of a back-arrow
+  /// [AppBar], and optionally exposes [onExpandFullScreen].
+  final bool embedded;
+
+  /// Opens this entity on its full standalone detail route when [embedded] is true.
+  final VoidCallback? onExpandFullScreen;
+
+  /// Max canvas width when rendered as a standalone 2-pane [SupportingPaneScaffold].
+  /// Defaults to [AppPageWidth.workspace] (`1120 dp`) so key-value rows stay compact.
+  final AppPageWidth expandedWidth;
 
   const EntityDetailScaffold({
     super.key,
@@ -55,11 +89,17 @@ class EntityDetailScaffold extends StatelessWidget {
     required this.deleteDialogContent,
     required this.header,
     required this.body,
+    this.secondaryBody,
+    this.stackedBody,
     this.onBack,
     this.floatingActionButton,
     this.menuActions = const [],
+    this.headerActions = const [],
     this.onRefresh,
     this.bodyLoading = false,
+    this.embedded = false,
+    this.onExpandFullScreen,
+    this.expandedWidth = AppPageWidth.workspace,
   });
 
   void _confirmDelete(BuildContext context) async {
@@ -77,7 +117,7 @@ class EntityDetailScaffold extends StatelessWidget {
     if (error == null) {
       if (onBack != null) {
         onBack!();
-      } else {
+      } else if (!embedded) {
         Navigator.of(context).maybePop();
       }
     } else {
@@ -89,27 +129,46 @@ class EntityDetailScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final scaffold = Scaffold(
+      backgroundColor: embedded ? theme.colorScheme.page : null,
+      appBar: _buildAppBar(theme, context),
+      body: SelectionArea(child: _buildBody(context, theme)),
+      floatingActionButton: floatingActionButton,
+    );
+
+    if (embedded) return scaffold;
+
     return PopScope(
       canPop: onBack == null,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         onBack?.call();
       },
-      child: Scaffold(
-        appBar: _buildAppBar(theme, context),
-        body: SelectionArea(child: _buildBody(context, theme)),
-        floatingActionButton: floatingActionButton,
-      ),
+      child: scaffold,
     );
   }
 
   PreferredSizeWidget _buildAppBar(ThemeData theme, BuildContext context) {
     return AppBar(
+      automaticallyImplyLeading: !embedded,
       title: AppBarTitle(appBarTitle),
-      leading: onBack != null
+      leading: embedded
+          ? null
+          : onBack != null
           ? BackButton(onPressed: onBack)
           : null, // Let Scaffold handle default
       actions: [
+        if (headerActions.isNotEmpty) ...[...headerActions, AppSpacings.gapXs],
+        if (embedded && onExpandFullScreen != null)
+          IconButton(
+            key: const ValueKey('entity_detail_expand_button'),
+            tooltip: t.common.openFullScreen,
+            icon: const AppIcon(
+              HugeIcons.strokeRoundedArrowExpand,
+              size: AppDimensions.iconMd,
+            ),
+            onPressed: onExpandFullScreen,
+          ),
         IconButton.filledTonal(
           // See FormAppBar: inside an app bar the tonal variant needs its foreground set
           // explicitly.
@@ -156,20 +215,15 @@ class EntityDetailScaffold extends StatelessWidget {
     );
   }
 
-  Widget _buildBody(BuildContext context, ThemeData theme) {
-    final header = this.header;
-    // The sections wait, with the rest of the head, for the parts that travel to it: from
-    // a row low on the screen those parts would cross the sections as they fade in.
-    final heroTag = header is EntityDetailHeader ? header.heroTag : null;
-    // When arriving via a Hero flight, `EntityHeroFollower` owns the arrival; skip the
-    // competing entrance stagger so motion does not race or break back-swipe symmetry.
-    final staggerEntrance =
-        heroTag == null && !MediaQuery.disableAnimationsOf(context);
-    var staggerIndex = 0;
-    final items = <Widget>[
-      header,
-      AppSpacings.gapXl,
-      for (final section in body)
+  List<Widget> _wrapSections(
+    List<Widget> sections, {
+    required Object? heroTag,
+    required bool staggerEntrance,
+    required int startIndex,
+  }) {
+    var staggerIndex = startIndex;
+    return [
+      for (final section in sections)
         if (section is SizedBox && section.child == null)
           section
         else
@@ -187,30 +241,162 @@ class EntityDetailScaffold extends StatelessWidget {
             return wrapped;
           }(),
     ];
+  }
+
+  Widget _buildBody(BuildContext context, ThemeData theme) {
+    final header = this.header;
+    // The sections wait, with the rest of the head, for the parts that travel to it: from
+    // a row low on the screen those parts would cross the sections as they fade in.
+    final heroTag = header is EntityDetailHeader ? header.heroTag : null;
+    // When arriving via a Hero flight, `EntityHeroFollower` owns the arrival; skip the
+    // competing entrance stagger so motion does not race or break back-swipe symmetry.
+    final staggerEntrance =
+        heroTag == null &&
+        !embedded &&
+        !MediaQuery.disableAnimationsOf(context);
+
+    final secondary = secondaryBody;
+    final hasSecondary = secondary != null && secondary.isNotEmpty;
+
+    final bottomPadding =
+        (floatingActionButton != null
+            ? AppDimensions.listBottomPaddingFAB
+            : AppDimensions.paddingLg) +
+        MediaQuery.viewPaddingOf(context).bottom;
 
     final onRefresh = this.onRefresh;
+    if (hasSecondary && !embedded) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final isSplit = SupportingPaneScaffold.canSplit(
+            context,
+            availableWidth: constraints.maxWidth,
+          );
+          if (!isSplit && stackedBody != null) {
+            return _buildSingleColumn(
+              context,
+              header: header,
+              sections: _wrapSections(
+                stackedBody!,
+                heroTag: heroTag,
+                staggerEntrance: staggerEntrance,
+                startIndex: 0,
+              ),
+              bottomPadding: bottomPadding,
+              onRefresh: onRefresh,
+            );
+          }
+          final wrappedPrimary = _wrapSections(
+            body,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: 0,
+          );
+          final wrappedSecondary = _wrapSections(
+            secondary,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: body
+                .where((w) => w is! SizedBox || w.child != null)
+                .length,
+          );
+          return SupportingPaneScaffold(
+            supportingPosition: SupportingPanePosition.start,
+            supportingFirstWhenStacked: true,
+            expandedWidth: expandedWidth,
+            onRefresh: onRefresh,
+            bottomPadding: bottomPadding,
+            supporting: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                if (wrappedPrimary.isNotEmpty) ...[
+                  AppSpacings.gapXl,
+                  ...wrappedPrimary,
+                ],
+              ],
+            ),
+            primary: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: wrappedSecondary,
+            ),
+          );
+        },
+      );
+    }
+
+    final stackedSections = stackedBody != null
+        ? _wrapSections(
+            stackedBody!,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: 0,
+          )
+        : () {
+            final wrappedPrimary = _wrapSections(
+              body,
+              heroTag: heroTag,
+              staggerEntrance: staggerEntrance,
+              startIndex: 0,
+            );
+            final wrappedSecondary = hasSecondary
+                ? _wrapSections(
+                    secondary,
+                    heroTag: heroTag,
+                    staggerEntrance: staggerEntrance,
+                    startIndex: body
+                        .where((w) => w is! SizedBox || w.child != null)
+                        .length,
+                  )
+                : const <Widget>[];
+            return [
+              ...wrappedPrimary,
+              if (wrappedSecondary.isNotEmpty) ...[
+                if (wrappedPrimary.isNotEmpty) AppSpacings.gapLg,
+                ...wrappedSecondary,
+              ],
+            ];
+          }();
+
+    return _buildSingleColumn(
+      context,
+      header: header,
+      sections: stackedSections,
+      bottomPadding: bottomPadding,
+      onRefresh: onRefresh,
+    );
+  }
+
+  Widget _buildSingleColumn(
+    BuildContext context, {
+    required Widget header,
+    required List<Widget> sections,
+    required double bottomPadding,
+    required Future<void> Function()? onRefresh,
+  }) {
+    final items = <Widget>[
+      header,
+      if (sections.isNotEmpty) ...[AppSpacings.gapXl, ...sections],
+    ];
+
+    final pageMargin = WindowLayout.pageMarginOf(context);
+
     final list = ListView(
+      primary: !embedded,
       // A short screen must still be draggable for the pull to start.
       physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
-        AppDimensions.pageMargin,
+        pageMargin,
         AppDimensions.paddingSm,
-        AppDimensions.pageMargin,
-        (floatingActionButton != null
-                ? AppDimensions.listBottomPaddingFAB
-                : AppDimensions.paddingLg) +
-            MediaQuery.viewPaddingOf(context).bottom,
+        pageMargin,
+        bottomPadding,
       ),
       children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppDimensions.maxFormWidth,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: items,
-            ),
+        AppPageContainer(
+          width: AppPageWidth.reading,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: items,
           ),
         ),
       ],

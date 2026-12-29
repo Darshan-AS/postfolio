@@ -13,7 +13,7 @@ import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 /// The heading above a group of rows on a detail screen.
@@ -229,29 +229,43 @@ class _DetailItemState extends State<DetailItem> {
   }
 }
 
-/// Stat cards side by side, all as tall as the tallest. At large text a card's title no
-/// longer fits half a phone's width, so each card takes a line of its own.
+/// Stat cards side by side, all as tall as the tallest. Stacks cleanly when the
+/// parent container is too narrow for [children] or above [AppDimensions.largeTextScale].
 class DetailStatRow extends StatelessWidget {
-  const DetailStatRow({super.key, required this.children});
+  const DetailStatRow({
+    super.key,
+    required this.children,
+    this.minCardWidth = AppDimensions.minStatCardWidth,
+  });
 
   final List<Widget> children;
+  final double minCardWidth;
 
   @override
   Widget build(BuildContext context) {
-    if (AppDimensions.isLargeText(context)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppDimensions.paddingSm,
-        children: children,
-      );
-    }
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        // 8dp between tiles side by side, as on the dashboard and the Monthly Hub.
-        spacing: AppDimensions.paddingSm,
-        children: [for (final child in children) Expanded(child: child)],
-      ),
+    final largeText = AppDimensions.isLargeText(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final requiredWidth =
+            children.length * minCardWidth +
+            (children.length - 1) * AppDimensions.paddingSm;
+        final stack = largeText || constraints.maxWidth < requiredWidth;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppDimensions.paddingSm,
+            children: children,
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            // 8dp between tiles side by side, as on the dashboard and the Monthly Hub.
+            spacing: AppDimensions.paddingSm,
+            children: [for (final child in children) Expanded(child: child)],
+          ),
+        );
+      },
     );
   }
 }

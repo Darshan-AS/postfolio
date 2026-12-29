@@ -7,7 +7,11 @@ import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/domain/investment_projection_card.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/expressive/app_button.dart';
+import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
+import 'package:postfolio/core/widgets/expressive/app_fab.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
 import 'package:postfolio/features/auth/domain/auth_user.dart';
 import 'package:postfolio/features/auth/presentation/screens/login_screen.dart';
@@ -33,6 +37,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_de
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installment_tile.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_monthly_operation_card.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_payment_bottom_sheets.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
 import 'package:postfolio/features/profile/data/profile_repository.dart';
 import 'package:postfolio/features/profile/domain/agent_profile.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_edit_screen.dart';
@@ -454,11 +459,44 @@ void main() {
 
           final searchBarRect = tester.getRect(find.byType(SearchBar));
           searchBarTops[entry.name] = searchBarRect.top;
-          expect(
-            1280.0 - searchBarRect.width,
-            lessThanOrEqualTo(40.0),
-            reason: '${entry.name} SearchBar should span full content width',
+          // At 1280dp desktop, ListDetailScaffold allocates ~42% (clamped 440..540dp)
+          // to the master list pane so names and search hints do not cramp.
+          final expectedListPaneWidth = (1280.0 * 0.42).clamp(
+            AppDimensions.listPaneWidthLarge,
+            AppDimensions.listPaneWidthMax,
           );
+          expect(
+            expectedListPaneWidth - searchBarRect.width,
+            lessThanOrEqualTo(40.0),
+            reason:
+                '${entry.name} SearchBar should span the List-Detail master pane width',
+          );
+          // Expanded+ (>= 840dp) promotes the Create CTA to ShellAppBar and omits
+          // the overlapping floating AppExtendedFab.
+          expect(
+            find.descendant(
+              of: find.byType(ShellAppBar),
+              matching: find.byType(AppButton),
+            ),
+            findsOneWidget,
+            reason:
+                '${entry.name} should host desktop Create CTA in ShellAppBar',
+          );
+          expect(
+            find.byType(FloatingActionButton),
+            findsNothing,
+            reason:
+                '${entry.name} should omit mobile FAB when ShellAppBar Create CTA is shown',
+          );
+          if (entry.name == 'CustomersScreen') {
+            // Embedded CustomerDetailScreen inside ListDetailScaffold also
+            // promotes its + Add deposit menu to the detail header with no FAB.
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+            expect(find.byType(AppFabMenu), findsNothing);
+          }
 
           final tiles = find.byType(EntityListTile);
           expect(tiles, findsWidgets);
@@ -518,13 +556,26 @@ void main() {
           matching: find.textContaining('₹'),
         );
         expect(owesTexts, findsWidgets);
-        // Trailing money column sits flush left of the 3-dot overflow menu.
+        // On the desktop workbench single-row card, the trailing cluster places
+        // money beside the fixed Call + Collect/Deposit action slot directly left
+        // of the 3-dot overflow menu.
         final headlineRect = tester.getRect(owesTexts.first);
+        final cardRect = tester.getRect(firstHubCard);
+        expect(
+          headlineRect.left,
+          greaterThan(cardRect.center.dx),
+          reason:
+              'Monthly Hub money figure should stay in the trailing cluster',
+        );
         expect(
           menuRect.left - headlineRect.right,
-          lessThanOrEqualTo(20.0),
-          reason:
-              'Monthly Hub money figure floated away from the trailing 3-dot menu (${menuRect.left - headlineRect.right}px)',
+          greaterThanOrEqualTo(0.0),
+          reason: 'Monthly Hub money figure must sit left of the 3-dot menu',
+        );
+        expect(
+          cardRect.right - menuRect.right,
+          equals(0.0),
+          reason: 'Monthly Hub 3-dot overflow menu should remain flush-right',
         );
 
         // 2. RD Detail balance header action row & installment tiles
@@ -606,6 +657,151 @@ void main() {
           ),
         ]) {
           await pumpDesktop(tester, container, screen);
+          if (screen is CustomerDetailScreen) {
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+            expect(find.byType(AppFabMenu), findsNothing);
+            await tester.tap(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text(t.recurringDeposits.newDeposit), findsOneWidget);
+            expect(find.text(t.oneTimeDeposits.newDeposit), findsOneWidget);
+            await tester.tapAt(Offset.zero);
+            await tester.pumpAndSettle();
+          }
+        }
+
+        // On wide desktop, RecurringDepositDetailScreen flattens Passbook,
+        // Payments, and PO Deposits into one 3-segment right-pane switcher with
+        // no nested RDTransactionsTab bar.
+        expect(find.byType(AppButtonGroup<RDDetailTab>), findsOneWidget);
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        final paymentsPrefix = t.recurringDeposits.ledger.passbook
+            .paymentsSegment(count: '')
+            .split('(')
+            .first
+            .trim();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppButtonGroup<RDDetailTab>),
+            matching: find.textContaining(paymentsPrefix),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        expect(
+          tester
+              .widget<RDTransactionsSection>(find.byType(RDTransactionsSection))
+              .forcedTab,
+          RDTransactionsTab.payments,
+        );
+
+        final poVisitsPrefix = t.recurringDeposits.ledger.passbook
+            .poDepositsSegment(count: '')
+            .split('(')
+            .first
+            .trim();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppButtonGroup<RDDetailTab>),
+            matching: find.textContaining(poVisitsPrefix),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(AppButtonGroup<RDTransactionsTab>), findsNothing);
+        expect(
+          tester
+              .widget<RDTransactionsSection>(find.byType(RDTransactionsSection))
+              .forcedTab,
+          RDTransactionsTab.poDeposits,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Verify compact phone (360x800) and large-text desktop (1280x800 @ 2.0x)
+        // keep AppFabMenu and omit the header Add button.
+        for (final variant in <(Size, double)>[
+          (const Size(360, 800), 1.0),
+          (const Size(1280, 800), 2.0),
+        ]) {
+          tester.view.physicalSize = variant.$1;
+          tester.view.devicePixelRatio = 1.0;
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    disableAnimations: true,
+                    textScaler: TextScaler.linear(variant.$2),
+                  ),
+                  child: child!,
+                ),
+                home: CustomerDetailScreen(
+                  customerId: source.customers.first.id,
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(
+            find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+            findsNothing,
+          );
+          final fabMenu = tester.widget<AppFabMenu>(find.byType(AppFabMenu));
+          expect(fabMenu.actions.map((a) => a.label).toList(), [
+            t.recurringDeposits.newDeposit,
+            t.oneTimeDeposits.newDeposit,
+          ]);
+          expect(tester.takeException(), isNull);
+        }
+
+        // Verify Expanded viewport (1100x800, 840..1199dp) promotes list Create
+        // CTAs and standalone CustomerDetailScreen Add menu to headers across
+        // all four screens with zero floating FABs.
+        tester.view.physicalSize = const Size(1100, 800);
+        tester.view.devicePixelRatio = 1.0;
+        for (final screen in <Widget>[
+          const CustomersScreen(),
+          const OneTimeDepositsScreen(),
+          const RecurringDepositsScreen(initialView: 'accounts'),
+          CustomerDetailScreen(customerId: source.customers.first.id),
+        ]) {
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                ),
+                home: screen,
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 250));
+          if (screen is CustomerDetailScreen) {
+            expect(
+              find.byKey(const ValueKey('customer_detail_add_deposit_button')),
+              findsOneWidget,
+            );
+          } else {
+            expect(
+              find.descendant(
+                of: find.byType(ShellAppBar),
+                matching: find.byType(AppButton),
+              ),
+              findsOneWidget,
+            );
+          }
+          expect(find.byType(FloatingActionButton), findsNothing);
+          expect(find.byType(AppFabMenu), findsNothing);
+          expect(tester.takeException(), isNull);
         }
       },
     );

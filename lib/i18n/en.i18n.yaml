@@ -98,6 +98,7 @@ common:
   confirm: "Confirm"
   saveChanges: "Save Changes"
   unsavedChangesIndicator: "Unsaved changes"
+  openFullScreen: "Open full screen"
   clear: "Clear"
   clearFilters: "Clear Filters"
   reset: "Reset"

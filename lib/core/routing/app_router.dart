@@ -18,7 +18,7 @@ import 'package:postfolio/features/auth/presentation/screens/login_screen.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_routes.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_edit_screen.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_screen.dart';
 import 'package:postfolio/features/settings/presentation/screens/settings_screen.dart';
@@ -229,11 +229,12 @@ class DashboardRoute extends GoRouteData with $DashboardRoute {
 }
 
 class OneTimeDepositsRoute extends GoRouteData with $OneTimeDepositsRoute {
-  const OneTimeDepositsRoute();
+  final String? selected;
+  const OneTimeDepositsRoute({this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return const OneTimeDepositsScreen();
+    return OneTimeDepositsScreen(selectedDepositId: selected);
   }
 }
 
@@ -285,11 +286,16 @@ class OneTimeDepositEditRoute extends GoRouteData
 class RecurringDepositsRoute extends GoRouteData with $RecurringDepositsRoute {
   final String? view;
   final String? month;
-  const RecurringDepositsRoute({this.view, this.month});
+  final String? selected;
+  const RecurringDepositsRoute({this.view, this.month, this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return RecurringDepositsScreen(initialView: view, initialMonth: month);
+    return RecurringDepositsScreen(
+      initialView: view,
+      initialMonth: month,
+      selectedDepositId: selected,
+    );
   }
 }
 
@@ -344,11 +350,12 @@ class RecurringDepositEditRoute extends GoRouteData
 }
 
 class CustomersRoute extends GoRouteData with $CustomersRoute {
-  const CustomersRoute();
+  final String? selected;
+  const CustomersRoute({this.selected});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return const CustomersScreen();
+    return CustomersScreen(selectedCustomerId: selected);
   }
 }
 

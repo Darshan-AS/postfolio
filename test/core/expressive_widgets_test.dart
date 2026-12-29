@@ -631,11 +631,17 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('3'), findsOneWidget);
-          // One node for the destination, named with what the number counts.
-          expect(
-            find.bySemanticsLabel('Recurring, 3 accounts in arrears'),
-            findsOneWidget,
+          // One node for the destination, named with what the number counts,
+          // with native tap semantics preserved for screen readers.
+          final badgedNode = find.bySemanticsLabel(
+            'Recurring, 3 accounts in arrears',
           );
+          expect(badgedNode, findsOneWidget);
+          final badgedSemantics = tester
+              .getSemantics(badgedNode)
+              .getSemanticsData();
+          expect(badgedSemantics.hasAction(SemanticsAction.tap), isTrue);
+          expect(badgedSemantics.flagsCollection.isSelected, Tristate.isFalse);
           expect(find.bySemanticsLabel('Recurring'), findsNothing);
           expect(find.bySemanticsLabel(RegExp('notification')), findsNothing);
           // A destination with no badge keeps its plain name.
