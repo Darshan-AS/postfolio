@@ -95,11 +95,37 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
 
+    final showFallbackClose = !AppAdaptiveSheet.isCompact(context);
+
+    Widget wrapFallbackClose(Widget child) {
+      if (!showFallbackClose) return child;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: IconButton(
+              tooltip: t.common.close,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const AppIcon(
+                HugeIcons.strokeRoundedCancel01,
+                size: AppDimensions.iconMd,
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+    }
+
     Widget loaded(RDLedgerProjection projection) {
       final inst = projection.byNo(installmentNo);
       final nextDueNo = projection.summary.nextDueNo;
       return inst == null
-          ? ErrorStateView(message: t.recurringDeposits.depositNotFound)
+          ? wrapFallbackClose(
+              ErrorStateView(message: t.recurringDeposits.depositNotFound),
+            )
           : _InspectorBody(
               rdId: rdId,
               installment: inst,
@@ -130,11 +156,13 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     final body = switch (projectionAsync) {
       AsyncData(:final value) => loaded(value),
       AsyncLoading(:final value?) => loaded(value),
-      AsyncError(:final error) => ErrorStateView(
-        message: error.toString(),
-        onRetry: () => ref.invalidate(rdLedgerProjectionProvider(rdId)),
+      AsyncError(:final error) => wrapFallbackClose(
+        ErrorStateView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(rdLedgerProjectionProvider(rdId)),
+        ),
       ),
-      AsyncLoading() => const _InspectorSkeleton(),
+      AsyncLoading() => wrapFallbackClose(const _InspectorSkeleton()),
     };
 
     return SafeArea(
@@ -345,7 +373,7 @@ class _InspectorBody extends ConsumerWidget {
       children: [
         // Title and status share a line when they fit; the track drops below otherwise.
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Wrap(
@@ -354,9 +382,12 @@ class _InspectorBody extends ConsumerWidget {
                 spacing: AppDimensions.paddingSm,
                 runSpacing: AppDimensions.paddingXs,
                 children: [
-                  Text(
-                    inst.fullMonthYearLabel,
-                    style: AppTypography.emphasizedOf(context).titleLarge,
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      inst.fullMonthYearLabel,
+                      style: AppTypography.emphasizedOf(context).titleLarge,
+                    ),
                   ),
                   RDHubStageCapsule(track: inst.stepTrackAt(now)),
                 ],

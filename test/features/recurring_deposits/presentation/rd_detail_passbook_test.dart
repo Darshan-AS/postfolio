@@ -1359,6 +1359,110 @@ void main() {
     );
 
     testWidgets(
+      'showRDMonthInspectorSheet opens as 380dp trailing side sheet with >=48dp close button on desktop (including not-found fallback) and omits close button on compact phone',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            clockProvider.overrideWithValue(() => today),
+            customerRepositoryProvider.overrideWithValue(
+              FakeCustomerRepository(customers: const []),
+            ),
+            recurringDepositRepositoryProvider.overrideWithValue(
+              FakeRecurringDepositRepository(deposits: [rd]),
+            ),
+            rdLedgerRepositoryProvider.overrideWithValue(
+              FakeRDLedgerRepository(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        Future<void> pumpTrigger(
+          Size size, {
+          required int installmentNo,
+        }) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => showRDMonthInspectorSheet(
+                        context,
+                        rdId: rd.id,
+                        installmentNo: installmentNo,
+                      ),
+                      child: const Text('Inspect'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Inspect'));
+          await tester.pumpAndSettle();
+        }
+
+        // 1. Desktop (1440x900) -> 380dp trailing side sheet with >=48dp close button.
+        await pumpTrigger(const Size(1440, 900), installmentNo: 1);
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        final sheetRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(RDMonthInspectorSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(sheetRect.right, closeTo(1440, 1.0));
+        expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
+
+        final closeFinder = find.byTooltip(t.common.close);
+        expect(closeFinder, findsOneWidget);
+        final closeButtonFinder = find.ancestor(
+          of: closeFinder,
+          matching: find.byType(IconButton),
+        );
+        expect(
+          tester.getSize(closeButtonFinder).width,
+          greaterThanOrEqualTo(AppDimensions.minTapTarget),
+        );
+        expect(
+          tester.getSize(closeButtonFinder).height,
+          greaterThanOrEqualTo(AppDimensions.minTapTarget),
+        );
+        await tester.tap(closeFinder);
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
+
+        // 2. Desktop not-found state still exposes the close button.
+        await pumpTrigger(const Size(1440, 900), installmentNo: 999);
+        expect(find.byTooltip(t.common.close), findsOneWidget);
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
+
+        // 3. Compact phone (360x800) -> BottomSheet with no duplicate close button.
+        await pumpTrigger(const Size(360, 800), installmentNo: 1);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byTooltip(t.common.close), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'RDDetailBalanceHeader shows wavy progress on first load and settles to flat LinearProgressIndicator once loaded',
       (tester) async {
         final projection = const RDLedgerProjector().project(

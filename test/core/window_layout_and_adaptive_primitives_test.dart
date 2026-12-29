@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_side_sheet.dart';
@@ -823,10 +824,14 @@ void main() {
         expect(sheetRect.right, closeTo(1440, 1.0));
         expect(sheetRect.width, closeTo(AppDimensions.sideSheetWidth, 1.0));
         expect(sheetRect.height, closeTo(900, 1.0));
+        final sideBarrier = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .last;
+        expect(sideBarrier.color, Colors.black26);
         Navigator.of(tester.element(find.text('Sheet Body'))).pop();
         await tester.pumpAndSettle();
 
-        // Large desktop + AppSheetRole.modal -> centered 460dp Dialog
+        // Large desktop + AppSheetRole.modal -> centered 460dp Dialog with black38 scrim & extraLarge corners
         await ViewportMatrix.pumpPreset(
           tester,
           ViewportMatrix.largeDesktop,
@@ -836,6 +841,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsOneWidget);
         expect(find.byType(BottomSheet), findsNothing);
+        final dialogWidget = tester.widget<Dialog>(find.byType(Dialog));
+        expect(dialogWidget.shape, AppShapes.rounded(AppShapes.extraLarge));
+        final modalBarrier = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .last;
+        expect(modalBarrier.color, Colors.black38);
         final modalSurface = tester.getRect(
           find
               .descendant(
@@ -844,10 +855,8 @@ void main() {
               )
               .first,
         );
-        expect(
-          modalSurface.width,
-          lessThanOrEqualTo(AppDimensions.dialogMaxWidth + 0.5),
-        );
+        expect(modalSurface.width, closeTo(AppDimensions.dialogMaxWidth, 0.5));
+        expect(modalSurface.center.dx, closeTo(720, 1.0));
       },
     );
 
