@@ -34,6 +34,7 @@ class AppDimensions {
   // Components
   static const double chartHeight = 250.0;
   static const double chartHeightWide = 320.0;
+  static const double minWideChartWidth = 400.0;
   static const double chartBarWidth = 20.0;
   static const double chartYAxisReservedSize = 40.0;
   static const double chartXAxisReservedSize = 32.0;

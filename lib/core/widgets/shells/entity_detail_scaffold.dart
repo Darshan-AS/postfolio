@@ -39,8 +39,16 @@ class EntityDetailScaffold extends StatelessWidget {
 
   /// Optional secondary workspace sections placed beside [header] + [body] on
   /// wide screens (`>= 840 dp`) via [SupportingPaneScaffold]. On narrow screens
-  /// (or when [embedded] is true), these flow seamlessly below [body].
+  /// (or when [embedded] is true), these flow seamlessly below [body] unless
+  /// [stackedBody] provides a dedicated single-column arrangement (such as a
+  /// segmented tab switcher).
   final List<Widget>? secondaryBody;
+
+  /// Optional single-column body rendered below [header] whenever the detail
+  /// screen is stacked (narrow viewport, large text, or [embedded] inside a
+  /// List-Detail pane). Keeps the split-workspace breakpoint owned inside
+  /// [EntityDetailScaffold] / [SupportingPaneScaffold].
+  final List<Widget>? stackedBody;
   final VoidCallback? onBack;
   final Widget? floatingActionButton;
 
@@ -73,6 +81,7 @@ class EntityDetailScaffold extends StatelessWidget {
     required this.header,
     required this.body,
     this.secondaryBody,
+    this.stackedBody,
     this.onBack,
     this.floatingActionButton,
     this.menuActions = const [],
@@ -261,35 +270,84 @@ class EntityDetailScaffold extends StatelessWidget {
 
     final onRefresh = this.onRefresh;
     if (hasSecondary && !embedded) {
-      return SupportingPaneScaffold(
-        supportingPosition: SupportingPanePosition.start,
-        supportingFirstWhenStacked: true,
-        onRefresh: onRefresh,
-        bottomPadding: bottomPadding,
-        supporting: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            if (wrappedPrimary.isNotEmpty) ...[
-              AppSpacings.gapXl,
-              ...wrappedPrimary,
-            ],
-          ],
-        ),
-        primary: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: wrappedSecondary,
-        ),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final isSplit = SupportingPaneScaffold.canSplit(
+            context,
+            availableWidth: constraints.maxWidth,
+          );
+          if (!isSplit && stackedBody != null) {
+            return _buildSingleColumn(
+              context,
+              header: header,
+              sections: _wrapSections(
+                stackedBody!,
+                heroTag: heroTag,
+                staggerEntrance: staggerEntrance,
+                startIndex: 0,
+              ),
+              bottomPadding: bottomPadding,
+              onRefresh: onRefresh,
+            );
+          }
+          return SupportingPaneScaffold(
+            supportingPosition: SupportingPanePosition.start,
+            supportingFirstWhenStacked: true,
+            onRefresh: onRefresh,
+            bottomPadding: bottomPadding,
+            supporting: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                if (wrappedPrimary.isNotEmpty) ...[
+                  AppSpacings.gapXl,
+                  ...wrappedPrimary,
+                ],
+              ],
+            ),
+            primary: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: wrappedSecondary,
+            ),
+          );
+        },
       );
     }
 
+    final stackedSections = stackedBody != null
+        ? _wrapSections(
+            stackedBody!,
+            heroTag: heroTag,
+            staggerEntrance: staggerEntrance,
+            startIndex: 0,
+          )
+        : [
+            ...wrappedPrimary,
+            if (wrappedSecondary.isNotEmpty) ...[
+              if (wrappedPrimary.isNotEmpty) AppSpacings.gapLg,
+              ...wrappedSecondary,
+            ],
+          ];
+
+    return _buildSingleColumn(
+      context,
+      header: header,
+      sections: stackedSections,
+      bottomPadding: bottomPadding,
+      onRefresh: onRefresh,
+    );
+  }
+
+  Widget _buildSingleColumn(
+    BuildContext context, {
+    required Widget header,
+    required List<Widget> sections,
+    required double bottomPadding,
+    required Future<void> Function()? onRefresh,
+  }) {
     final items = <Widget>[
       header,
-      if (wrappedPrimary.isNotEmpty) ...[AppSpacings.gapXl, ...wrappedPrimary],
-      if (wrappedSecondary.isNotEmpty) ...[
-        AppSpacings.gapLg,
-        ...wrappedSecondary,
-      ],
+      if (sections.isNotEmpty) ...[AppSpacings.gapXl, ...sections],
     ];
 
     final pageMargin = embedded

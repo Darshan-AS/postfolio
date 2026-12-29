@@ -28,13 +28,13 @@ import 'package:postfolio/core/widgets/common/app_icon.dart';
 class AdminAgentPickerSheet extends HookConsumerWidget {
   const AdminAgentPickerSheet({super.key});
 
-  static const double _maxHeightFraction = 0.78;
   static const int _skeletonCount = 4;
 
   static Future<void> show(BuildContext context) {
     return AppAdaptiveSheet.show<void>(
       context,
       isScrollable: true,
+      maxHeightFraction: AppAdaptiveSheet.boundedHeightFraction,
       builder: (_) => const AdminAgentPickerSheet(),
     );
   }
@@ -73,63 +73,58 @@ class AdminAgentPickerSheet extends HookConsumerWidget {
         ? authState.user.id
         : null;
 
-    final maxHeight = MediaQuery.sizeOf(context).height * _maxHeightFraction;
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.pageMargin,
-              ),
-              child: AppSheetHeader(title: t.admin.pickerTitle),
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.pageMargin,
             ),
-            AppSpacings.gapMd,
-            AppSearchBar(
-              query: searchQuery.value,
-              hintText: t.admin.searchAgentsHint,
-              onChanged: (value) => searchQuery.value = value,
-            ),
-            AppSpacings.gapMd,
-            Flexible(
-              child: switch (agentsAsync) {
-                AsyncData(:final value) ||
-                AsyncLoading(:final value?) => switch (value) {
-                  Failure(:final error) => SingleChildScrollView(
-                    child: ErrorStateView(
-                      message: error.trim().isNotEmpty
-                          ? error
-                          : t.admin.loadAgentsError,
-                      onRetry: () => ref.invalidate(adminAgentsListProvider),
-                    ),
-                  ),
-                  Success(:final value) => _buildAgentList(
-                    context,
-                    ref,
-                    agents: value,
-                    query: searchQuery.value,
-                    currentUserId: currentUserId,
-                    effectiveAgentId: effectiveAgentId,
-                    onClearSearch: () => searchQuery.value = '',
-                  ),
-                },
-                AsyncError() => SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
+            child: AppSheetHeader(title: t.admin.pickerTitle),
+          ),
+          AppSpacings.gapMd,
+          AppSearchBar(
+            query: searchQuery.value,
+            hintText: t.admin.searchAgentsHint,
+            onChanged: (value) => searchQuery.value = value,
+          ),
+          AppSpacings.gapMd,
+          Flexible(
+            child: switch (agentsAsync) {
+              AsyncData(:final value) ||
+              AsyncLoading(:final value?) => switch (value) {
+                Failure(:final error) => SingleChildScrollView(
                   child: ErrorStateView(
-                    message: t.admin.loadAgentsError,
+                    message: error.trim().isNotEmpty
+                        ? error
+                        : t.admin.loadAgentsError,
                     onRetry: () => ref.invalidate(adminAgentsListProvider),
                   ),
                 ),
-                AsyncLoading() => const _AgentListSkeleton(),
+                Success(:final value) => _buildAgentList(
+                  context,
+                  ref,
+                  agents: value,
+                  query: searchQuery.value,
+                  currentUserId: currentUserId,
+                  effectiveAgentId: effectiveAgentId,
+                  onClearSearch: () => searchQuery.value = '',
+                ),
               },
-            ),
-          ],
-        ),
+              AsyncError() => SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ErrorStateView(
+                  message: t.admin.loadAgentsError,
+                  onRetry: () => ref.invalidate(adminAgentsListProvider),
+                ),
+              ),
+              AsyncLoading() => const _AgentListSkeleton(),
+            },
+          ),
+        ],
       ),
     );
   }

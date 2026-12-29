@@ -29,14 +29,34 @@ enum AppSheetPresentation {
 abstract final class AppAdaptiveSheet {
   static const double _dialogMaxWidth = 560.0;
 
+  /// Standard maximum viewport height fraction (`78%`) for bounded-list sheets
+  /// (pickers, changelogs) when presented as a compact bottom sheet or dialog.
+  static const double boundedHeightFraction = 0.78;
+
   static bool isCompact(BuildContext context) =>
       WindowLayout.widthClassOf(context) == WindowWidthClass.compact;
+
+  static Widget _buildConstrainedContent(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    double? maxHeightFraction,
+  }) {
+    final child = builder(context);
+    if (maxHeightFraction == null) return child;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFraction,
+      ),
+      child: child,
+    );
+  }
 
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
     bool isDismissible = true,
     bool isScrollable = false,
+    double? maxHeightFraction,
     AppSheetPresentation widePresentation = AppSheetPresentation.dialog,
   }) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -67,7 +87,11 @@ abstract final class AppAdaptiveSheet {
                     onClosing: () {},
                     enableDrag: false,
                     showDragHandle: true,
-                    builder: builder,
+                    builder: (sheetCtx) => _buildConstrainedContent(
+                      sheetCtx,
+                      builder: builder,
+                      maxHeightFraction: maxHeightFraction,
+                    ),
                   ),
                 ),
               ),
@@ -78,7 +102,11 @@ abstract final class AppAdaptiveSheet {
 
       return navigator.push<T>(
         AppExpressiveSheetRoute<T>(
-          builder: builder,
+          builder: (sheetCtx) => _buildConstrainedContent(
+            sheetCtx,
+            builder: builder,
+            maxHeightFraction: maxHeightFraction,
+          ),
           isDismissible: isDismissible,
           showDragHandle: true,
           barrierLabel: localizations.scrimLabel,
@@ -113,7 +141,12 @@ abstract final class AppAdaptiveSheet {
         backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerLow,
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _dialogMaxWidth),
+          constraints: BoxConstraints(
+            maxWidth: _dialogMaxWidth,
+            maxHeight: maxHeightFraction != null
+                ? MediaQuery.sizeOf(ctx).height * maxHeightFraction
+                : double.infinity,
+          ),
           child: builder(ctx),
         ),
       ),

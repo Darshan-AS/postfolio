@@ -166,9 +166,10 @@ class LoginScreen extends ConsumerWidget {
     );
 
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    final layout = WindowLayout.of(context);
+    final pageMargin = WindowLayout.pageMarginOf(context);
     final isWideSplit =
-        layout.isExpandedOrWider && !AppDimensions.isLargeText(context);
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.expanded &&
+        !AppDimensions.isLargeText(context);
 
     return Scaffold(
       body: ProgressiveFade(
@@ -176,10 +177,10 @@ class LoginScreen extends ConsumerWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              layout.pageMargin + viewPadding.left,
-              layout.pageMargin + viewPadding.top,
-              layout.pageMargin + viewPadding.right,
-              AppBottomPadding.of(context, minimum: layout.pageMargin),
+              pageMargin + viewPadding.left,
+              pageMargin + viewPadding.top,
+              pageMargin + viewPadding.right,
+              AppBottomPadding.of(context, minimum: pageMargin),
             ),
             child: isWideSplit
                 ? ConstrainedBox(

@@ -9,7 +9,6 @@ import 'package:postfolio/core/enums/start_tab.dart';
 import 'package:postfolio/core/env/env.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
-import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/providers/demo_mode_provider.dart';
@@ -26,9 +25,9 @@ import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/app_sheet_header.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
-import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
 import 'package:postfolio/features/contacts_sync/domain/contact_sync_models.dart';
 import 'package:postfolio/features/contacts_sync/presentation/controllers/contacts_sync_controller.dart';
@@ -59,318 +58,296 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: AppBarTitle(t.settings.title)),
-      body: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            WindowLayout.pageMarginOf(context),
-            AppDimensions.paddingSm,
-            WindowLayout.pageMarginOf(context),
-            AppBottomPadding.of(context, minimum: AppDimensions.paddingXl),
-          ),
-          child: AppPageContainer(
-            width: AppPageWidth.reading,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DetailSectionTitle(t.settings.appearanceSection),
-                SettingsGroup(
-                  itemBuilders: [
-                    (position) => AppGroupTile(
-                      position: position,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppDimensions.paddingLg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              t.common.theme.title,
-                              style: AppTypography.emphasizedOf(context)
-                                  .bodyLarge,
+      body: AppScrollPage(
+        width: AppPageWidth.reading,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DetailSectionTitle(t.settings.appearanceSection),
+            SettingsGroup(
+              itemBuilders: [
+                (position) => AppGroupTile(
+                  position: position,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.paddingLg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          t.common.theme.title,
+                          style: AppTypography.emphasizedOf(context).bodyLarge,
+                        ),
+                        AppSpacings.gapMd,
+                        AppButtonGroup<AppThemeMode>(
+                          selected: themeMode,
+                          onChanged: (mode) => ref
+                              .read(themeModeProvider.notifier)
+                              .setThemeMode(mode),
+                          segments: [
+                            AppSegment(
+                              value: AppThemeMode.system,
+                              label: t.settings.themeSystemShort,
                             ),
-                            AppSpacings.gapMd,
-                            AppButtonGroup<AppThemeMode>(
-                              selected: themeMode,
-                              onChanged: (mode) => ref
-                                  .read(themeModeProvider.notifier)
-                                  .setThemeMode(mode),
-                              segments: [
-                                AppSegment(
-                                  value: AppThemeMode.system,
-                                  label: t.settings.themeSystemShort,
-                                ),
-                                AppSegment(
-                                  value: AppThemeMode.light,
-                                  label: t.settings.themeLightShort,
-                                ),
-                                AppSegment(
-                                  value: AppThemeMode.dark,
-                                  label: t.settings.themeDarkShort,
-                                ),
-                                AppSegment(
-                                  value: AppThemeMode.accessibleSystem,
-                                  label: t.settings.themeAccessibleShort,
-                                ),
-                              ],
+                            AppSegment(
+                              value: AppThemeMode.light,
+                              label: t.settings.themeLightShort,
+                            ),
+                            AppSegment(
+                              value: AppThemeMode.dark,
+                              label: t.settings.themeDarkShort,
+                            ),
+                            AppSegment(
+                              value: AppThemeMode.accessibleSystem,
+                              label: t.settings.themeAccessibleShort,
                             ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
-                    (position) => SettingsSwitchRow(
-                      key: const ValueKey('settings_dynamic_color_switch'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedEye,
-                      title: t.settings.dynamicColorTitle,
-                      subtitle: isAccessibleTheme
-                          ? t.settings.dynamicColorDisabledForContrast
-                          : t.settings.dynamicColorSubtitle,
-                      value: !isAccessibleTheme && prefs.useDynamicColor,
-                      onChanged: isAccessibleTheme
-                          ? null
-                          : (value) => ref
-                                .read(appPreferencesProvider.notifier)
-                                .setUseDynamicColor(value),
-                    ),
-                  ],
+                  ),
                 ),
-                AppSpacings.gapLg,
-                DetailSectionTitle(t.settings.preferencesSection),
-                SettingsGroup(
-                  itemBuilders: [
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_start_tab_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedHome01,
-                      title: t.settings.defaultStartScreen,
-                      subtitle: prefs.startTab.displayName,
-                      showChevron: true,
-                      onTap: () =>
-                          _showStartTabSheet(context, ref, prefs.startTab),
-                    ),
-                    (position) => SettingsSwitchRow(
-                      key: const ValueKey('settings_mask_ids_switch'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedLockKey,
-                      title: t.settings.maskSensitiveIdsTitle,
-                      subtitle: t.settings.maskSensitiveIdsSubtitle,
-                      value: prefs.maskSensitiveIds,
-                      onChanged: (value) => ref
-                          .read(appPreferencesProvider.notifier)
-                          .setMaskSensitiveIds(value),
-                    ),
-                    (position) => SettingsSwitchRow(
-                      key: const ValueKey('settings_haptics_switch'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedSmartPhone01,
-                      title: t.settings.hapticsTitle,
-                      subtitle: t.settings.hapticsSubtitle,
-                      value: prefs.hapticsEnabled,
-                      onChanged: (value) => ref
-                          .read(appPreferencesProvider.notifier)
-                          .setHapticsEnabled(value),
-                    ),
-                    if (contactsSync.isSupported)
-                      (position) => SettingsSwitchRow(
-                        key: const ValueKey('settings_contacts_sync_switch'),
-                        position: position,
-                        icon: HugeIcons.strokeRoundedUserMultiple,
-                        title: t.settings.contactsSyncTitle,
-                        subtitle: _contactsSyncSubtitle(
-                          contactsSync: contactsSync,
-                          isDemoMode: isDemoMode,
-                          isActingAs: isActingAs,
-                          now: now,
-                        ),
-                        value: contactsSync.enabled,
-                        onChanged: contactsSync.isSyncing || contactsSyncPaused
-                            ? null
-                            : (value) => _handleContactsSyncToggle(
-                                context,
-                                ref,
-                                value,
-                              ),
-                      ),
-                    if (contactsSync.isSupported &&
-                        contactsSync.enabled &&
-                        !contactsSyncPaused)
-                      (position) => SettingsRow(
-                        key: const ValueKey('settings_contacts_sync_now_row'),
-                        position: position,
-                        icon: HugeIcons.strokeRoundedRefresh,
-                        title: t.settings.contactsSyncNowTitle,
-                        subtitle: t.settings.contactsSyncNowSubtitle,
-                        enabled: !contactsSync.isSyncing,
-                        onTap: contactsSync.isSyncing
-                            ? null
-                            : () async {
-                                final result = await ref
-                                    .read(
-                                      contactsSyncControllerProvider.notifier,
-                                    )
-                                    .syncNow();
-                                if (!context.mounted) return;
-                                switch (result) {
-                                  case Success(:final value):
-                                    AppFeedback.showSuccess(
-                                      context,
-                                      _syncedSuccessMessage(value.synced),
-                                    );
-                                  case Failure(:final error):
-                                    AppFeedback.showError(context, error);
-                                }
-                              },
-                      ),
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_reset_filters_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedFilterRemove,
-                      title: t.settings.resetFiltersTitle,
-                      subtitle: t.settings.resetFiltersSubtitle,
-                      onTap: () async {
-                        await ref
-                            .read(settingsControllerProvider.notifier)
-                            .resetAllListCriteria();
-                        if (context.mounted) {
-                          AppFeedback.showSuccess(
-                            context,
-                            t.settings.filtersResetSuccess,
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                (position) => SettingsSwitchRow(
+                  key: const ValueKey('settings_dynamic_color_switch'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedEye,
+                  title: t.settings.dynamicColorTitle,
+                  subtitle: isAccessibleTheme
+                      ? t.settings.dynamicColorDisabledForContrast
+                      : t.settings.dynamicColorSubtitle,
+                  value: !isAccessibleTheme && prefs.useDynamicColor,
+                  onChanged: isAccessibleTheme
+                      ? null
+                      : (value) => ref
+                            .read(appPreferencesProvider.notifier)
+                            .setUseDynamicColor(value),
                 ),
-                AppSpacings.gapLg,
-                DetailSectionTitle(t.settings.supportSection),
-                SettingsGroup(
-                  itemBuilders: [
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_contact_support_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedMail01,
-                      title: t.settings.contactSupportTitle,
-                      subtitle: t.settings.contactSupportSubtitle,
-                      showChevron: true,
-                      onTap: () async {
-                        final launched = await ref
-                            .read(intentServiceProvider)
-                            .launchSupportEmail(
-                              to: AppInfo.supportEmail,
-                              subject: t.settings.supportEmailSubject(
-                                version: AppInfo.displayVersion,
-                              ),
-                              body: t.settings.supportEmailBody(
-                                platform: defaultTargetPlatform.name,
-                                version: AppInfo.fullVersion,
-                              ),
-                            );
-                        if (!launched && context.mounted) {
-                          AppFeedback.showInfo(
-                            context,
-                            t.settings.supportEmailFallback(
-                              email: AppInfo.supportEmail,
-                            ),
-                            actionLabel: t.common.copy,
-                            onAction: () {
-                              AppHaptics.light(context);
-                              Clipboard.setData(
-                                const ClipboardData(text: AppInfo.supportEmail),
-                              );
-                              AppFeedback.showSuccess(
-                                context,
-                                t.common.copiedToClipboard,
-                              );
-                            },
-                          );
-                        }
-                      },
+              ],
+            ),
+            AppSpacings.gapLg,
+            DetailSectionTitle(t.settings.preferencesSection),
+            SettingsGroup(
+              itemBuilders: [
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_start_tab_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedHome01,
+                  title: t.settings.defaultStartScreen,
+                  subtitle: prefs.startTab.displayName,
+                  showChevron: true,
+                  onTap: () => _showStartTabSheet(context, ref, prefs.startTab),
+                ),
+                (position) => SettingsSwitchRow(
+                  key: const ValueKey('settings_mask_ids_switch'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedLockKey,
+                  title: t.settings.maskSensitiveIdsTitle,
+                  subtitle: t.settings.maskSensitiveIdsSubtitle,
+                  value: prefs.maskSensitiveIds,
+                  onChanged: (value) => ref
+                      .read(appPreferencesProvider.notifier)
+                      .setMaskSensitiveIds(value),
+                ),
+                (position) => SettingsSwitchRow(
+                  key: const ValueKey('settings_haptics_switch'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedSmartPhone01,
+                  title: t.settings.hapticsTitle,
+                  subtitle: t.settings.hapticsSubtitle,
+                  value: prefs.hapticsEnabled,
+                  onChanged: (value) => ref
+                      .read(appPreferencesProvider.notifier)
+                      .setHapticsEnabled(value),
+                ),
+                if (contactsSync.isSupported)
+                  (position) => SettingsSwitchRow(
+                    key: const ValueKey('settings_contacts_sync_switch'),
+                    position: position,
+                    icon: HugeIcons.strokeRoundedUserMultiple,
+                    title: t.settings.contactsSyncTitle,
+                    subtitle: _contactsSyncSubtitle(
+                      contactsSync: contactsSync,
+                      isDemoMode: isDemoMode,
+                      isActingAs: isActingAs,
+                      now: now,
                     ),
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_whats_new_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedSparkles,
-                      title: t.settings.whatsNewTitle,
-                      subtitle: t.settings.whatsNewSubtitle,
-                      showChevron: true,
-                      onTap: () => WhatsNewSheet.show(
+                    value: contactsSync.enabled,
+                    onChanged: contactsSync.isSyncing || contactsSyncPaused
+                        ? null
+                        : (value) =>
+                              _handleContactsSyncToggle(context, ref, value),
+                  ),
+                if (contactsSync.isSupported &&
+                    contactsSync.enabled &&
+                    !contactsSyncPaused)
+                  (position) => SettingsRow(
+                    key: const ValueKey('settings_contacts_sync_now_row'),
+                    position: position,
+                    icon: HugeIcons.strokeRoundedRefresh,
+                    title: t.settings.contactsSyncNowTitle,
+                    subtitle: t.settings.contactsSyncNowSubtitle,
+                    enabled: !contactsSync.isSyncing,
+                    onTap: contactsSync.isSyncing
+                        ? null
+                        : () async {
+                            final result = await ref
+                                .read(contactsSyncControllerProvider.notifier)
+                                .syncNow();
+                            if (!context.mounted) return;
+                            switch (result) {
+                              case Success(:final value):
+                                AppFeedback.showSuccess(
+                                  context,
+                                  _syncedSuccessMessage(value.synced),
+                                );
+                              case Failure(:final error):
+                                AppFeedback.showError(context, error);
+                            }
+                          },
+                  ),
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_reset_filters_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedFilterRemove,
+                  title: t.settings.resetFiltersTitle,
+                  subtitle: t.settings.resetFiltersSubtitle,
+                  onTap: () async {
+                    await ref
+                        .read(settingsControllerProvider.notifier)
+                        .resetAllListCriteria();
+                    if (context.mounted) {
+                      AppFeedback.showSuccess(
                         context,
-                        entries: appChangelogEntries,
-                      ),
-                    ),
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_privacy_policy_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedFile01,
-                      title: t.settings.privacyPolicy,
-                      showChevron: true,
-                      onTap: () => ref
-                          .read(intentServiceProvider)
-                          .launchExternalUrl(AppInfo.privacyPolicyUrl),
-                    ),
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_licenses_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedInformationCircle,
-                      title: t.settings.openSourceLicenses,
-                      showChevron: true,
-                      onTap: () => showLicensePage(
-                        context: context,
-                        applicationName: t.appTitle,
-                        applicationVersion: AppInfo.displayVersion,
-                        applicationIcon: Padding(
-                          padding: const EdgeInsets.all(
-                            AppDimensions.paddingSm,
+                        t.settings.filtersResetSuccess,
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+            AppSpacings.gapLg,
+            DetailSectionTitle(t.settings.supportSection),
+            SettingsGroup(
+              itemBuilders: [
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_contact_support_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedMail01,
+                  title: t.settings.contactSupportTitle,
+                  subtitle: t.settings.contactSupportSubtitle,
+                  showChevron: true,
+                  onTap: () async {
+                    final launched = await ref
+                        .read(intentServiceProvider)
+                        .launchSupportEmail(
+                          to: AppInfo.supportEmail,
+                          subject: t.settings.supportEmailSubject(
+                            version: AppInfo.displayVersion,
                           ),
-                          child: Image.asset(
-                            AppConstants.appLogoMarkAsset,
-                            width: AppDimensions.avatarMd,
-                            height: AppDimensions.avatarMd,
+                          body: t.settings.supportEmailBody(
+                            platform: defaultTargetPlatform.name,
+                            version: AppInfo.fullVersion,
                           ),
+                        );
+                    if (!launched && context.mounted) {
+                      AppFeedback.showInfo(
+                        context,
+                        t.settings.supportEmailFallback(
+                          email: AppInfo.supportEmail,
                         ),
-                      ),
-                    ),
-                    (position) => SettingsRow(
-                      key: const ValueKey('settings_version_row'),
-                      position: position,
-                      icon: HugeIcons.strokeRoundedTag01,
-                      title: t.settings.appVersion,
-                      subtitle: Env.isLocalBackend
-                          ? '${AppInfo.displayVersion}${t.format.bulletSeparator}${t.settings.localBackendTag}'
-                          : AppInfo.displayVersion,
-                      trailing: IconButton(
-                        key: const ValueKey('settings_copy_version_button'),
-                        tooltip: t.common.copy,
-                        icon: AppIcon(
-                          HugeIcons.strokeRoundedCopy01,
-                          size: AppDimensions.iconSm,
-                          color: scheme.primary,
-                        ),
-                        onPressed: () {
+                        actionLabel: t.common.copy,
+                        onAction: () {
                           AppHaptics.light(context);
                           Clipboard.setData(
-                            const ClipboardData(text: AppInfo.fullVersion),
+                            const ClipboardData(text: AppInfo.supportEmail),
                           );
                           AppFeedback.showSuccess(
                             context,
                             t.common.copiedToClipboard,
                           );
                         },
+                      );
+                    }
+                  },
+                ),
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_whats_new_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedSparkles,
+                  title: t.settings.whatsNewTitle,
+                  subtitle: t.settings.whatsNewSubtitle,
+                  showChevron: true,
+                  onTap: () =>
+                      WhatsNewSheet.show(context, entries: appChangelogEntries),
+                ),
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_privacy_policy_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedFile01,
+                  title: t.settings.privacyPolicy,
+                  showChevron: true,
+                  onTap: () => ref
+                      .read(intentServiceProvider)
+                      .launchExternalUrl(AppInfo.privacyPolicyUrl),
+                ),
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_licenses_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedInformationCircle,
+                  title: t.settings.openSourceLicenses,
+                  showChevron: true,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: t.appTitle,
+                    applicationVersion: AppInfo.displayVersion,
+                    applicationIcon: Padding(
+                      padding: const EdgeInsets.all(AppDimensions.paddingSm),
+                      child: Image.asset(
+                        AppConstants.appLogoMarkAsset,
+                        width: AppDimensions.avatarMd,
+                        height: AppDimensions.avatarMd,
                       ),
                     ),
-                  ],
-                ),
-                AppSpacings.gapLg,
-                Text(
-                  t.settings.independentDisclaimer,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
                   ),
-                  textAlign: TextAlign.center,
+                ),
+                (position) => SettingsRow(
+                  key: const ValueKey('settings_version_row'),
+                  position: position,
+                  icon: HugeIcons.strokeRoundedTag01,
+                  title: t.settings.appVersion,
+                  subtitle: Env.isLocalBackend
+                      ? '${AppInfo.displayVersion}${t.format.bulletSeparator}${t.settings.localBackendTag}'
+                      : AppInfo.displayVersion,
+                  trailing: IconButton(
+                    key: const ValueKey('settings_copy_version_button'),
+                    tooltip: t.common.copy,
+                    icon: AppIcon(
+                      HugeIcons.strokeRoundedCopy01,
+                      size: AppDimensions.iconSm,
+                      color: scheme.primary,
+                    ),
+                    onPressed: () {
+                      AppHaptics.light(context);
+                      Clipboard.setData(
+                        const ClipboardData(text: AppInfo.fullVersion),
+                      );
+                      AppFeedback.showSuccess(
+                        context,
+                        t.common.copiedToClipboard,
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-          ),
+            AppSpacings.gapLg,
+            Text(
+              t.settings.independentDisclaimer,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ),
     );

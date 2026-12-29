@@ -630,4 +630,44 @@ void main() {
     );
     expect(checkedFiles, greaterThan(0));
   });
+
+  test('Tier 3 feature widgets adapt via container constraints instead of WindowLayout width classes or global sheet height', () {
+    // Pure scroll-morphing geometry engine for the Monthly Hub 7-slot dock.
+    const allowedPaths = {
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_layout.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_hub_header.dart',
+      'lib/features/recurring_deposits/presentation/widgets/rd_monthly_operations_view.dart',
+    };
+    final leakedViewportPattern = RegExp(
+      r'WindowLayout\.(?:of|widthClassOf)\(|MediaQuery\.sizeOf\(context\)\.height',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (!path.contains('/presentation/widgets/')) continue;
+      if (allowedPaths.contains(path)) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!leakedViewportPattern.hasMatch(line)) continue;
+        offenders.add('$path:${i + 1}: ${line.trim()}');
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Tier 3 feature widgets under presentation/widgets/ must adapt via '
+          'LayoutBuilder (container queries) or AppAdaptiveSheet height caps '
+          'rather than reading WindowLayout.of/widthClassOf or '
+          'MediaQuery.sizeOf(context).height directly.',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
 }

@@ -55,18 +55,30 @@ class SupportingPaneScaffold extends StatelessWidget {
   final double? bottomPadding;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
+  /// Single source of truth for whether a container of [availableWidth] splits
+  /// into two panes.
+  static bool canSplit(
+    BuildContext context, {
+    required double availableWidth,
+    double minTwoPaneWidth = AppDimensions.breakpointExpanded,
+  }) =>
+      !AppDimensions.isLargeText(context) && availableWidth >= minTwoPaneWidth;
+
   @override
   Widget build(BuildContext context) {
     final layout = WindowLayout.of(context);
-    final largeText = AppDimensions.isLargeText(context);
     final effectiveBottom =
         bottomPadding ??
         (AppDimensions.paddingLg + MediaQuery.viewPaddingOf(context).bottom);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final canSplit = !largeText && constraints.maxWidth >= minTwoPaneWidth;
-        if (!canSplit) {
+        final isSplit = SupportingPaneScaffold.canSplit(
+          context,
+          availableWidth: constraints.maxWidth,
+          minTwoPaneWidth: minTwoPaneWidth,
+        );
+        if (!isSplit) {
           return _buildStacked(
             pageMargin: layout.pageMargin,
             effectiveBottom: effectiveBottom,

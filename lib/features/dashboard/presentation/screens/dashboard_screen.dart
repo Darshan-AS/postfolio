@@ -11,12 +11,11 @@ import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
-import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
-import 'package:postfolio/core/widgets/layout/app_bottom_padding.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
 import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/app_scroll_page.dart';
 import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/admin/presentation/controllers/acting_as_controller.dart';
@@ -137,7 +136,7 @@ class DashboardScreen extends HookConsumerWidget {
       ],
     );
 
-    final layout = WindowLayout.of(context);
+    final paneGap = WindowLayout.paneGapOf(context);
     return PrimaryScrollController(
       controller: scrollController,
       child: Scaffold(
@@ -145,58 +144,44 @@ class DashboardScreen extends HookConsumerWidget {
           title: t.nav.dashboard,
           actions: [_FyBadge(label: now.financialYearLabel)],
         ),
-        body: SafeArea(
-          bottom: false,
-          child: hasBlockingError
-              ? ErrorStateView(
+        body: hasBlockingError
+            ? SafeArea(
+                bottom: false,
+                child: ErrorStateView(
                   message: firstError.toString(),
                   onRetry: refreshAll,
-                )
-              : AppRefreshIndicator(
-                  onRefresh: refreshAll,
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      layout.pageMargin,
-                      AppDimensions.paddingSm,
-                      layout.pageMargin,
-                      AppBottomPadding.of(
-                        context,
-                        minimum: AppDimensions.paddingXl,
-                      ),
-                    ),
-                    child: AppPageContainer(
-                      width: AppPageWidth.expanded,
-                      child: Skeletonizer(
-                        enabled: isInitialLoading,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (showRdPulse) ...[
-                              DashboardRdProgressCard(
-                                progress: rdProgress,
-                                onOpenHub: openRdHub,
-                              ),
-                              // DetailSectionTitle carries 8dp top padding, so 8dp here yields
-                              // a uniform 16dp gap above the Portfolio section.
-                              AppSpacings.gapSm,
-                            ],
-                            DetailSectionTitle(t.dashboard.portfolio.title),
-                            AdaptivePair(
-                              minPairWidth: AppDimensions.breakpointExpanded,
-                              spacing: layout.paneGap,
-                              stackedSpacing: AppDimensions.paddingLg,
-                              left: portfolioCards,
-                              right: const DashboardChartSection(),
-                            ),
-                          ],
+                ),
+              )
+            : AppScrollPage(
+                width: AppPageWidth.expanded,
+                controller: scrollController,
+                onRefresh: refreshAll,
+                child: Skeletonizer(
+                  enabled: isInitialLoading,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showRdPulse) ...[
+                        DashboardRdProgressCard(
+                          progress: rdProgress,
+                          onOpenHub: openRdHub,
                         ),
+                        // DetailSectionTitle carries 8dp top padding, so 8dp here yields
+                        // a uniform 16dp gap above the Portfolio section.
+                        AppSpacings.gapSm,
+                      ],
+                      DetailSectionTitle(t.dashboard.portfolio.title),
+                      AdaptivePair(
+                        minPairWidth: AppDimensions.breakpointExpanded,
+                        spacing: paneGap,
+                        stackedSpacing: AppDimensions.paddingLg,
+                        left: portfolioCards,
+                        right: const DashboardChartSection(),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }

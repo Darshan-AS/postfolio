@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/constants/app_constants.dart';
 import 'package:postfolio/core/extensions/double_extension.dart';
-import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_financial_colors.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
@@ -266,42 +265,44 @@ class DashboardChartSection extends HookConsumerWidget {
             ),
             Padding(
               padding: _cardInsets,
-              child: SizedBox(
-                height:
-                    WindowLayout.widthClassOf(context) >= WindowWidthClass.large
-                    ? AppDimensions.chartHeightWide
-                    : AppDimensions.chartHeight,
-                child: chartData.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppIcon(
-                              HugeIcons.strokeRoundedAnalytics01,
-                              size: AppDimensions.iconLg,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            AppSpacings.gapSm,
-                            Text(
-                              t.dashboard.noDataForFilter,
-                              style: theme.textTheme.bodyMedium?.copyWith(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SizedBox(
+                  height:
+                      constraints.maxWidth >= AppDimensions.minWideChartWidth
+                      ? AppDimensions.chartHeightWide
+                      : AppDimensions.chartHeight,
+                  child: chartData.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppIcon(
+                                HugeIcons.strokeRoundedAnalytics01,
+                                size: AppDimensions.iconLg,
                                 color: scheme.onSurfaceVariant,
                               ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
+                              AppSpacings.gapSm,
+                              Text(
+                                t.dashboard.noDataForFilter,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        )
+                      : _buildBarChart(
+                          context,
+                          ref,
+                          chartData,
+                          aggregation,
+                          selectedYear,
+                          fySummary.currentFyStart,
+                          animate: !disableAnimations,
+                          isMonthlyFlow: isMonthlyFlow,
                         ),
-                      )
-                    : _buildBarChart(
-                        context,
-                        ref,
-                        chartData,
-                        aggregation,
-                        selectedYear,
-                        fySummary.currentFyStart,
-                        animate: !disableAnimations,
-                        isMonthlyFlow: isMonthlyFlow,
-                      ),
+                ),
               ),
             ),
           ],
