@@ -116,7 +116,7 @@ class RecurringDepositsScreen extends HookConsumerWidget {
     final showHeaderCreate =
         viewMode == RDViewMode.accounts &&
         !AppDimensions.isLargeText(context) &&
-        WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.expanded;
 
     return Scaffold(
       appBar: ShellAppBar(

@@ -107,9 +107,7 @@ class ListDetailScaffold extends StatelessWidget {
             );
         final gap = hingeSplit?.gapWidth ?? layout.paneGap;
         const scrollbarGutter = AppDimensions.paddingMd;
-        final innerGap = hingeSplit != null
-            ? (gap - scrollbarGutter).clamp(0.0, gap)
-            : (gap - scrollbarGutter).clamp(0.0, gap);
+        final innerGap = (gap - scrollbarGutter).clamp(0.0, gap);
         final absorbedGutter = gap - innerGap;
         final margin = layout.pageMargin;
 

@@ -95,10 +95,7 @@ class RDMonthInspectorSheet extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final isBusy = ref.watch(rDLedgerControllerProvider).isLoading;
 
-    final showFallbackClose = !AppAdaptiveSheet.isCompact(context);
-
     Widget wrapFallbackClose(Widget child) {
-      if (!showFallbackClose) return child;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -365,8 +362,6 @@ class _InspectorBody extends ConsumerWidget {
         ),
     ];
 
-    final showCloseButton = !AppAdaptiveSheet.isCompact(context);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -393,15 +388,14 @@ class _InspectorBody extends ConsumerWidget {
                 ],
               ),
             ),
-            if (showCloseButton)
-              IconButton(
-                tooltip: t.common.close,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const AppIcon(
-                  HugeIcons.strokeRoundedCancel01,
-                  size: AppDimensions.iconMd,
-                ),
+            IconButton(
+              tooltip: t.common.close,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const AppIcon(
+                HugeIcons.strokeRoundedCancel01,
+                size: AppDimensions.iconMd,
               ),
+            ),
           ],
         ),
         AppSpacings.gapLg,

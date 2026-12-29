@@ -1032,6 +1032,14 @@ void main() {
         expect(dashCta.right, closeTo(dashBody.right, 1.0));
         expect(
           tester
+              .getSemantics(find.text('Dashboard'))
+              .getSemanticsData()
+              .flagsCollection
+              .isHeader,
+          isTrue,
+        );
+        expect(
+          tester
               .getSemantics(find.byKey(const ValueKey('shell_header_cta')))
               .getSemanticsData()
               .flagsCollection

@@ -112,7 +112,8 @@ class CustomerDetailScreen extends ConsumerWidget {
         final showHeaderAdd =
             !AppDimensions.isLargeText(context) &&
             (embedded ||
-                WindowLayout.widthClassOf(context) >= WindowWidthClass.large);
+                WindowLayout.widthClassOf(context) >=
+                    WindowWidthClass.expanded);
 
         final scaffold = EntityDetailScaffold(
           appBarTitle: t.customers.customerDetails,
@@ -260,14 +261,14 @@ class CustomerDetailScreen extends ConsumerWidget {
                   closeIcon: HugeIcons.strokeRoundedCancel01,
                   actions: [
                     AppFabMenuAction(
-                      label: t.recurringDeposits.title,
+                      label: t.recurringDeposits.newDeposit,
                       icon: HugeIcons.strokeRoundedTransaction,
                       onPressed: () =>
                           RecurringDepositCreateRoute(customerId: customerId)
                               .push(context),
                     ),
                     AppFabMenuAction(
-                      label: t.oneTimeDeposits.title,
+                      label: t.oneTimeDeposits.newDeposit,
                       icon: HugeIcons.strokeRoundedMoneyReceiveSquare,
                       onPressed: () =>
                           OneTimeDepositCreateRoute(customerId: customerId)

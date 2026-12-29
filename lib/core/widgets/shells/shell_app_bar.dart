@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
@@ -74,9 +73,9 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     final endPadding = effectiveTrailing != null
         ? (pageMargin - AppDimensions.paddingSm).clamp(0.0, pageMargin)
         : pageMargin;
+    final platform = theme.platform;
     final namesRoute =
-        defaultTargetPlatform != TargetPlatform.iOS &&
-        defaultTargetPlatform != TargetPlatform.macOS;
+        platform != TargetPlatform.iOS && platform != TargetPlatform.macOS;
 
     final titleWidget = Semantics(
       header: true,

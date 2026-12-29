@@ -54,7 +54,7 @@ class CustomersScreen extends HookConsumerWidget {
         : fallbackId;
     final showHeaderCreate =
         !AppDimensions.isLargeText(context) &&
-        WindowLayout.widthClassOf(context) >= WindowWidthClass.large;
+        WindowLayout.widthClassOf(context) >= WindowWidthClass.expanded;
 
     Widget buildListPane(BuildContext context, bool isTwoPane) {
       final listHorizontalPadding = isTwoPane

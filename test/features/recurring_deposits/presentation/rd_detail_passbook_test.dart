@@ -1359,7 +1359,7 @@ void main() {
     );
 
     testWidgets(
-      'showRDMonthInspectorSheet opens as 380dp trailing side sheet with >=48dp close button on desktop (including not-found fallback) and omits close button on compact phone',
+      'showRDMonthInspectorSheet opens as 380dp trailing side sheet with >=48dp close button on desktop (including not-found fallback) and keeps close button on compact phone',
       (tester) async {
         final container = ProviderContainer(
           overrides: [
@@ -1454,10 +1454,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(RDMonthInspectorSheet), findsNothing);
 
-        // 3. Compact phone (360x800) -> BottomSheet with no duplicate close button.
+        // 3. Compact phone (360x800) -> BottomSheet keeps close button matching AppSheetHeader.
         await pumpTrigger(const Size(360, 800), installmentNo: 1);
         expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.byTooltip(t.common.close), findsNothing);
+        expect(find.byTooltip(t.common.close), findsOneWidget);
+        await tester.tap(find.byTooltip(t.common.close));
+        await tester.pumpAndSettle();
+        expect(find.byType(RDMonthInspectorSheet), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
