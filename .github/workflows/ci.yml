@@ -47,6 +47,7 @@ jobs:
               - 'android/**'
               - 'ios/**'
               - 'build.yaml'
+              - 'firebase.json'
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - 'analysis_options.yaml'

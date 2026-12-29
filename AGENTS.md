@@ -8,10 +8,10 @@ All progress, tasks, and architectural conventions are stored in the `.agents/` 
 - DO NOT rely on the internal Copilot `/memories/repo/` system for core state.
 - The `.agents/` folder is the **single source of truth**.
 - When starting a new conversation, you MUST immediately read:
-  1. `.agents/progress.md` (Current state)
-  2. `.agents/tasks.md` (Roadmap)
-  3. `docs/setup_guide.md` (Dev/Release setup & recovery)
-  4. `.agents/session_logs/` (Recent history)
+  1. `.agents/progress.md` (Current state — recent releases; older history lives in `.agents/historical_progress_archive.md`)
+  2. `.agents/tasks.md` (Active & open roadmap; completed history lives in `.agents/historical_tasks_archive.md`)
+  3. The latest 1–2 files in `.agents/session_logs/` (Recent session history)
+  4. `docs/setup_guide.md` when working on environment config, CI/CD, releases, or local Supabase setup
 
 ## 2. Core Rule Library
 Detailed technical conventions are modularized. Read these files when working on relevant parts of the system:
@@ -25,12 +25,16 @@ Detailed technical conventions are modularized. Read these files when working on
 - **Maintain Markdown State**: You MUST actively update `.md` files in `.agents/` (progress, tasks, session logs) as part of your workflow. Create a new session log for every session (`YYYY-MM-DD_session_N.md`).
 - **No Unsolicited Commits**: NEVER suggest or ask to commit code. The user will provide the command when ready.
 - **Dumb Widgets**: UI code must be strictly declarative. Logic belongs in Notifiers or Hooks.
-- **Releases**: Use the **`release-manager`** skill for all version bumping and changelog updates.
+- **Releases & Upgrades**: Use the **`release-manager`** skill for version bumping and changelog updates, and **`upgrade-dependencies`** for SDK/package upgrades.
 
 ## 4. Logical Workflow
 1. Read the "Handshake" files.
 2. Formulate a plan and update `tasks.md`.
-3. Execute changes using `replace_string_in_file`.
-4. Run `dart format lib test tool`, `dart analyze --fatal-infos` and the fast tests (`flutter test --exclude-tags integration --concurrency 8`). CI fails on an unformatted file.
-5. Update `session_log.md` and `progress.md`.
-6. **Pre-Commit Check**: Verify commit messages against `rules/git.md` (Check for strict casing: `Feat` NOT `feat`).
+3. Execute changes cleanly across the affected layers.
+4. Verify locally before concluding:
+   - `dart format lib test tool integration_test test_driver` and `git ls-files -z '*.dart' | xargs -0 dart format --output=none --set-exit-if-changed` (CI fails on an unformatted tracked file).
+   - `dart analyze --fatal-infos`.
+   - `flutter test --exclude-tags integration --concurrency 8`.
+   - When touching build/platform/env code: `flutter build web --wasm --web-content-hash --no-deprecated-js-interop --dart-define-from-file=config/local.json` and/or `flutter build apk --flavor staging --release --dart-define-from-file=config/local.json`.
+5. Update `.agents/session_logs/YYYY-MM-DD_session_N.md` and `.agents/progress.md`.
+6. **Pre-Commit Check**: When the user asks to commit, verify commit messages against `.agents/rules/git.md` (strict casing: `Feat` NOT `feat`).

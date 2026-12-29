@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -374,5 +375,148 @@ void main() {
           '(.agents/rules/architecture.md §1).',
     );
     expect(checkedFiles, greaterThan(0));
+  });
+
+  test('feature controllers throw Exception (never Error) on expected Failure branches', () {
+    final errorThrow = RegExp(
+      r'\bthrow\s+(?:StateError|ArgumentError|AssertionError|UnsupportedError|RangeError)\b',
+    );
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final file in handWrittenDartFiles('lib/features')) {
+      final path = file.path.replaceAll(r'\', '/');
+      if (!path.contains('/presentation/controllers/')) continue;
+      checkedFiles++;
+
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!errorThrow.hasMatch(line)) continue;
+
+        var inFailureBranch = line.contains('Failure');
+        var inspected = 0;
+        for (var j = i - 1; j >= 0 && !inFailureBranch && inspected < 5; j--) {
+          final prev = lines[j].trim();
+          if (prev.isEmpty || isCommentLine(prev)) continue;
+          inspected++;
+          if (prev.contains('Failure')) {
+            inFailureBranch = true;
+            break;
+          }
+          if (prev.contains('Success') || prev.endsWith('}')) {
+            break;
+          }
+        }
+        if (inFailureBranch) {
+          offenders.add('$path:${i + 1}: ${line.trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Controllers must throw Exception (or a domain *Exception) on expected '
+          'Failure results so AppProviderObserver reports only unexpected Dart '
+          'Errors (.agents/rules/architecture.md §3).',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
+
+  test(
+    'pubspec.yaml exact-pins prerelease dependencies without range constraints',
+    () {
+      final depLine = RegExp(r'^  ([a-z0-9_]+):\s*(.*)$');
+      final prereleaseRange = RegExp(
+        r'''^['"]?(?:\^|[<>]=?).*\d+\.\d+\.\d+-[0-9A-Za-z]''',
+      );
+
+      final lines = File('pubspec.yaml').readAsLinesSync();
+      final rangePrereleases = <String>[];
+      var inDepSection = false;
+      var checkedDeps = 0;
+
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (line.trimLeft().startsWith('#')) continue;
+        if (line.startsWith('dependencies:') ||
+            line.startsWith('dev_dependencies:') ||
+            line.startsWith('dependency_overrides:')) {
+          inDepSection = true;
+          continue;
+        }
+        if (inDepSection && line.isNotEmpty && !line.startsWith(' ')) {
+          inDepSection = false;
+          continue;
+        }
+        if (!inDepSection) continue;
+
+        final match = depLine.firstMatch(line);
+        if (match == null) continue;
+        checkedDeps++;
+        final name = match.group(1)!;
+        final constraint = match.group(2)!.split('#').first.trim();
+        if (prereleaseRange.hasMatch(constraint)) {
+          rangePrereleases.add('pubspec.yaml:${i + 1}: $name: $constraint');
+        }
+      }
+
+      expect(checkedDeps, greaterThan(0));
+      expect(
+        rangePrereleases,
+        isEmpty,
+        reason:
+            'Prerelease dependencies must be exact-pinned without ^ or range '
+            'constraints in pubspec.yaml to prevent silent breaking pulls.',
+      );
+    },
+  );
+
+  test('firebase.json preserves content-hash revalidation and non-immutable canvaskit caching', () {
+    final json = jsonDecode(
+      File('firebase.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final hosting = json['hosting']! as Map<String, Object?>;
+    final ignores = (hosting['ignore']! as List<Object?>).cast<String>();
+    expect(ignores, containsAll(const ['**/*.symbols', 'flutter.js.map']));
+
+    final headerBlocks = (hosting['headers']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+
+    String? cacheControlFor(bool Function(Map<String, Object?>) match) {
+      for (final block in headerBlocks) {
+        if (!match(block)) continue;
+        final headers = (block['headers']! as List<Object?>)
+            .cast<Map<String, Object?>>();
+        for (final h in headers) {
+          if (h['key'] == 'Cache-Control') return h['value']! as String;
+        }
+      }
+      return null;
+    }
+
+    final rootCache = cacheControlFor((b) => b['source'] == '/');
+    expect(rootCache, isNotNull);
+    expect(rootCache, contains('max-age=0'));
+    expect(rootCache, isNot(contains('immutable')));
+
+    final entrypointCache = cacheControlFor((b) {
+      final source = b['source'] as String? ?? '';
+      return source.contains('index.html') &&
+          source.contains('flutter_bootstrap.js') &&
+          source.contains('precache_manifest.json');
+    });
+    expect(entrypointCache, isNotNull);
+    expect(entrypointCache, contains('max-age=0'));
+    expect(entrypointCache, isNot(contains('immutable')));
+
+    final canvaskitCache = cacheControlFor(
+      (b) => b['source'] == '/canvaskit/**',
+    );
+    expect(canvaskitCache, isNotNull);
+    expect(canvaskitCache, isNot(contains('immutable')));
   });
 }

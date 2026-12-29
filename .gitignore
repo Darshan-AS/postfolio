@@ -92,6 +92,7 @@ postfolio_backup*.sql
 .agents/rules/flutter-hot-reload.md
 .agents/skills/*
 !.agents/skills/release-manager/
+!.agents/skills/upgrade-dependencies/
 .claude/
 .mcp.json
 
