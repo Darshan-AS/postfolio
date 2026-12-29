@@ -1,38 +1,30 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/domain/deposit_lifecycle_policy.dart';
-import 'package:postfolio/core/enums/maturity_urgency.dart';
-import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/core/models/base_deposit.dart';
-import 'package:postfolio/core/models/investment_projection.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/routing/route_title.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
-import 'package:postfolio/core/theme/app_financial_colors.dart';
-import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/utils/result.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
-import 'package:postfolio/core/widgets/domain/deposit_extensions_section.dart';
-import 'package:postfolio/core/widgets/domain/deposit_lifecycle_section.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
-import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
-import 'package:postfolio/core/widgets/domain/wealth_accumulation_grid.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
-import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/customers/presentation/controllers/customers_controller.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_po_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/recurring_deposit_model.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/rd_ledger_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/controllers/recurring_deposits_controller.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_detail_balance_header.dart';
+import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_detail_info_section.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_installments_section.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_lifecycle_actions.dart';
 import 'package:postfolio/features/recurring_deposits/presentation/widgets/rd_transactions_section.dart';
@@ -88,7 +80,6 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
     final activeTab = useState(tabFromRoute ?? RDDetailTab.info);
     final today = ref.watch(currentDateProvider);
     final projectionAsync = ref.watch(rdLedgerProjectionProvider(depositId));
-
     final record = ref.watch(recurringDepositByIdProvider(depositId));
 
     return AsyncSingleEntityBuilder<RecurringDeposit>(
@@ -111,173 +102,18 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
         final accountNo = deposit.accountNo ?? t.common.notProvided;
         final theme = Theme.of(context);
         final tabs = t.recurringDeposits.detailTabs;
-        final fields = t.recurringDeposits.fields;
         final customerName = (deposit.customerName?.isNotEmpty ?? false)
             ? deposit.customerName!
             : ref.watch(customerByIdProvider(deposit.customerId)).value?.name;
         final resolvedCustomerName = customerName ?? deposit.customerId;
-        final rateLabel = fields.ratePercent(
-          rate: deposit.interestRate.toStringAsFixed(2),
-        );
-
         final rightPaneTab = activeTab.value == RDDetailTab.transactions
             ? RDDetailTab.transactions
             : RDDetailTab.ledger;
 
-        final infoSections = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DetailStatRow(
-              children: [
-                DetailAmountCard(
-                  title: t.recurringDeposits.fields.installmentAmount,
-                  amount: deposit.installmentAmount,
-                  backgroundColor: theme.colorScheme.secondaryContainer,
-                  textColor: theme.colorScheme.onSecondaryContainer,
-                  heroTag: heroTag,
-                ),
-                DetailStatCard(
-                  title: t.recurringDeposits.fields.interestRate,
-                  value: rateLabel,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  textColor: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-            AppSpacings.gapLg,
-            switch (deposit.projection) {
-              WealthAccumulation(
-                :final totalInvested,
-                :final maturityAmount,
-                :final totalInterestEarned,
-              ) =>
-                WealthAccumulationGrid(
-                  totalInvested: totalInvested,
-                  projectedInterest: totalInterestEarned,
-                  maturityAmount: maturityAmount,
-                ),
-              IncomeGeneration() => const SizedBox.shrink(),
-            },
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.recurringDeposits.sections.investmentDetails,
-              children: [
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.termYears,
-                  value: fields.termDisplay(
-                    years: deposit.termYears.toString(),
-                    months: deposit.termMonths.toString(),
-                  ),
-                ),
-              ],
-            ),
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.recurringDeposits.sections.timeline,
-              children: [
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar02,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.startDate,
-                  value: deposit.startDate.toAppFormat(),
-                ),
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedCalendar03,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.maturityDate,
-                  value: deposit.maturityDate.toAppFormat(),
-                ),
-              ],
-            ),
-            AppSpacings.gapLg,
-            DetailSection(
-              title: t.recurringDeposits.sections.accountInformation,
-              children: [
-                if (deposit.accountNo != null &&
-                    deposit.accountNo!.isNotEmpty) ...[
-                  DetailItem(
-                    icon: const AppIcon(
-                      HugeIcons.strokeRoundedTicket01,
-                      size: AppDimensions.iconMd,
-                    ),
-                    label: t.recurringDeposits.fields.accountNo,
-                    value: deposit.accountNo,
-                    copyValue: deposit.accountNo,
-                  ),
-                ],
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedTag01,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.serialNo,
-                  value: deposit.serialNo,
-                  copyValue: deposit.serialNo,
-                  hideIfNull: true,
-                ),
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedNote,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.notes,
-                  value: deposit.notes,
-                  hideIfNull: true,
-                ),
-                DetailItem(
-                  icon: const AppIcon(
-                    HugeIcons.strokeRoundedUser,
-                    size: AppDimensions.iconMd,
-                  ),
-                  label: t.recurringDeposits.fields.customerId,
-                  value: resolvedCustomerName,
-                  onTap: () =>
-                      CustomerDetailRoute(deposit.customerId).push(context),
-                ),
-              ],
-            ),
-            if (deposit.extensions.isNotEmpty) ...[
-              AppSpacings.gapLg,
-              DepositExtensionsSection(
-                extensions: deposit.extensions,
-                onRemoveExtension: deposit.isActive
-                    ? (extension) => ref
-                          .read(recurringDepositsControllerProvider.notifier)
-                          .deleteDepositExtension(deposit.id, extension.id)
-                    : null,
-              ),
-            ],
-            if (DepositLifecycleSection(
-              isClosed: deposit.isClosed,
-              isDiscontinued: deposit.isDiscontinued,
-              discontinuedAt: deposit.discontinuedAt,
-              closedAt: deposit.closedAt,
-              closureReason: deposit.closureReason,
-              closureNotes: deposit.closureNotes,
-            ).hasMetadata) ...[
-              AppSpacings.gapLg,
-              DepositLifecycleSection(
-                isClosed: deposit.isClosed,
-                isDiscontinued: deposit.isDiscontinued,
-                discontinuedAt: deposit.discontinuedAt,
-                closedAt: deposit.closedAt,
-                closureReason: deposit.closureReason,
-                closureNotes: deposit.closureNotes,
-              ),
-            ],
-            if (deposit.nominees.isNotEmpty) ...[
-              AppSpacings.gapLg,
-              NomineesDetailSection(nominees: deposit.nominees),
-            ],
-          ],
+        final infoSection = RDDetailInfoSection(
+          deposit: deposit,
+          resolvedCustomerName: resolvedCustomerName,
+          heroTag: heroTag,
         );
 
         final detailContent = EntityDetailScaffold(
@@ -396,7 +232,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                   ),
                 ),
                 if (deposit.isDiscontinued)
-                  _RDMaturityUrgencyLine(deposit: deposit, now: today),
+                  RDMaturityUrgencyLine(deposit: deposit, now: today),
                 // The way to the customer from any tab. The title already says the name.
                 AppButton.text(
                   label: t.customers.customerDetails,
@@ -426,7 +262,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
               relativeTimeText: deposit.maturityRelativeTimeAt(today),
             ),
           ),
-          body: [infoSections],
+          body: [infoSection],
           stackedBody: [
             AppButtonGroup<RDDetailTab>(
               selected: activeTab.value,
@@ -450,7 +286,7 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
                 deposit: deposit,
                 isEmbeddedTab: true,
               ),
-              RDDetailTab.info => infoSections,
+              RDDetailTab.info => infoSection,
             },
           ],
           secondaryBody: [
@@ -489,42 +325,6 @@ class RecurringDepositDetailScreen extends HookConsumerWidget {
           child: detailContent,
         );
       },
-    );
-  }
-}
-
-/// Shows maturity date or relative urgency countdown for a discontinued RD in the detail
-/// header so maturity urgency remains visible alongside the `Discontinued` status badge.
-class _RDMaturityUrgencyLine extends StatelessWidget {
-  final RecurringDeposit deposit;
-  final DateTime now;
-
-  const _RDMaturityUrgencyLine({required this.deposit, required this.now});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final financial = AppFinancialColors.of(context);
-    final urgency = deposit.maturityUrgencyAt(now);
-    final relativeText = deposit.maturityRelativeTimeAt(now);
-    final date = deposit.maturityDate.toAppFormat();
-
-    final (label, color) = switch (urgency) {
-      MaturityUrgency.matured => (
-        relativeText.isNotEmpty ? relativeText : t.common.maturedOn(date: date),
-        financial.overdue.onContainer,
-      ),
-      MaturityUrgency.maturingSoon => (
-        relativeText.isNotEmpty ? relativeText : t.common.maturesOn(date: date),
-        financial.warning.onContainer,
-      ),
-      _ => (t.common.maturesOn(date: date), scheme.onSurfaceVariant),
-    };
-
-    return Text(
-      label,
-      style: AppTypography.emphasizedOf(context).bodyMedium
-          ?.copyWith(color: color),
     );
   }
 }
