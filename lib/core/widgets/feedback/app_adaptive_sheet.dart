@@ -1,6 +1,9 @@
+import 'dart:ui' show SemanticsHitTestBehavior;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_sheet.dart';
 import 'package:postfolio/core/widgets/expressive/app_expressive_side_sheet.dart';
@@ -141,27 +144,126 @@ abstract final class AppAdaptiveSheet {
       );
     }
 
-    return showDialog<T>(
-      context: context,
-      barrierDismissible: isDismissible,
-      barrierColor: Colors.black38,
-      builder: (ctx) => Dialog(
-        // Same surface as the bottom sheet, so the content looks the same in both
-        // containers. On the default dialog surface a text field's tonal fill is the same
-        // colour as the dialog and only its outline shows.
-        backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerLow,
-        shape: AppShapes.rounded(AppShapes.extraLarge),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: AppDimensions.dialogMaxWidth,
-            maxHeight: maxHeightFraction != null
-                ? MediaQuery.sizeOf(ctx).height * maxHeightFraction
-                : double.infinity,
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+
+    return navigator.push<T>(
+      _AppExpressiveDialogRoute<T>(
+        themes: themes,
+        barrierDismissible: isDismissible,
+        barrierLabel: localizations.modalBarrierDismissLabel,
+        barrierColor: Colors.black38,
+        disableAnimations: disableAnimations,
+        builder: (ctx) => Dialog(
+          // Same surface as the bottom sheet, so the content looks the same in both
+          // containers. On the default dialog surface a text field's tonal fill is the same
+          // colour as the dialog and only its outline shows.
+          backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerLow,
+          insetAnimationDuration:
+              disableAnimations || MediaQuery.disableAnimationsOf(ctx)
+              ? Duration.zero
+              : AppMotion.keyboardInsetDuration,
+          shape: AppShapes.rounded(AppShapes.extraLarge),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: AppDimensions.dialogMaxWidth,
+              maxHeight: maxHeightFraction != null
+                  ? MediaQuery.sizeOf(ctx).height * maxHeightFraction
+                  : double.infinity,
+            ),
+            child: builder(ctx),
           ),
-          child: builder(ctx),
         ),
       ),
     );
+  }
+}
+
+/// Centered modal dialog route with asymmetric M3E motion: subtle spring scale
+/// (`0.94 → 1.0`) + fast fade on enter (`350 ms`) and a crisp `150 ms` fade-out
+/// on exit, preserving `DialogRoute`'s closed-loop focus trap, `SafeArea`,
+/// opaque screen-reader barrier isolation, mid-flight reversal continuity, and
+/// reduced-motion instant bypass.
+class _AppExpressiveDialogRoute<T> extends RawDialogRoute<T> {
+  _AppExpressiveDialogRoute({
+    required CapturedThemes themes,
+    required WidgetBuilder builder,
+    required super.barrierDismissible,
+    required super.barrierLabel,
+    required super.barrierColor,
+    required bool disableAnimations,
+  }) : _disableAnimations = disableAnimations,
+       super(
+         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+         pageBuilder: (context, animation, secondaryAnimation) => Semantics(
+           hitTestBehavior: SemanticsHitTestBehavior.opaque,
+           child: SafeArea(child: themes.wrap(Builder(builder: builder))),
+         ),
+         transitionDuration: disableAnimations
+             ? Duration.zero
+             : AppMotion.spatialFastDuration,
+       );
+
+  final bool _disableAnimations;
+
+  static final Animatable<double> _scaleTween = Tween<double>(
+    begin: AppMotion.dialogScaleFrom,
+    end: 1.0,
+  );
+
+  CurvedAnimation? _fadeAnimation;
+  CurvedAnimation? _scaleCurveAnimation;
+  Animation<double>? _scaleAnimation;
+
+  bool get _isReducedMotion {
+    if (_disableAnimations) return true;
+    final ctx = navigator?.context;
+    return ctx != null && MediaQuery.disableAnimationsOf(ctx);
+  }
+
+  @override
+  Duration get reverseTransitionDuration =>
+      _isReducedMotion ? Duration.zero : AppMotion.effectsFastDuration;
+
+  void _ensureAnimations(Animation<double> animation) {
+    if (_fadeAnimation?.parent == animation) return;
+    _fadeAnimation?.dispose();
+    _scaleCurveAnimation?.dispose();
+    _fadeAnimation = CurvedAnimation(
+      parent: animation,
+      curve: AppMotion.effectsFastCurve,
+      reverseCurve: AppMotion.effectsFastCurve.flipped,
+    );
+    _scaleCurveAnimation = CurvedAnimation(
+      parent: animation,
+      curve: AppMotion.spatialFastCurve,
+      reverseCurve: AppMotion.effectsFastCurve.flipped,
+    );
+    _scaleAnimation = _scaleCurveAnimation!.drive(_scaleTween);
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (_disableAnimations || MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    _ensureAnimations(animation);
+    return FadeTransition(
+      opacity: _fadeAnimation!,
+      child: ScaleTransition(scale: _scaleAnimation!, child: child),
+    );
+  }
+
+  @override
+  void dispose() {
+    _fadeAnimation?.dispose();
+    _scaleCurveAnimation?.dispose();
+    super.dispose();
   }
 }

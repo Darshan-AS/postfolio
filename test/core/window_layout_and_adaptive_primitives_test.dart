@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
@@ -1476,6 +1477,316 @@ void main() {
     );
 
     testWidgets(
+      'ListDetailScaffold crossfades selection switches and short-circuits under reduced motion',
+      (tester) async {
+        final selected = ValueNotifier<String>('a');
+        addTearDown(selected.dispose);
+        final mounts = <String, int>{};
+
+        Widget buildHarness({required bool disableAnimations}) => MediaQuery(
+          data: MediaQueryData(
+            size: ViewportMatrix.largeDesktop.size,
+            disableAnimations: disableAnimations,
+          ),
+          child: Scaffold(
+            body: ValueListenableBuilder<String>(
+              valueListenable: selected,
+              builder: (_, id, _) => ListDetailScaffold(
+                selectedId: id,
+                fallbackSelectedId: 'a',
+                isSelectedIdValid: true,
+                listPaneBuilder: (_, _) => const Text('List Pane'),
+                detailPaneBuilder: (_, itemId) => _MountCountingDetail(
+                  id: itemId,
+                  onMount: () => mounts[itemId] = (mounts[itemId] ?? 0) + 1,
+                ),
+                emptyDetailPlaceholder: const Text('Empty'),
+              ),
+            ),
+          ),
+        );
+
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          buildHarness(disableAnimations: false),
+        );
+        expect(find.text('Detail a'), findsOneWidget);
+        expect(mounts['a'], 1);
+
+        final switcher = tester.widget<AnimatedSwitcher>(
+          find.byType(AnimatedSwitcher),
+        );
+        expect(switcher.duration, AppMotion.effectsFastDuration);
+        expect(switcher.reverseDuration, AppMotion.effectsFastDuration);
+
+        // Mid-crossfade: incoming 'b' is interactive while outgoing 'a' is
+        // shielded from pointer, keyboard focus, and semantics, preserves its
+        // Element without remounting, and fades out along the flipped effects
+        // curve (< 0.5 opacity by 50 ms).
+        selected.value = 'b';
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('Detail b'), findsOneWidget);
+        expect(mounts['a'], 1, reason: 'Outgoing pane must not remount');
+        expect(mounts['b'], 1);
+
+        final switcherFinder = find.byType(AnimatedSwitcher);
+        final outgoingIgnorePointer = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail a'),
+            matching: find.byType(IgnorePointer),
+          ),
+        );
+        final outgoingExcludeFocus = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail a'),
+            matching: find.byType(ExcludeFocus),
+          ),
+        );
+        final outgoingExcludeSemantics = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail a'),
+            matching: find.byType(ExcludeSemantics),
+          ),
+        );
+        expect(
+          tester.widget<IgnorePointer>(outgoingIgnorePointer).ignoring,
+          isTrue,
+        );
+        expect(
+          tester.widget<ExcludeFocus>(outgoingExcludeFocus).excluding,
+          isTrue,
+        );
+        expect(
+          tester.widget<ExcludeSemantics>(outgoingExcludeSemantics).excluding,
+          isTrue,
+        );
+
+        final incomingIgnorePointer = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail b'),
+            matching: find.byType(IgnorePointer),
+          ),
+        );
+        final incomingExcludeFocus = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail b'),
+            matching: find.byType(ExcludeFocus),
+          ),
+        );
+        final incomingExcludeSemantics = find.descendant(
+          of: switcherFinder,
+          matching: find.ancestor(
+            of: find.text('Detail b'),
+            matching: find.byType(ExcludeSemantics),
+          ),
+        );
+        expect(
+          tester.widget<IgnorePointer>(incomingIgnorePointer).ignoring,
+          isFalse,
+        );
+        expect(
+          tester.widget<ExcludeFocus>(incomingExcludeFocus).excluding,
+          isFalse,
+        );
+        expect(
+          tester.widget<ExcludeSemantics>(incomingExcludeSemantics).excluding,
+          isFalse,
+        );
+        final outgoingFade = tester.widget<FadeTransition>(
+          find.descendant(
+            of: switcherFinder,
+            matching: find.ancestor(
+              of: find.text('Detail a'),
+              matching: find.byType(FadeTransition),
+            ),
+          ),
+        );
+        expect(outgoingFade.opacity.value, lessThan(0.5));
+
+        await tester.pumpAndSettle();
+        expect(find.text('Detail a'), findsNothing);
+        expect(find.text('Detail b'), findsOneWidget);
+
+        // Reduced motion: bypasses AnimatedSwitcher completely for a single-frame swap.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.largeDesktop,
+          buildHarness(disableAnimations: true),
+        );
+        expect(find.byType(AnimatedSwitcher), findsNothing);
+
+        selected.value = 'a';
+        await tester.pump();
+        expect(find.text('Detail a'), findsOneWidget);
+        expect(find.text('Detail b'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'AppAdaptiveSheet modal dialog uses asymmetric M3E spring entrance, focus trap, SafeArea, continuous mid-flight exit, and reduced-motion bypass',
+      (tester) async {
+        const customIconColor = Color(0xFF123456);
+
+        // Animated path on Medium+ with an ancestor InheritedTheme to verify capture.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.mediumTablet,
+          Scaffold(
+            body: IconTheme(
+              data: const IconThemeData(color: customIconColor),
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => AppAdaptiveSheet.show<void>(
+                    context,
+                    role: AppSheetRole.modal,
+                    builder: (dialogCtx) => SizedBox(
+                      height: 160,
+                      child: Center(
+                        child: Text(
+                          'Expressive Modal ${IconTheme.of(dialogCtx).color == customIconColor}',
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open Modal'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Modal'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+
+        expect(find.text('Expressive Modal true'), findsOneWidget);
+        final scaleFinder = find.ancestor(
+          of: find.byType(Dialog),
+          matching: find.byType(ScaleTransition),
+        );
+        final fadeFinder = find.ancestor(
+          of: find.byType(Dialog),
+          matching: find.byType(FadeTransition),
+        );
+        expect(scaleFinder, findsOneWidget);
+        expect(fadeFinder, findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(Dialog),
+            matching: find.byType(SafeArea),
+          ),
+          findsWidgets,
+        );
+
+        // Verify closed-loop keyboard focus trap on the dialog route.
+        final modalRoute =
+            ModalRoute.of(tester.element(find.byType(Dialog)))!
+                as RawDialogRoute<void>;
+        expect(
+          modalRoute.traversalEdgeBehavior,
+          TraversalEdgeBehavior.closedLoop,
+        );
+        expect(modalRoute.transitionDuration, AppMotion.spatialFastDuration);
+        expect(
+          modalRoute.reverseTransitionDuration,
+          AppMotion.effectsFastDuration,
+        );
+
+        final midScale = tester
+            .widget<ScaleTransition>(scaleFinder)
+            .scale
+            .value;
+        final midOpacity = tester
+            .widget<FadeTransition>(fadeFinder)
+            .opacity
+            .value;
+        expect(midScale, greaterThan(AppMotion.dialogScaleFrom));
+        expect(midOpacity, greaterThan(0.0));
+        expect(midOpacity, lessThan(1.0));
+
+        // Mid-flight dismissal at ~150 ms must reverse smoothly without teleporting opacity.
+        await tester.pump(const Duration(milliseconds: 90));
+        final beforeDismissOpacity = tester
+            .widget<FadeTransition>(fadeFinder)
+            .opacity
+            .value;
+        Navigator.of(tester.element(find.byType(Dialog))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        final afterDismissOpacity = tester
+            .widget<FadeTransition>(fadeFinder)
+            .opacity
+            .value;
+        expect(
+          beforeDismissOpacity - afterDismissOpacity,
+          lessThan(0.35),
+          reason: 'Mid-flight dismiss must not teleport dialog opacity',
+        );
+
+        // Exit completes cleanly within reverseTransitionDuration (150 ms).
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pump();
+        expect(find.text('Expressive Modal true'), findsNothing);
+
+        // Re-open, settle to 1.0, and verify barrier dismissal.
+        await tester.tap(find.text('Open Modal'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<ScaleTransition>(scaleFinder).scale.value,
+          closeTo(1.0, 0.001),
+        );
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('Expressive Modal true'), findsNothing);
+
+        // Reduced-motion path: zero ScaleTransition wrapper and immediate render.
+        await ViewportMatrix.pumpPreset(
+          tester,
+          ViewportMatrix.mediumTablet,
+          MediaQuery(
+            data: MediaQueryData(
+              size: ViewportMatrix.mediumTablet.size,
+              disableAnimations: true,
+            ),
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => AppAdaptiveSheet.show<void>(
+                    context,
+                    role: AppSheetRole.modal,
+                    builder: (_) => const SizedBox(
+                      height: 160,
+                      child: Center(child: Text('Instant Modal')),
+                    ),
+                  ),
+                  child: const Text('Open Instant'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Instant'));
+        await tester.pump();
+        expect(find.text('Instant Modal'), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(Dialog),
+            matching: find.byType(ScaleTransition),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
       'AppPageContainer validates cleanly across full ViewportMatrix',
       (tester) async {
         for (final preset in ViewportMatrix.all) {
@@ -1546,4 +1857,25 @@ class _HeightClassListener extends StatelessWidget {
     WindowLayout.heightClassOf(context);
     return const SizedBox.shrink();
   }
+}
+
+class _MountCountingDetail extends StatefulWidget {
+  const _MountCountingDetail({required this.id, required this.onMount});
+
+  final String id;
+  final VoidCallback onMount;
+
+  @override
+  State<_MountCountingDetail> createState() => _MountCountingDetailState();
+}
+
+class _MountCountingDetailState extends State<_MountCountingDetail> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onMount();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('Detail ${widget.id}');
 }

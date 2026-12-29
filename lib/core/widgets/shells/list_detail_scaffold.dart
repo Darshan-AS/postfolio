@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/theme/app_dimensions.dart';
+import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/expressive/app_loading_indicator.dart';
@@ -44,6 +45,31 @@ class ListDetailScaffold extends StatelessWidget {
   final bool isLoading;
   final Widget emptyDetailPlaceholder;
   final double minTwoPaneWidth;
+
+  static Widget _wrapPane(Widget pane, {required bool outgoing}) {
+    return IgnorePointer(
+      key: pane.key ?? ObjectKey(pane),
+      ignoring: outgoing,
+      child: ExcludeFocus(
+        excluding: outgoing,
+        child: ExcludeSemantics(excluding: outgoing, child: pane),
+      ),
+    );
+  }
+
+  static Widget _expandLayoutBuilder(
+    Widget? currentChild,
+    List<Widget> previousChildren,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final previous in previousChildren)
+          _wrapPane(previous, outgoing: true),
+        if (currentChild != null) _wrapPane(currentChild, outgoing: false),
+      ],
+    );
+  }
 
   /// Resolves a balanced desktop list-pane width (~42% of available body width,
   /// clamped between the width class floor and [AppDimensions.listPaneWidthMax])
@@ -112,17 +138,35 @@ class ListDetailScaffold extends StatelessWidget {
         final margin = layout.pageMargin;
 
         final scheme = Theme.of(context).colorScheme;
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
         final Widget detailChild;
         if (effectiveSelectedId != null) {
           detailChild = KeyedSubtree(
-            key: ValueKey<String>(effectiveSelectedId),
+            key: ValueKey<String>('detail:$effectiveSelectedId'),
             child: detailPaneBuilder(context, effectiveSelectedId),
           );
         } else if (isLoading) {
-          detailChild = const Center(child: AppLoadingIndicator());
+          detailChild = const KeyedSubtree(
+            key: ValueKey<String>('loading'),
+            child: Center(child: AppLoadingIndicator()),
+          );
         } else {
-          detailChild = emptyDetailPlaceholder;
+          detailChild = KeyedSubtree(
+            key: const ValueKey<String>('empty'),
+            child: emptyDetailPlaceholder,
+          );
         }
+
+        final Widget detailContent = disableAnimations
+            ? detailChild
+            : AnimatedSwitcher(
+                duration: AppMotion.effectsFastDuration,
+                reverseDuration: AppMotion.effectsFastDuration,
+                switchInCurve: AppMotion.effectsFastCurve,
+                switchOutCurve: AppMotion.effectsFastCurve.flipped,
+                layoutBuilder: _expandLayoutBuilder,
+                child: detailChild,
+              );
 
         final detailPane = Expanded(
           child: PrimaryScrollController.none(
@@ -143,7 +187,7 @@ class ListDetailScaffold extends StatelessWidget {
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: detailChild,
+                child: detailContent,
               ),
             ),
           ),
