@@ -18,7 +18,7 @@ import 'package:postfolio/features/auth/presentation/screens/login_screen.dart';
 import 'package:postfolio/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:postfolio/core/providers/app_preferences_provider.dart';
 import 'package:postfolio/core/routing/app_routes.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_edit_screen.dart';
 import 'package:postfolio/features/profile/presentation/screens/profile_screen.dart';
 import 'package:postfolio/features/settings/presentation/screens/settings_screen.dart';

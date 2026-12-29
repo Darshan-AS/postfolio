@@ -7,8 +7,8 @@ import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_group.dart'

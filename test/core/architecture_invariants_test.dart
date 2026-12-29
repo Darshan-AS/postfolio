@@ -589,4 +589,45 @@ void main() {
     );
     expect(checkedFiles, greaterThan(0));
   });
+
+  test('Tier 1 core widget primitives never import Tier 2 page shells', () {
+    const tierOneRoots = [
+      'lib/core/widgets/common',
+      'lib/core/widgets/domain',
+      'lib/core/widgets/entity',
+      'lib/core/widgets/expressive',
+      'lib/core/widgets/feedback',
+      'lib/core/widgets/forms',
+      'lib/core/widgets/layout',
+    ];
+    final offenders = <String>[];
+    var checkedFiles = 0;
+
+    for (final root in tierOneRoots) {
+      for (final file in handWrittenDartFiles(root)) {
+        final path = file.path.replaceAll(r'\', '/');
+        checkedFiles++;
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i].trim();
+          if (!line.startsWith('import ') && !line.startsWith('export ')) {
+            continue;
+          }
+          if (line.contains('package:postfolio/core/widgets/shells/')) {
+            offenders.add('$path:${i + 1}: $line');
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Tier 1 core primitives/components ($tierOneRoots) must not import '
+          'Tier 2 macro shells (lib/core/widgets/shells/) so layout dependencies '
+          'stay strictly one-way.',
+    );
+    expect(checkedFiles, greaterThan(0));
+  });
 }

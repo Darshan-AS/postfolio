@@ -8,7 +8,7 @@ import 'package:postfolio/core/theme/app_surfaces.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_button_group.dart'

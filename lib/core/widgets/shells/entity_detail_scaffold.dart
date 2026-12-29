@@ -14,18 +14,18 @@ import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 import 'package:postfolio/core/widgets/layout/app_bar_title.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart'
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart'
     show EntityAction;
 import 'package:postfolio/core/widgets/expressive/app_menu.dart';
 import 'package:postfolio/core/widgets/expressive/app_refresh_indicator.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
-import 'package:postfolio/core/widgets/layout/supporting_pane_scaffold.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
+import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 export 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart'
     show AppAvatarShape;
-export 'package:postfolio/core/widgets/layout/entity_list_tile.dart'
+export 'package:postfolio/core/widgets/entity/entity_list_tile.dart'
     show EntityAction;
 
 class EntityDetailScaffold extends StatelessWidget {

@@ -13,7 +13,7 @@ import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// Displays recorded scheme extensions (`Extension #1`, `#2`, ...) in a grouped

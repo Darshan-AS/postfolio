@@ -11,8 +11,8 @@ import 'package:postfolio/core/widgets/expressive/app_removal_collapse.dart';
 import 'package:postfolio/core/widgets/expressive/app_snack.dart';
 import 'package:postfolio/core/widgets/feedback/app_adaptive_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
-import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 
 void main() {
   tearDown(() {

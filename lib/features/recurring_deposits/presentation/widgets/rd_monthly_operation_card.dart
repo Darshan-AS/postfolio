@@ -10,7 +10,7 @@ import 'package:postfolio/core/utils/money.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 import 'package:postfolio/core/widgets/domain/deposit_list_tile.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_model.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';

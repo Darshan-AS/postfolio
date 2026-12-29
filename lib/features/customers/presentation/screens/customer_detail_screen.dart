@@ -11,12 +11,12 @@ import 'package:postfolio/core/theme/app_motion.dart';
 import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/core/services/intent_service.dart';
 import 'package:postfolio/core/utils/result.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
 import 'package:postfolio/core/widgets/feedback/async_entity_builder.dart';
-import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
 import 'package:postfolio/core/widgets/domain/nominees_detail_section.dart';
 import 'package:postfolio/core/extensions/date_time_extension.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
@@ -28,7 +28,7 @@ import 'package:postfolio/features/recurring_deposits/presentation/widgets/recur
 import 'package:postfolio/i18n/strings.g.dart';
 
 import 'package:postfolio/core/extensions/string_extension.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 class CustomerDetailScreen extends ConsumerWidget {

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
-import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/features/app_update/presentation/controllers/app_update_controller.dart';
 import 'package:postfolio/features/app_update/presentation/widgets/app_update_banner.dart';

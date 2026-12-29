@@ -13,7 +13,7 @@ import 'package:postfolio/core/enums/maturity_urgency.dart';
 import 'package:postfolio/core/utils/app_haptics.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/i18n/strings.g.dart';
-import 'package:postfolio/core/widgets/layout/entity_hero.dart';
+import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/core/widgets/common/app_icon.dart';
 
 /// The heading above a group of rows on a detail screen.

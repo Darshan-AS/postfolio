@@ -15,11 +15,11 @@ import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_grid.dart';
 import 'package:postfolio/core/widgets/layout/adaptive_pair.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
-import 'package:postfolio/core/widgets/layout/detail_components.dart';
-import 'package:postfolio/core/widgets/layout/entity_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
-import 'package:postfolio/core/widgets/layout/list_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/layout/supporting_pane_scaffold.dart';
+import 'package:postfolio/core/widgets/entity/detail_components.dart';
+import 'package:postfolio/core/widgets/shells/entity_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/shells/list_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/shells/supporting_pane_scaffold.dart';
 
 import '../helpers/viewport_matrix.dart';
 

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:postfolio/core/theme/app_motion.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
 
 /// The parts of an entity that its row in a list and the head of its screen both show.
 ///

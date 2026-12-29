@@ -7,7 +7,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_button.dart';
 import 'package:postfolio/core/widgets/forms/app_form_fields.dart';
-import 'package:postfolio/core/widgets/layout/form_screen_body.dart';
+import 'package:postfolio/core/widgets/shells/form_screen_body.dart';
 import 'package:postfolio/features/customers/data/customer_repository.dart';
 import 'package:postfolio/features/customers/domain/customer_model.dart';
 import 'package:postfolio/features/customers/presentation/screens/customer_form_screen.dart';

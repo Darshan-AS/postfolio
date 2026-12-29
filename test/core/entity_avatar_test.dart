@@ -4,7 +4,7 @@ import 'package:postfolio/core/theme/app_dimensions.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/theme/app_typography.dart';
 import 'package:postfolio/core/widgets/expressive/app_shape_avatar.dart';
-import 'package:postfolio/core/widgets/layout/entity_avatar.dart';
+import 'package:postfolio/core/widgets/entity/entity_avatar.dart';
 
 /// An entity's avatar in a row, at the head of a screen, and between the two.
 void main() {

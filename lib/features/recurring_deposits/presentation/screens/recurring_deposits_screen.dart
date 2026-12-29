@@ -15,9 +15,9 @@ import 'package:postfolio/core/widgets/forms/app_search_bar.dart';
 import 'package:postfolio/core/widgets/expressive/app_button_group.dart';
 import 'package:postfolio/core/widgets/expressive/app_fab.dart';
 import 'package:postfolio/core/widgets/layout/app_page_container.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_body.dart';
-import 'package:postfolio/core/widgets/layout/list_detail_scaffold.dart';
-import 'package:postfolio/core/widgets/layout/shell_app_bar.dart';
+import 'package:postfolio/core/widgets/shells/entity_list_body.dart';
+import 'package:postfolio/core/widgets/shells/list_detail_scaffold.dart';
+import 'package:postfolio/core/widgets/shells/shell_app_bar.dart';
 import 'package:postfolio/core/widgets/layout/tab_scroll_scope.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 

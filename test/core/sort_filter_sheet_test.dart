@@ -11,7 +11,7 @@ import 'package:postfolio/core/widgets/expressive/app_group.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_bottom_sheet.dart';
 import 'package:postfolio/core/widgets/feedback/app_filter_section.dart';
 import 'package:postfolio/core/widgets/feedback/app_sort_bottom_sheet.dart';
-import 'package:postfolio/core/widgets/layout/entity_list_tile.dart';
+import 'package:postfolio/core/widgets/entity/entity_list_tile.dart';
 import 'package:postfolio/i18n/strings.g.dart';
 
 /// The sort and filter sheets of the list screens, and the list row they sort and filter.
