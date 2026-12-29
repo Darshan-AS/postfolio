@@ -525,13 +525,26 @@ void main() {
           matching: find.textContaining('₹'),
         );
         expect(owesTexts, findsWidgets);
-        // Trailing money column sits flush left of the 3-dot overflow menu.
+        // On the desktop workbench single-row card, the trailing cluster places
+        // money beside the fixed Call + Collect/Deposit action slot directly left
+        // of the 3-dot overflow menu.
         final headlineRect = tester.getRect(owesTexts.first);
+        final cardRect = tester.getRect(firstHubCard);
+        expect(
+          headlineRect.left,
+          greaterThan(cardRect.center.dx),
+          reason:
+              'Monthly Hub money figure should stay in the trailing cluster',
+        );
         expect(
           menuRect.left - headlineRect.right,
-          lessThanOrEqualTo(20.0),
-          reason:
-              'Monthly Hub money figure floated away from the trailing 3-dot menu (${menuRect.left - headlineRect.right}px)',
+          greaterThanOrEqualTo(0.0),
+          reason: 'Monthly Hub money figure must sit left of the 3-dot menu',
+        );
+        expect(
+          cardRect.right - menuRect.right,
+          equals(0.0),
+          reason: 'Monthly Hub 3-dot overflow menu should remain flush-right',
         );
 
         // 2. RD Detail balance header action row & installment tiles

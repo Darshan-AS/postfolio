@@ -287,126 +287,221 @@ class RDMonthlyOperationCard extends StatelessWidget {
     );
 
     final capsule = RDHubStageCapsule(track: item.stepTrackAt(now));
-
-    return EntityListTile(
-      position: position,
-      heroTag: heroTag,
-      indicatorColor: isDefaultState
-          ? null
-          : effectiveStatus.accent(scheme, financial: financial),
-      leadingText: deposit.avatarLabel,
-      leadingShape: deposit.schemeType.avatarShape,
-      leadingBackgroundColor: avatarColors.background,
-      leadingForegroundColor: avatarColors.foreground,
-      title: deposit.customerName ?? t.recurringDeposits.unnamedCustomer,
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (trimmedNote != null) ...[
-              Text(
-                trimmedNote,
-                style: emphasized.bodySmall?.copyWith(color: scheme.onSurface),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              AppSpacings.gapXxs,
-            ],
-            _IdentityLine(
-              installment: inst,
-              periodLabel: item.periodLabel,
-              status: status,
-              now: now,
-            ),
-          ],
-        ),
-      ),
-      trailing: trailingMoney,
-      footerSpacing: AppDimensions.paddingSm,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (largeText) ...[
-            Align(alignment: AlignmentDirectional.centerStart, child: capsule),
-            if (footerActions != null) ...[
-              AppSpacings.gapSm,
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: footerActions,
-              ),
-            ],
-          ] else
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppDimensions.paddingSm,
-              runSpacing: AppDimensions.paddingSm,
-              children: [capsule, ?footerActions],
-            ),
-          if (caption != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
-              child: Text(
-                caption,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-        ],
-      ),
-      actions: [
-        if (item.isCustomerPending && item.readyForPoCount > 0 && !isBusy)
-          EntityAction(
-            label: card.deposit,
-            icon: const AppIcon(
-              HugeIcons.strokeRoundedBuilding03,
-              size: AppDimensions.iconMd,
-            ),
-            onTap: onDeposit,
-          ),
-        if (canDepositFromPocket)
-          EntityAction(
-            label: card.depositFromPocket,
-            icon: const AppIcon(
-              HugeIcons.strokeRoundedWallet02,
-              size: AppDimensions.iconMd,
-            ),
-            onTap: onDepositFromPocket!,
-          ),
-        if (canAbsorbFee)
-          EntityAction(
-            label: card.absorbFee(amount: inst.absorbableFee.toRupeeFormat()),
-            icon: const AppIcon(
-              HugeIcons.strokeRoundedCheckmarkBadge01,
-              size: AppDimensions.iconMd,
-            ),
-            onTap: onAbsorbFee!,
-          ),
-        if (canUndoLatest)
-          EntityAction(
-            label: card.undoLatestDeposit,
-            icon: const AppIcon(
-              HugeIcons.strokeRoundedArrowTurnBackward,
-              size: AppDimensions.iconMd,
-            ),
-            isDestructive: true,
-            onTap: onUndoLatestDeposit!,
-          ),
+    final menuActions = [
+      if (item.isCustomerPending && item.readyForPoCount > 0 && !isBusy)
         EntityAction(
-          label: card.viewLedger,
+          label: card.deposit,
           icon: const AppIcon(
-            HugeIcons.strokeRoundedFile01,
+            HugeIcons.strokeRoundedBuilding03,
             size: AppDimensions.iconMd,
           ),
-          onTap: onTap,
+          onTap: onDeposit,
         ),
-      ],
-      onTap: onTap,
+      if (canDepositFromPocket)
+        EntityAction(
+          label: card.depositFromPocket,
+          icon: const AppIcon(
+            HugeIcons.strokeRoundedWallet02,
+            size: AppDimensions.iconMd,
+          ),
+          onTap: onDepositFromPocket!,
+        ),
+      if (canAbsorbFee)
+        EntityAction(
+          label: card.absorbFee(amount: inst.absorbableFee.toRupeeFormat()),
+          icon: const AppIcon(
+            HugeIcons.strokeRoundedCheckmarkBadge01,
+            size: AppDimensions.iconMd,
+          ),
+          onTap: onAbsorbFee!,
+        ),
+      if (canUndoLatest)
+        EntityAction(
+          label: card.undoLatestDeposit,
+          icon: const AppIcon(
+            HugeIcons.strokeRoundedArrowTurnBackward,
+            size: AppDimensions.iconMd,
+          ),
+          isDestructive: true,
+          onTap: onUndoLatestDeposit!,
+        ),
+      EntityAction(
+        label: card.viewLedger,
+        icon: const AppIcon(
+          HugeIcons.strokeRoundedFile01,
+          size: AppDimensions.iconMd,
+        ),
+        onTap: onTap,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        final isWideRow =
+            !largeText &&
+            constraints.maxWidth >=
+                AppDimensions.minWideHubCardWidth * textScale;
+
+        if (isWideRow) {
+          return EntityListTile(
+            position: position,
+            heroTag: heroTag,
+            trailingMaxWidthFraction: 0.64,
+            indicatorColor: isDefaultState
+                ? null
+                : effectiveStatus.accent(scheme, financial: financial),
+            leadingText: deposit.avatarLabel,
+            leadingShape: deposit.schemeType.avatarShape,
+            leadingBackgroundColor: avatarColors.background,
+            leadingForegroundColor: avatarColors.foreground,
+            title: deposit.customerName ?? t.recurringDeposits.unnamedCustomer,
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (trimmedNote != null) ...[
+                    Text(
+                      trimmedNote,
+                      style: emphasized.bodySmall?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    AppSpacings.gapXxs,
+                  ],
+                  _IdentityLine(
+                    installment: inst,
+                    periodLabel: item.periodLabel,
+                    status: status,
+                    now: now,
+                  ),
+                  if (caption != null) ...[
+                    AppSpacings.gapXxs,
+                    Text(
+                      caption,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(child: capsule),
+                AppSpacings.gapMd,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: AppDimensions.menuItemMinWidth,
+                  ),
+                  child: trailingMoney,
+                ),
+                AppSpacings.gapMd,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: AppDimensions.minStatCardWidth,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: footerActions ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+            ),
+            actions: menuActions,
+            onTap: onTap,
+          );
+        }
+
+        return EntityListTile(
+          position: position,
+          heroTag: heroTag,
+          indicatorColor: isDefaultState
+              ? null
+              : effectiveStatus.accent(scheme, financial: financial),
+          leadingText: deposit.avatarLabel,
+          leadingShape: deposit.schemeType.avatarShape,
+          leadingBackgroundColor: avatarColors.background,
+          leadingForegroundColor: avatarColors.foreground,
+          title: deposit.customerName ?? t.recurringDeposits.unnamedCustomer,
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (trimmedNote != null) ...[
+                  Text(
+                    trimmedNote,
+                    style: emphasized.bodySmall?.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  AppSpacings.gapXxs,
+                ],
+                _IdentityLine(
+                  installment: inst,
+                  periodLabel: item.periodLabel,
+                  status: status,
+                  now: now,
+                ),
+              ],
+            ),
+          ),
+          trailing: trailingMoney,
+          footerSpacing: AppDimensions.paddingSm,
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (largeText) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: capsule,
+                ),
+                if (footerActions != null) ...[
+                  AppSpacings.gapSm,
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: footerActions,
+                  ),
+                ],
+              ] else
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppDimensions.paddingSm,
+                  runSpacing: AppDimensions.paddingSm,
+                  children: [capsule, ?footerActions],
+                ),
+              if (caption != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppDimensions.paddingXxs),
+                  child: Text(
+                    caption,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          actions: menuActions,
+          onTap: onTap,
+        );
+      },
     );
   }
 }

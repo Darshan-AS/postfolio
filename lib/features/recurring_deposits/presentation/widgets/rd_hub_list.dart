@@ -14,7 +14,6 @@ import 'package:postfolio/core/theme/app_shapes.dart';
 import 'package:postfolio/core/widgets/feedback/app_dialogs.dart';
 import 'package:postfolio/core/widgets/feedback/app_feedback.dart';
 import 'package:postfolio/core/widgets/feedback/error_state_view.dart';
-import 'package:postfolio/core/widgets/layout/adaptive_grid.dart';
 import 'package:postfolio/core/widgets/entity/entity_hero.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_installment_display_status.dart';
 import 'package:postfolio/features/recurring_deposits/domain/rd_monthly_operation_item.dart';
@@ -33,13 +32,15 @@ const int _skeletonRowCount = 5;
 /// The hub's rows as a sliver, inset by the page margin, in the active sort order.
 /// Loading, error, and empty states are rendered in place.
 class RDHubList extends ConsumerWidget {
-  const RDHubList({super.key});
+  const RDHubList({super.key, this.horizontalPadding});
+
+  final double? horizontalPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(currentDateProvider);
 
-    final pageMargin = WindowLayout.pageMarginOf(context);
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     final padding = EdgeInsets.fromLTRB(
       pageMargin,
       0,
@@ -51,15 +52,17 @@ class RDHubList extends ConsumerWidget {
         ? const _EmptySliver()
         : SliverPadding(
             padding: padding,
-            sliver: AppAdaptiveSliverGrid(
+            sliver: SliverList.separated(
               itemCount: value.length,
-              itemBuilder: (context, index, position) {
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppShapes.groupGap),
+              itemBuilder: (context, index) {
                 final item = value[index];
                 return _RDHubRow(
                   key: ValueKey(item.deposit.id),
                   item: item,
                   now: now,
-                  position: position,
+                  position: AppGroupPosition.at(index, value.length),
                 );
               },
             ),
@@ -103,11 +106,14 @@ class _LoadingSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverPadding(
       padding: padding,
-      sliver: AppAdaptiveSliverGrid(
+      sliver: SliverList.separated(
         itemCount: _skeletonRowCount,
-        itemBuilder: (context, index, position) => Skeletonizer(
+        separatorBuilder: (_, _) => const SizedBox(height: AppShapes.groupGap),
+        itemBuilder: (context, index) => Skeletonizer(
           enabled: true,
-          child: RDMonthlyOperationCard.skeleton(position: position),
+          child: RDMonthlyOperationCard.skeleton(
+            position: AppGroupPosition.at(index, _skeletonRowCount),
+          ),
         ),
       ),
     );

@@ -155,12 +155,14 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
 
     // Keep the shell out of search/filter rebuilds (zone isolation), and when filters/sort/
     // search change while scrolled past the inline toolbar, jump to the top of the filtered
-    // list directly below the condensed dock (or open search drawer) rather than slamming
-    // expanded KPIs back on-screen over the soft keyboard.
+    // list directly below the condensed dock (or top of the workbench stream).
     ref.listen(rDHubFiltersProvider, (previous, next) {
       if (previous == null || previous == next) return;
       if (!scrollController.hasClients) return;
-      final pinnedOffset = currentToolbarOffscreenOffset();
+      final isWorkbench =
+          !isUnpinnedMode() &&
+          viewportWidthRef.value >= AppDimensions.minHubWorkbenchWidth;
+      final pinnedOffset = isWorkbench ? 0.0 : currentToolbarOffscreenOffset();
       if (scrollController.offset > pinnedOffset) {
         scrollController.jumpTo(pinnedOffset);
       }
@@ -236,6 +238,77 @@ class RDMonthlyOperationsView extends HookConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           viewportWidthRef.value = constraints.maxWidth;
+          final isWorkbench =
+              !isUnpinned &&
+              constraints.maxWidth >= AppDimensions.minHubWorkbenchWidth;
+
+          if (isWorkbench) {
+            final pageMargin = WindowLayout.pageMarginOf(context);
+            final paneGap = WindowLayout.paneGapOf(context);
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: pageMargin),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: AppDimensions.supportingPaneWidthLarge,
+                    child: AppRefreshIndicator(
+                      onRefresh: onRefresh,
+                      child: SingleChildScrollView(
+                        primary: false,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          bottom:
+                              AppDimensions.paddingXl +
+                              MediaQuery.viewPaddingOf(context).bottom,
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RDHubPaidToPoStrip(horizontalPadding: 0),
+                            RDHubHeader(progress: null, horizontalPadding: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: paneGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        RDHubToolbar(
+                          searchFocusNode: inlineSearchFocusNode,
+                          horizontalPadding: 0,
+                          inlineRowOnWide: true,
+                        ),
+                        Expanded(
+                          child: PrimaryScrollController(
+                            controller: scrollController,
+                            child: AppRefreshIndicator(
+                              onRefresh: onRefresh,
+                              child: CustomScrollView(
+                                key: PageStorageKey<String>(
+                                  'rd_monthly_hub_scroll_$sessionKey',
+                                ),
+                                controller: scrollController,
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                slivers: const [
+                                  RDHubList(horizontalPadding: 0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
           final morphRange = isUnpinned ? 0.0 : currentMorphRange();
           final stabilizerRange = (!isUnpinned && isSearchDrawerOpen.value)
               ? currentToolbarOffscreenOffset()

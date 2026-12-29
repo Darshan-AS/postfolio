@@ -153,6 +153,7 @@ class RDHubHeader extends ConsumerWidget {
   final bool? isExpandedWide;
   final bool isSearchDrawerOpen;
   final VoidCallback? onToggleSearch;
+  final double? horizontalPadding;
 
   const RDHubHeader({
     super.key,
@@ -161,6 +162,7 @@ class RDHubHeader extends ConsumerWidget {
     this.isExpandedWide,
     this.isSearchDrawerOpen = false,
     this.onToggleSearch,
+    this.horizontalPadding,
   });
 
   @override
@@ -170,7 +172,7 @@ class RDHubHeader extends ConsumerWidget {
       monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
     );
     final largeText = RDHubLayout.isLargeText(context);
-    final pageMargin = WindowLayout.pageMarginOf(context);
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
 
     if (progress == null || largeText) {
       return Padding(
@@ -289,14 +291,16 @@ class RDHubHeader extends ConsumerWidget {
 /// Scroll-away historical `‹ MMM yyyy › | Paid to PO` monthly counter strip rendered directly
 /// below [RDHubHeaderSliver]. Stepping months only rebuilds this strip, never the 5 Live KPIs.
 class RDHubPaidToPoStrip extends ConsumerWidget {
-  const RDHubPaidToPoStrip({super.key});
+  const RDHubPaidToPoStrip({super.key, this.horizontalPadding});
+
+  final double? horizontalPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(
       monthlyOperationItemsProvider.select((a) => a.isLoading && !a.hasValue),
     );
-    final pageMargin = WindowLayout.pageMarginOf(context);
+    final pageMargin = horizontalPadding ?? WindowLayout.pageMarginOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         pageMargin,

@@ -21,8 +21,15 @@ import 'package:postfolio/i18n/strings.g.dart';
 /// This is the only header widget that rebuilds on a keystroke.
 class RDHubToolbar extends ConsumerWidget {
   final FocusNode? searchFocusNode;
+  final double? horizontalPadding;
+  final bool inlineRowOnWide;
 
-  const RDHubToolbar({super.key, this.searchFocusNode});
+  const RDHubToolbar({
+    super.key,
+    this.searchFocusNode,
+    this.horizontalPadding,
+    this.inlineRowOnWide = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,8 +100,88 @@ class RDHubToolbar extends ConsumerWidget {
       );
     }
 
+    Widget buildSearchBar({double? padding}) => AppSearchBar(
+      query: searchQuery,
+      hintText: ops.searchHint,
+      horizontalPadding: padding,
+      focusNode: searchFocusNode,
+      onChanged: filtersNotifier.setSearchQuery,
+      trailing: [
+        IconButton(
+          tooltip: toolbar.sort,
+          icon: Badge(
+            isLabelVisible: isCustomSort,
+            smallSize: AppDimensions.badgeSizeSm,
+            child: const AppIcon(
+              HugeIcons.strokeRoundedSorting01,
+              size: AppDimensions.iconMd,
+            ),
+          ),
+          onPressed: openSortSheet,
+        ),
+      ],
+    );
+
+    Widget buildSegmentPills({required bool expand}) => isInHandMode
+        ? AppButtonGroup<RDPaymentMode?>(
+            expand: expand,
+            selected: inHandMode,
+            onChanged: filtersNotifier.setInHandMode,
+            segments: [
+              AppSegment(
+                value: null,
+                label: toolbar.bucketAll(count: kpis.inHandCount),
+              ),
+              AppSegment(
+                value: RDPaymentMode.cash,
+                label: toolbar.bucketCash(
+                  count: kpis.inHandCountFor(RDPaymentMode.cash),
+                ),
+              ),
+              AppSegment(
+                value: RDPaymentMode.upi,
+                label: toolbar.bucketUpi(
+                  count: kpis.inHandCountFor(RDPaymentMode.upi),
+                ),
+              ),
+              AppSegment(
+                value: RDPaymentMode.bankTransfer,
+                label: toolbar.bucketBank(
+                  count: kpis.inHandCountFor(RDPaymentMode.bankTransfer),
+                ),
+              ),
+              AppSegment(
+                value: RDPaymentMode.cheque,
+                label: toolbar.bucketCheque(
+                  count: kpis.inHandCountFor(RDPaymentMode.cheque),
+                ),
+              ),
+            ],
+          )
+        : AppButtonGroup<RDDueWindowFilter>(
+            expand: expand,
+            selected: dueWindow,
+            onChanged: filtersNotifier.toggleDueWindow,
+            segments: [
+              AppSegment(
+                value: RDDueWindowFilter.all,
+                label: toolbar.windowAll,
+              ),
+              AppSegment(
+                value: RDDueWindowFilter.firstHalf,
+                label: toolbar.window15th(count: kpis.firstHalfCount),
+              ),
+              AppSegment(
+                value: RDDueWindowFilter.secondHalf,
+                label: toolbar.windowEom(count: kpis.secondHalfCount),
+              ),
+            ],
+          );
+
+    final effectiveMargin =
+        horizontalPadding ?? WindowLayout.pageMarginOf(context);
+
     // Opaque: the rows scroll underneath the pinned toolbar.
-    // AppSearchBar already applies `AppDimensions.pageMargin` horizontal padding.
     return ColoredBox(
       color: scheme.page,
       child: Padding(
@@ -102,92 +189,40 @@ class RDHubToolbar extends ConsumerWidget {
           top: AppDimensions.paddingXs,
           bottom: AppDimensions.paddingSm,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppSearchBar(
-              query: searchQuery,
-              hintText: ops.searchHint,
-              focusNode: searchFocusNode,
-              onChanged: filtersNotifier.setSearchQuery,
-              trailing: [
-                IconButton(
-                  tooltip: toolbar.sort,
-                  icon: Badge(
-                    isLabelVisible: isCustomSort,
-                    smallSize: AppDimensions.badgeSizeSm,
-                    child: const AppIcon(
-                      HugeIcons.strokeRoundedSorting01,
-                      size: AppDimensions.iconMd,
-                    ),
-                  ),
-                  onPressed: openSortSheet,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useInlineRow =
+                inlineRowOnWide &&
+                !isInHandMode &&
+                !AppDimensions.isLargeText(context) &&
+                constraints.maxWidth >= AppDimensions.minWideHubCardWidth;
+
+            if (useInlineRow) {
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: effectiveMargin),
+                child: Row(
+                  children: [
+                    Expanded(child: buildSearchBar(padding: 0)),
+                    AppSpacings.gapMd,
+                    buildSegmentPills(expand: false),
+                  ],
+                ),
+              );
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildSearchBar(padding: horizontalPadding),
+                AppSpacings.gapSm,
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: effectiveMargin),
+                  child: buildSegmentPills(expand: true),
                 ),
               ],
-            ),
-            AppSpacings.gapSm,
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: WindowLayout.pageMarginOf(context),
-              ),
-              child: isInHandMode
-                  ? AppButtonGroup<RDPaymentMode?>(
-                      selected: inHandMode,
-                      onChanged: filtersNotifier.setInHandMode,
-                      segments: [
-                        AppSegment(
-                          value: null,
-                          label: toolbar.bucketAll(count: kpis.inHandCount),
-                        ),
-                        AppSegment(
-                          value: RDPaymentMode.cash,
-                          label: toolbar.bucketCash(
-                            count: kpis.inHandCountFor(RDPaymentMode.cash),
-                          ),
-                        ),
-                        AppSegment(
-                          value: RDPaymentMode.upi,
-                          label: toolbar.bucketUpi(
-                            count: kpis.inHandCountFor(RDPaymentMode.upi),
-                          ),
-                        ),
-                        AppSegment(
-                          value: RDPaymentMode.bankTransfer,
-                          label: toolbar.bucketBank(
-                            count: kpis.inHandCountFor(
-                              RDPaymentMode.bankTransfer,
-                            ),
-                          ),
-                        ),
-                        AppSegment(
-                          value: RDPaymentMode.cheque,
-                          label: toolbar.bucketCheque(
-                            count: kpis.inHandCountFor(RDPaymentMode.cheque),
-                          ),
-                        ),
-                      ],
-                    )
-                  : AppButtonGroup<RDDueWindowFilter>(
-                      selected: dueWindow,
-                      onChanged: filtersNotifier.toggleDueWindow,
-                      segments: [
-                        AppSegment(
-                          value: RDDueWindowFilter.all,
-                          label: toolbar.windowAll,
-                        ),
-                        AppSegment(
-                          value: RDDueWindowFilter.firstHalf,
-                          label: toolbar.window15th(count: kpis.firstHalfCount),
-                        ),
-                        AppSegment(
-                          value: RDDueWindowFilter.secondHalf,
-                          label: toolbar.windowEom(count: kpis.secondHalfCount),
-                        ),
-                      ],
-                    ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

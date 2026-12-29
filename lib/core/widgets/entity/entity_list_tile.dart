@@ -92,6 +92,10 @@ class EntityListTile extends StatelessWidget {
 
   /// Space between the main row and the [footer].
   final double footerSpacing;
+
+  /// Optional override for the fraction of the row width [trailing] may occupy
+  /// before truncating (defaults to `0.42` with action buttons, `0.48` without).
+  final double? trailingMaxWidthFraction;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final List<EntityAction> actions;
@@ -124,6 +128,7 @@ class EntityListTile extends StatelessWidget {
     this.trailing,
     this.footer,
     this.footerSpacing = AppDimensions.paddingSm,
+    this.trailingMaxWidthFraction,
     this.onTap,
     this.onLongPress,
     this.actions = const [],
@@ -170,9 +175,11 @@ class EntityListTile extends StatelessWidget {
             children: [
               LayoutBuilder(
                 builder: (context, rowConstraints) {
+                  final trailingFraction =
+                      trailingMaxWidthFraction ??
+                      (hasActionButtons ? 0.42 : 0.48);
                   final trailingMaxWidth = rowConstraints.maxWidth.isFinite
-                      ? rowConstraints.maxWidth *
-                            (hasActionButtons ? 0.42 : 0.48)
+                      ? rowConstraints.maxWidth * trailingFraction
                       : double.infinity;
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
