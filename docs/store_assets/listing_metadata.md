@@ -11,12 +11,12 @@ Postfolio is a fast, modern portfolio and monthly ledger companion built for Pos
 
 KEY FEATURES
 • Customer Portfolio Directory: Keep customer details, nominee allocations, savings accounts, and linked deposits organized in one searchable place.
-• Recurring Deposit (RD) Monthly Hub: See every account due this month at a glance — track what is settled, collected in hand, overdue, or paid from pocket — and record Post Office deposits cleanly.
-• RD Passbook & Ledger: Record customer payments, track Post Office deposits and default fees, and inspect month-by-month installment history.
-• One-Time Deposits & Projections: Track Time Deposit (TD), Monthly Income Scheme (MIS), National Savings Certificate (NSC), and Kisan Vikas Patra (KVP) accounts with automatic maturity and payout projections.
-• Portfolio Dashboard: View active holdings, scheme-wise breakdowns, and upcoming maturities in one clean overview.
+• Recurring Deposit (RD) Monthly Hub & Cash Custody: See every account due this month at a glance — track what is settled, collected in hand, overdue, or paid from pocket — manage physical Cash bag, Bank, and Cheques balances with bidirectional transfers, call customers in one tap, and record Post Office deposits cleanly.
+• RD Passbook & Ledger: Record customer payments, track Post Office deposits and default fees, and inspect month-by-month installment history with running principal balances.
+• One-Time Deposits, Projections & Closure Valuation: Track Time Deposit (TD), Monthly Income Scheme (MIS), National Savings Certificate (NSC), and Kisan Vikas Patra (KVP) accounts with automatic maturity projections, live statutory closure payout estimates, and lock-in guards.
+• Portfolio Dashboard: View active holdings, scheme-wise breakdowns, live RD collection progress, and FY deposit trends in one clean overview.
+• Adaptive Across Phone, Tablet & Web: Enjoy two-pane list-detail views, a two-pane Monthly Hub workbench, sticky projection panes, Light/Dark/High-Contrast Material 3 Expressive themes, and large-text support.
 • Instant Demo Mode: Explore every screen with realistic sample data before signing in — nothing in Demo Mode is sent to the cloud.
-• Accessible & Modern Design: Built with Material 3, Light/Dark/High-Contrast themes, and large-text support.
 
 PRIVACY & SECURITY
 Your data is isolated to your authenticated account with Row-Level Security and encrypted in transit. Postfolio contains no ads and does not sell or share your data.

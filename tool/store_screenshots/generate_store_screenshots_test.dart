@@ -10,12 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:postfolio/core/layout/window_layout.dart';
 import 'package:postfolio/core/mocks/fake_data_source.dart';
 import 'package:postfolio/core/providers/clock_provider.dart';
 import 'package:postfolio/core/routing/app_router.dart';
 import 'package:postfolio/core/services/storage_service.dart';
 import 'package:postfolio/core/theme/app_theme.dart';
 import 'package:postfolio/core/widgets/common/local_backend_banner.dart';
+import 'package:postfolio/core/widgets/expressive/app_expressive_theme.dart';
 import 'package:postfolio/core/widgets/expressive/app_navigation.dart';
 import 'package:postfolio/features/admin/data/admin_repository.dart';
 import 'package:postfolio/features/auth/data/auth_repository.dart';
@@ -25,6 +27,8 @@ import 'package:postfolio/features/customers/presentation/screens/customer_detai
 import 'package:postfolio/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:postfolio/features/one_time_deposits/data/one_time_deposit_repository.dart';
 import 'package:postfolio/features/one_time_deposits/presentation/screens/one_time_screen.dart';
+import 'package:postfolio/features/recurring_deposits/data/agent_cash_transfer_repository_provider.dart';
+import 'package:postfolio/features/recurring_deposits/data/fake_agent_cash_transfer_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/fake_rd_ledger_repository.dart';
 import 'package:postfolio/features/recurring_deposits/data/rd_ledger_repository_provider.dart';
 import 'package:postfolio/features/recurring_deposits/data/recurring_deposit_repository.dart';
@@ -64,6 +68,7 @@ Future<ProviderContainer> _createSignedInContainer(
     poDeposits: source.rdPoDeposits,
     absorptions: source.rdFeeAbsorptions,
   );
+  final cashTransferRepo = FakeAgentCashTransferRepository();
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
@@ -87,12 +92,14 @@ Future<ProviderContainer> _createSignedInContainer(
       ),
       recurringDepositRepositoryProvider.overrideWithValue(rdRepo),
       rdLedgerRepositoryProvider.overrideWithValue(ledgerRepo),
+      agentCashTransferRepositoryProvider.overrideWithValue(cashTransferRepo),
     ],
   );
   addTearDown(() {
     authRepo.dispose();
     rdRepo.dispose();
     ledgerRepo.dispose();
+    cashTransferRepo.dispose();
     container.dispose();
   });
   return container;
@@ -115,9 +122,11 @@ Widget _buildRouterApp({
         routerConfig: router,
         builder: (context, child) {
           final scheme = Theme.of(context).colorScheme;
-          return SkeletonizerConfig(
-            data: AppTheme.skeletonizerConfig(scheme),
-            child: child ?? const SizedBox.shrink(),
+          return AppExpressiveTheme(
+            child: SkeletonizerConfig(
+              data: AppTheme.skeletonizerConfig(scheme),
+              child: WindowLayoutHost(child: child ?? const SizedBox.shrink()),
+            ),
           );
         },
         localizationsDelegates: const [
@@ -145,9 +154,11 @@ Widget _buildStandalonePhone({
       theme: effectiveTheme,
       builder: (context, child) {
         final scheme = Theme.of(context).colorScheme;
-        return SkeletonizerConfig(
-          data: AppTheme.skeletonizerConfig(scheme),
-          child: child ?? const SizedBox.shrink(),
+        return AppExpressiveTheme(
+          child: SkeletonizerConfig(
+            data: AppTheme.skeletonizerConfig(scheme),
+            child: WindowLayoutHost(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
       localizationsDelegates: const [
@@ -372,6 +383,72 @@ Future<void> _pumpTabletSlide(
   }
 }
 
+Future<void> _pumpWebSlide(
+  WidgetTester tester, {
+  required String route,
+  required String badge,
+  required String headline,
+  required String subtitle,
+  required SlideBackdropStyle style,
+  required String relativeGoldenPath,
+  ThemeData? theme,
+  Brightness chromeBrightness = Brightness.light,
+}) async {
+  debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+  debugDisableShadows = false;
+  try {
+    await LocaleSettings.setLocale(AppLocale.en);
+    final source = FakeDataSource.forDate(_anchorDate);
+    final container = await _createSignedInContainer(source);
+
+    // Render at exact 1920 x 1080 physical pixels via 1.0 DPR + 2x vector FittedBox.
+    final targetSize = kTabletSlideLogicalSize * 2.0;
+    tester.view.physicalSize = targetSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: RepaintBoundary(
+          key: const ValueKey('store_web_root'),
+          child: SizedBox(
+            width: targetSize.width,
+            height: targetSize.height,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: WebMarketingSlide(
+                badge: badge,
+                headline: headline,
+                subtitle: subtitle,
+                style: style,
+                chromeBrightness: chromeBrightness,
+                child: _buildRouterApp(
+                  container: container,
+                  theme: theme ?? AppTheme.lightTheme,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(goRouterProvider).go(route);
+    await tester.pumpAndSettle();
+
+    await _saveOrVerifyGolden(
+      tester,
+      boundaryKey: const ValueKey('store_web_root'),
+      relativeGoldenPath: relativeGoldenPath,
+    );
+  } finally {
+    debugDefaultTargetPlatformOverride = null;
+    debugDisableShadows = true;
+  }
+}
+
 class _StandaloneShellPhone extends ConsumerWidget {
   const _StandaloneShellPhone({
     required this.selectedIndex,
@@ -551,13 +628,13 @@ void main() {
         route: '/rd?view=hub',
         badge: 'RD MONTHLY HUB',
         headline: 'Every RD due,\nat a glance',
-        subtitle: 'To collect, in hand, paid to PO & from pocket',
+        subtitle: 'In hand, cash bag & bank custody, due & overdue',
         slideIndex: 4,
         captionPlacement: CaptionPlacement.top,
         callout: const FloatingMetricCallout(
-          eyebrow: 'CASH IN HAND',
-          value: '₹29,500 ready',
-          detail: '4 accounts ready for Post Office',
+          eyebrow: 'CASH & CUSTODY',
+          value: '₹33,000 in hand',
+          detail: 'Cash bag, UPI & Bank tracked live',
         ),
         outputFile: '05_monthly_hub.png',
       );
@@ -622,7 +699,8 @@ void main() {
         route: '/rd?view=hub',
         badge: '7-INCH TABLET',
         headline: 'Monthly Hub with Navigation Rail',
-        subtitle: 'Roomy collection ledger built for larger screens',
+        subtitle:
+            'Live custody strip, due filters & collection ledger on tablets',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet7Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/01_tablet7_monthly_hub.png',
@@ -648,7 +726,7 @@ void main() {
         route: '/customers/demo-cust-bruce',
         badge: 'CUSTOMER 360°',
         headline: 'KYC, Nominees & Savings Profiles',
-        subtitle: 'Complete customer records in a responsive split workspace',
+        subtitle: 'Complete customer records in a responsive 2-pane workspace',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet7Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_7_screenshots/03_tablet7_customer_profile.png',
@@ -679,8 +757,8 @@ void main() {
         tester,
         route: '/rd?view=hub',
         badge: '10-INCH TABLET',
-        headline: 'Full Portfolio Workspace',
-        subtitle: 'Track installments, cash in hand & arrears side by side',
+        headline: '2-Pane Monthly Hub Workbench',
+        subtitle: 'Sticky custody & KPI sidebar beside sequential ledger rows',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet10Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/01_tablet10_monthly_hub.png',
@@ -691,9 +769,10 @@ void main() {
       await _pumpTabletSlide(
         tester,
         route: '/deposits',
-        badge: 'ALL POSTAL SCHEMES',
-        headline: 'TD, MIS, NSC & KVP Directory',
-        subtitle: 'Maturity alerts & scheme filtering on 10-inch displays',
+        badge: 'TWO-PANE DIRECTORY',
+        headline: 'TD, MIS, NSC & KVP Split View',
+        subtitle:
+            'Browse accounts on the left with live projections on the right',
         style: SlideBackdropStyle.softIce,
         screenLogicalSize: tablet10Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/02_tablet10_one_time_deposits.png',
@@ -704,9 +783,10 @@ void main() {
       await _pumpTabletSlide(
         tester,
         route: '/rd/demo-rd-clark?tab=schedule',
-        badge: 'PASSBOOK & LEDGER',
-        headline: 'Detailed RD Schedule & Receipts',
-        subtitle: 'Month-by-month installments, default fees & audit trail',
+        badge: '2-PANE PASSBOOK',
+        headline: 'RD Account Info & Passbook Side by Side',
+        subtitle:
+            'Month-by-month installments, default fees & PO deposit receipts',
         style: SlideBackdropStyle.royalBlue,
         screenLogicalSize: tablet10Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/03_tablet10_rd_passbook.png',
@@ -719,12 +799,66 @@ void main() {
         route: '/dashboard',
         badge: '10-INCH DARK THEME',
         headline: 'Portfolio Analytics in Dark Mode',
-        subtitle: 'Active holdings, trends & multi-column executive layout',
+        subtitle: 'Expanded navigation rail & 2-column Bento dashboard',
         style: SlideBackdropStyle.midnight,
         theme: AppTheme.darkTheme,
         statusBarBrightness: Brightness.dark,
         screenLogicalSize: tablet10Viewport,
         relativeGoldenPath: '../../docs/store_assets/tablet_10_screenshots/04_tablet10_dashboard_dark.png',
+      );
+    });
+  });
+
+  group('Desktop Web showcase screenshots (1920x1080)', () {
+    testWidgets('01_web_monthly_hub_workbench', (tester) async {
+      await _pumpWebSlide(
+        tester,
+        route: '/rd?view=hub',
+        badge: 'WEB WORKSPACE',
+        headline: '2-Pane Monthly Hub Workbench',
+        subtitle: 'Sticky cash custody & KPI sidebar alongside sequential ledger rows',
+        style: SlideBackdropStyle.royalBlue,
+        relativeGoldenPath: '../../docs/store_assets/web_screenshots/01_web_monthly_hub_workbench.png',
+      );
+    });
+
+    testWidgets('02_web_one_time_list_detail', (tester) async {
+      await _pumpWebSlide(
+        tester,
+        route: '/deposits',
+        badge: 'TWO-PANE LIST-DETAIL',
+        headline: 'Schemes & Live Projections Side by Side',
+        subtitle: 'URL-synced master-detail workspace for TD, MIS, NSC & KVP',
+        style: SlideBackdropStyle.softIce,
+        relativeGoldenPath: '../../docs/store_assets/web_screenshots/02_web_one_time_list_detail.png',
+      );
+    });
+
+    testWidgets('03_web_rd_detail_workspace', (tester) async {
+      await _pumpWebSlide(
+        tester,
+        route: '/rd/demo-rd-clark?tab=schedule',
+        badge: 'RD PASSBOOK WORKSPACE',
+        headline: 'Balance Summary & Passbook Together',
+        subtitle: 'Account terms, Passbook, Payments & PO Deposits in one view',
+        style: SlideBackdropStyle.royalBlue,
+        relativeGoldenPath: '../../docs/store_assets/web_screenshots/03_web_rd_detail_workspace.png',
+      );
+    });
+
+    testWidgets('04_web_dashboard_dark', (tester) async {
+      await _pumpWebSlide(
+        tester,
+        route: '/dashboard',
+        badge: 'WEB DARK THEME',
+        headline: 'Executive Bento Dashboard on Web',
+        subtitle:
+            'Expanded navigation rail, live RD progress & FY business trends',
+        style: SlideBackdropStyle.midnight,
+        theme: AppTheme.darkTheme,
+        chromeBrightness: Brightness.dark,
+        relativeGoldenPath:
+            '../../docs/store_assets/web_screenshots/04_web_dashboard_dark.png',
       );
     });
   });
@@ -769,6 +903,52 @@ void main() {
           boundaryKey: const ValueKey('store_feature_graphic_root'),
           relativeGoldenPath:
               '../../docs/store_assets/feature_graphic_1024x500.png',
+        );
+      } finally {
+        debugDisableShadows = true;
+      }
+    });
+  });
+
+  group('Web Open Graph preview (1200x630)', () {
+    testWidgets('web_og_image_1200x630', (tester) async {
+      debugDisableShadows = false;
+      try {
+        final targetSize = kWebOgImageLogicalSize * 2.0;
+        tester.view.physicalSize = targetSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: RepaintBoundary(
+              key: const ValueKey('web_og_image_root'),
+              child: SizedBox(
+                width: targetSize.width,
+                height: targetSize.height,
+                child: const FittedBox(
+                  fit: BoxFit.fill,
+                  child: WebOgImageBanner(),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          final element = tester.element(find.byType(WebOgImageBanner));
+          await precacheImage(
+            const AssetImage('assets/branding/app_icon.png'),
+            element,
+          );
+        });
+        await tester.pumpAndSettle();
+
+        await _saveOrVerifyGolden(
+          tester,
+          boundaryKey: const ValueKey('web_og_image_root'),
+          relativeGoldenPath: '../../web/og-image.png',
         );
       } finally {
         debugDisableShadows = true;

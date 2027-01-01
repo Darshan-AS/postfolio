@@ -8,6 +8,17 @@ import 'package:postfolio/features/whats_new/domain/changelog_entry.dart';
 /// bumping `pubspec.yaml` / `AppInfo.version`.
 const List<ChangelogEntry> appChangelogEntries = [
   ChangelogEntry(
+    version: '3.7.0',
+    title: 'Adaptive Workspaces, Cash Custody & Closure Valuation',
+    date: 'Jan 2027',
+    highlights: [
+      'Adaptive tablet and desktop workspaces with two-pane list-detail views, a two-pane Monthly Hub workbench, sticky form projections, and expanded rail.',
+      'Track physical Cash bag, Bank, and Cheques balances with a Move transfer sheet and Post Office payment mode selector.',
+      'Live statutory closure payout estimates and lock-in guards across RD, TD, MIS, KVP, and NSC.',
+      'Updated Monthly Hub dock with live custody balances, spring search drawer, and faster M3E components.',
+    ],
+  ),
+  ChangelogEntry(
     version: '3.6.0',
     title: 'Morphing Monthly Hub Dock, 1-Tap Call & Scroll Polish',
     date: 'Dec 2026',

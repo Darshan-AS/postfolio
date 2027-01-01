@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0+33] - 2027-01-01
+
+Holistic Material 3 Expressive adaptive & responsive workspaces across phone, foldable, tablet, desktop, and web, physical Agent Cash Custody with bidirectional transfers, live statutory Closure Payout Valuation, a 7-slot scroll-morphing Monthly Hub dock with spring search drawer, Flutter 3.50.4 / Dart 3.14.4 + official M3E component graduation, and Supabase index/RLS hardening.
+
+### Added
+- **Adaptive & Responsive Multi-Screen Workspaces (`lib/core/layout/window_layout.dart`, `lib/core/widgets/{layout,entity,shells}/`, `app_navigation.dart`, `app_adaptive_sheet.dart`)**:
+  - Built aspect-filtered `WindowLayoutScope` (M3 5-tier width & 3-tier height classes, foldable hinge splitting via `resolveLocalHingeSplit`), `AppPageContainer`, `AppScrollPage`, container-query `AdaptivePair` / `TwoColumnFormBody`, `SupportingPaneScaffold`, and URL-synced `?selected=<id>` two-pane `ListDetailScaffold` (with `150ms` detail crossfades and isolated `PrimaryScrollController`) across Customers, One-Time Deposits, and RD Accounts.
+  - Redesigned the desktop Monthly Hub into a 2-pane Operations Workbench with sticky KPI sidebar, inline toolbar, and sequential horizontal ledger rows; upgraded RD/OTD/Customer/Profile Detail screens and Deposit Forms to 2-pane supporting workspaces (sticky live `InvestmentProjectionCard`, flattened `Passbook | Payments | PO Deposits` RD Detail tabs, unified `Skeletonizer` first-load balance shimmer, and 2-column Customer/Profile forms).
+  - Rebuilt `AppNavigationRail` directly on `material_ui` (`96 ↔ 224dp` smooth toggle), promoted Create CTAs into `ShellAppBar` and `CustomerDetailScreen` header actions on `Expanded+` (zero floating FABs on tablet/desktop), added dedicated trailing scrollbar gutters, and unified overlays onto two semantic roles (`AppSheetRole.modal` 460dp centered dialog with M3E spring entrance and `AppSheetRole.inspector` 380dp trailing side sheet for `RDMonthInspectorSheet`).
+- **Agent Cash Custody & Bidirectional Transfers (`20261225000000_agent_cash_custody.sql`, `lib/features/recurring_deposits/`)**:
+  - Decoupled physical custody (`Cash bag` / `In bank` / `Cheques`) from customer payment modes with `public.agent_cash_transfers`, nullable `rd_po_deposits.payment_mode`, symmetric `rd_ledger_summary.custody_delta_{cash,bank,cheque}`, `apply_rd_ledger_change` projection, and SQL contract `CASE 30`.
+  - Added the `Move ›` Custody strip & bidirectional `RDCashTransferSheet` (live two-basket preview, ₹500 ATM round-down helper, idempotent UUIDv7 retries, bounded recent history, confirmed delete) and a Post Office counter payment mode selector in `RDDepositSheet`.
+- **Live Statutory Closure Payout Valuation (`closure_valuation.dart`, `closure_valuation_calculator.dart`, `closure_payout_card.dart`, `close_deposit_sheet.dart`)**:
+  - Added pure statutory payout estimation across RD, TD, MIS, KVP, and NSC (`ClosureValuation`: `matured`, `premature`, `lockedIn`; POSA 4% / penalty / surrender rules) with shared `Valuation*` primitives and `BaseDeposit.estimateClosure(...)`.
+  - Surfaced live `ClosurePayoutCard` inside `CloseDepositSheet`, strictly enforced statutory lock-in guards on `Premature` closures (keeping `No Longer Servicing` enabled and adding RD 3Y lock-in Discontinue nudges), and added a deposited-corpus summary to `_DiscontinueRDSheet`.
+- **7-Slot Monthly Hub Scroll-Morphing Dock & Spring Search Drawer (`rd_hub_layout.dart`, `rd_hub_header.dart`, `rd_monthly_operations_view.dart`)**:
+  - Promoted live `Cash bag` / `In bank` custody and the `🔍` toggle into first-class morphing dock slots (`In hand | Cash bag & In bank › | 🔍` over `1×4` cluster on mobile/tablet), unpinned the inline toolbar (`+114dp` reclaimed while scrolled), and wired a pinned M3E spring Search Drawer with active-filter badge and Back-to-close.
+
+### Changed
+- **Flutter `3.50.4` / Dart `3.14.4`, Package Upgrades & Official `material_ui 1.14` M3E Graduation (`pubspec.yaml`, `app_typography.dart`, `app_theme.dart`, `app_button.dart`, `app_loading_indicator.dart`, `app_linear_progress.dart`, `app_entrance.dart`)**:
+  - Upgraded Flutter `3.47.2 → 3.50.4`, Dart `3.13.2 → 3.14.4`, AGP `9.3.1`, all 21 direct + 7 dev packages (`material_ui 1.14.0`, `motor 2.0.0`, `skeletonizer 3.0.0`, `firebase_core 5.3.0`, `firebase_crashlytics 6.2.0`, `supabase_flutter 2.18.6`, `hooks_riverpod 3.5.0`, `go_router 18.2.1`, etc.), and iOS `15.0` / macOS `11.0` deployment targets.
+  - Graduated `AppButton`, `AppLoadingIndicator`, `AppLinearProgress`, and `Typography.material2025` onto official `material_ui 1.14` M3E APIs; dropped 5 redundant direct packages (`envied`, `envied_generator`, `animations`, `flutter_animate`, `flutter_staggered_grid_view`) in favor of `--dart-define-from-file=config/<env>.json`, native `FadeForwardsPageTransitionsBuilder`, and single-ticker `motor 2.0.0` `TrackBuilder` (`AppEntrance`, `AppRemovalCollapse`, `_AppSnackPill`).
+  - Enabled Web Wasm `--web-content-hash --no-deprecated-js-interop` with strict immutable asset caching and entrypoint revalidation in `firebase.json`, and configured Supabase `RealtimeLifecycleOptions(disconnectAfterPause: 45s)`.
+
+### Security & Infrastructure
+- **Database Index & RLS Hardening (`20261221040517_drop_redundant_indexes_and_inline_owns_account.sql`)**:
+  - Dropped 4 redundant left-prefix B-tree indexes covered by existing composite indexes, inlined account ownership checks across all 10 `INSERT`/`UPDATE` RLS policies, and dropped `public.owns_account(UUID)` from the exposed Data API.
+- **Runtime Safety, Telemetry & CI Architecture Guards (`acting_as_controller.dart`, `supabase_repository_support.dart`, `app_provider_observer.dart`, `env.dart`, `architecture_invariants_test.dart`)**:
+  - Closed the fail-open auth guard in `ActingAsController`, unified Supabase error/stream telemetry via `guardSupabaseCall` and `SupabaseResultStreamX`, wired Riverpod 3 root `postfolioProviderRetry` + `AppProviderObserver`, added fail-closed `Env.assertConfigured()` and blank Google OAuth client ID guards, and expanded CI static architecture invariants to 15 guards (including presentation DAG, prerelease pin, and `firebase.json` cache safety).
+
+### Notes
+- Includes 2 additive Supabase migrations (`20261221040517_drop_redundant_indexes_and_inline_owns_account.sql`, `20261225000000_agent_cash_custody.sql`), applied via `release.yml`'s pre-migration backup, dry-run, and approval-gated `migrate-production-db` job before publishing.
+
 ## [3.6.0+32] - 2026-12-19
 
 Smooth scroll-morphing Monthly Hub KPI micro-dock, 1-tap Call buttons on Monthly Hub rows, interactive M3E scrollbars with scroll preservation, and soft-launched Android Contacts Sync foundation.

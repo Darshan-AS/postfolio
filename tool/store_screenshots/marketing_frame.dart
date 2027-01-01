@@ -84,6 +84,12 @@ const Size kPixel11ProScreenSize = Size(412, 915);
 /// Pixel Tablet 16:10 logical viewport (`1280 × 800` dp).
 const Size kPixelTabletScreenSize = Size(1280, 800);
 
+/// Desktop Web 16:10 logical viewport (`1440 × 900` dp).
+const Size kDesktopWebScreenSize = Size(1440, 900);
+
+/// Logical size of the Web Open Graph preview (`600 × 315` @ `2.0` DPR = `1200 × 630`).
+const Size kWebOgImageLogicalSize = Size(600, 315);
+
 /// Vertical placement of marketing headline copy on a portrait slide.
 enum CaptionPlacement { top, bottom }
 
@@ -2232,6 +2238,395 @@ class FloatingMetricCallout extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Full-bleed opaque Desktop/Web showcase slide (`1920 × 1080` at 2x),
+/// hosting Postfolio's adaptive `1440 × 900` desktop web experience inside a
+/// clean browser frame.
+class WebMarketingSlide extends StatelessWidget {
+  const WebMarketingSlide({
+    super.key,
+    required this.badge,
+    required this.headline,
+    required this.subtitle,
+    required this.style,
+    required this.chromeBrightness,
+    required this.child,
+    this.screenLogicalSize = kDesktopWebScreenSize,
+    this.urlLabel = 'postfolio.darshanas.dev',
+  });
+
+  final String badge;
+  final String headline;
+  final String subtitle;
+  final SlideBackdropStyle style;
+  final Brightness chromeBrightness;
+  final Size screenLogicalSize;
+  final String urlLabel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: kTabletSlideLogicalSize.width,
+      height: kTabletSlideLogicalSize.height,
+      child: _MarketingBackdrop(
+        style: style,
+        isLandscape: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 16, 32, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _PillBadge(label: badge, style: style),
+                  const SizedBox(width: 12),
+                  Text(
+                    headline,
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: style.headlineColor,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: style.subtitleColor,
+                ),
+              ),
+              const Spacer(),
+              WebBrowserDeviceFrame(
+                displayWidth: 696,
+                screenLogicalSize: screenLogicalSize,
+                chromeBrightness: chromeBrightness,
+                urlLabel: urlLabel,
+                child: child,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimal desktop browser frame hosting a `1440 × 900` web viewport.
+class WebBrowserDeviceFrame extends StatelessWidget {
+  const WebBrowserDeviceFrame({
+    super.key,
+    required this.child,
+    required this.chromeBrightness,
+    required this.screenLogicalSize,
+    required this.urlLabel,
+    this.displayWidth = 696,
+  });
+
+  final Widget child;
+  final Brightness chromeBrightness;
+  final Size screenLogicalSize;
+  final String urlLabel;
+  final double displayWidth;
+
+  static const double _chromeHeight = 36.0;
+  static const double _borderWidth = 2.0;
+  static const double _radius = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fullWidth = screenLogicalSize.width + _borderWidth * 2;
+    final fullHeight =
+        screenLogicalSize.height + _chromeHeight + _borderWidth * 2;
+    final displayHeight = displayWidth * (fullHeight / fullWidth);
+    final isDark = chromeBrightness == Brightness.dark;
+    final chromeColor = isDark
+        ? const Color(0xFF1A202E)
+        : const Color(0xFFEFF3FA);
+    final dividerColor = isDark
+        ? const Color(0xFF2B3448)
+        : const Color(0xFFD5DFEE);
+    final pillColor = isDark
+        ? const Color(0xFF111622)
+        : const Color(0xFFFFFFFF);
+    final urlTextColor = isDark
+        ? const Color(0xFFB8C7E0)
+        : const Color(0xFF334155);
+    final frameBorderColor = isDark
+        ? const Color(0xFF3B4761)
+        : const Color(0xFFC5D2E8);
+
+    return Container(
+      width: displayWidth,
+      height: displayHeight,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(
+          _radius * (displayWidth / fullWidth),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x48041133),
+            blurRadius: 30,
+            spreadRadius: -2,
+            offset: Offset(0, 14),
+          ),
+          BoxShadow(
+            color: Color(0x24041133),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: fullWidth,
+          height: fullHeight,
+          child: Container(
+            padding: const EdgeInsets.all(_borderWidth),
+            decoration: BoxDecoration(
+              color: frameBorderColor,
+              borderRadius: BorderRadius.circular(_radius),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_radius - _borderWidth),
+              child: Column(
+                children: [
+                  Container(
+                    height: _chromeHeight,
+                    color: chromeColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _BrowserDot(color: Color(0xFFFF5F57)),
+                              SizedBox(width: 8),
+                              _BrowserDot(color: Color(0xFFFEBC2E)),
+                              SizedBox(width: 8),
+                              _BrowserDot(color: Color(0xFF28C840)),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: pillColor,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: dividerColor),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF16A34A),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                urlLabel,
+                                style: TextStyle(
+                                  fontFamily: 'Roboto',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: urlTextColor,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(height: 1, color: dividerColor),
+                  Expanded(
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        size: screenLogicalSize,
+                        padding: EdgeInsets.zero,
+                        viewPadding: EdgeInsets.zero,
+                        viewInsets: EdgeInsets.zero,
+                      ),
+                      child: child,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowserDot extends StatelessWidget {
+  const _BrowserDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 11,
+      height: 11,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+/// Web Open Graph / Social preview card (`1200 × 630` at 2x), harmonized with
+/// [FeatureGraphicBanner] and Postfolio's royal-blue wave brand identity.
+class WebOgImageBanner extends StatelessWidget {
+  const WebOgImageBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: kWebOgImageLogicalSize.width,
+      height: kWebOgImageLogicalSize.height,
+      child: _MarketingBackdrop(
+        style: SlideBackdropStyle.royalBlue,
+        isLandscape: true,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -20,
+              top: 30,
+              child: Transform.rotate(
+                angle: -0.14,
+                child: _DecorPassbookCard(width: 112, height: 148, alpha: 42),
+              ),
+            ),
+            Positioned(
+              right: 34,
+              top: 66,
+              child: Transform.rotate(
+                angle: 0.04,
+                child: _DecorPassbookCard(width: 108, height: 144, alpha: 64),
+              ),
+            ),
+            Positioned(
+              right: -8,
+              bottom: -26,
+              child: Transform.rotate(
+                angle: 0.09,
+                child: _DecorPassbookCard(width: 112, height: 132, alpha: 50),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(44, 34, 148, 34),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const _BrandAppIconBadge(
+                    size: 92,
+                    radius: 22,
+                    borderWidth: 1.5,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x52041133),
+                        blurRadius: 22,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 26),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Postfolio',
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 36,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.7,
+                            height: 1.05,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Portfolio & Monthly Ledger\nfor Post Office Savings Agents',
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                            color: Color(0xFFD8E6FF),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _FeatureChip(label: 'RD Monthly Hub'),
+                            _FeatureChip(label: 'Cash Custody'),
+                            _FeatureChip(label: 'TD · MIS · NSC · KVP'),
+                            _FeatureChip(label: 'Android & Web'),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'postfolio.darshanas.dev',
+                            style: TextStyle(
+                              fontFamily: 'Roboto',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1648BD),
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
